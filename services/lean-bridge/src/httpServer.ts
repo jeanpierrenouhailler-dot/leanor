@@ -1,0 +1,336 @@
+import express, { type NextFunction, type Request, type Response, type Router } from 'express';
+import type { Server as HttpServer } from 'node:http';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { BridgeSecurityError, isOriginAllowed, SessionTokenManager } from './security';
+import type { LocalLeanBridgeService } from './bridgeService';
+import type { BridgeConfig } from './types';
+
+export interface CreateBridgeServerOptions {
+  service: LocalLeanBridgeService;
+  config: BridgeConfig;
+  tokenManager?: SessionTokenManager;
+}
+
+export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
+  router: Router;
+  tokenManager: SessionTokenManager;
+} {
+  const { service, config } = options;
+  const tokenManager = options.tokenManager ?? new SessionTokenManager(config.tokenTtlMs);
+  const router = express.Router();
+
+  router.use(express.json({ limit: '1mb' }));
+
+  // Origin check & strict CORS (no wildcard)
+  router.use((req: Request, res: Response, next: NextFunction) => {
+    const origin = req.headers.origin;
+    const hostHeader = req.headers['x-forwarded-host']?.toString() ?? req.headers.host;
+
+    if (!isOriginAllowed(origin, config.allowedOrigins, hostHeader)) {
+      service.appendLog('warn', 'security', `Rejected request from unauthorized origin: ${origin}`);
+      res.status(403).json({
+        error: 'ORIGIN_NOT_ALLOWED',
+        message: 'Connections from unauthorized origins are rejected.',
+      });
+      return;
+    }
+
+    if (origin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    }
+
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
+  // Public health endpoint (no sensitive state)
+  router.get('/health', (_req: Request, res: Response) => {
+    res.json({ status: 'ok', service: 'lean-bridge', phase: 0 });
+  });
+
+  // Ephemeral session token bootstrap (for same-origin browser/Tauri memory storage only)
+  router.get('/bootstrap', (req: Request, res: Response) => {
+    const secFetchSite = req.headers['sec-fetch-site']?.toString();
+    if (secFetchSite === 'cross-site') {
+      res.status(403).json({
+        error: 'CROSS_SITE_BOOTSTRAP_DENIED',
+        message: 'Cross-site token bootstrap is prohibited.',
+      });
+      return;
+    }
+    const issued = tokenManager.issueToken();
+    res.json({
+      token: issued.token,
+      expiresAt: issued.expiresAt,
+      tokenType: 'Bearer',
+    });
+  });
+
+  // All operational endpoints below require a valid Bearer token
+  router.use((req: Request, res: Response, next: NextFunction) => {
+    if (!tokenManager.verifyBearerHeader(req.headers.authorization)) {
+      service.appendLog(
+        'warn',
+        'security',
+        `Rejected unauthenticated bridge request to ${req.path}`,
+      );
+      res.status(401).json({
+        error: 'UNAUTHORIZED',
+        message: 'Valid Bearer session token is required.',
+      });
+      return;
+    }
+    next();
+  });
+
+  router.get('/environment', async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const env = await service.detectLeanInstallation(true);
+      res.json(env);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/projects', async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const projects = await service.listAvailableProjects();
+      res.json({ projects });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/projects/inspect', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const projectPath = req.body?.projectPath;
+      if (typeof projectPath !== 'string' || !projectPath.trim()) {
+        throw new BridgeSecurityError('projectPath string is required.', 'INVALID_INPUT', 400);
+      }
+      const project = await service.inspectProject(projectPath);
+      res.json({ project });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/projects/file', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { projectPath, relativePath } = req.body ?? {};
+      if (typeof projectPath !== 'string' || typeof relativePath !== 'string') {
+        throw new BridgeSecurityError(
+          'projectPath and relativePath are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      const document = await service.readProjectFile(projectPath, relativePath);
+      res.json({ document });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/sessions/start', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const projectPath = req.body?.projectPath;
+      if (typeof projectPath !== 'string' || !projectPath.trim()) {
+        throw new BridgeSecurityError('projectPath is required.', 'INVALID_INPUT', 400);
+      }
+      const session = await service.startSession(projectPath);
+      res.json({ session });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/sessions/stop', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const sessionId = req.body?.sessionId;
+      if (typeof sessionId !== 'string' || !sessionId.trim()) {
+        throw new BridgeSecurityError('sessionId is required.', 'INVALID_INPUT', 400);
+      }
+      await service.stopSession(sessionId);
+      res.json({ stopped: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/documents/open', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { sessionId, relativePath, contentOverride } = req.body ?? {};
+      if (typeof sessionId !== 'string' || typeof relativePath !== 'string') {
+        throw new BridgeSecurityError(
+          'sessionId and relativePath are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      if (contentOverride !== undefined && typeof contentOverride !== 'string') {
+        throw new BridgeSecurityError('contentOverride must be a string.', 'INVALID_INPUT', 400);
+      }
+      const result = await service.openDocument(sessionId, relativePath, contentOverride);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/documents/update', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { sessionId, relativePath, content, version } = req.body ?? {};
+      if (
+        typeof sessionId !== 'string' ||
+        typeof relativePath !== 'string' ||
+        typeof content !== 'string' ||
+        typeof version !== 'number'
+      ) {
+        throw new BridgeSecurityError(
+          'sessionId, relativePath, content, and numeric version are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      const result = await service.updateDocument(sessionId, relativePath, content, version);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/documents/close', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { sessionId, relativePath } = req.body ?? {};
+      if (typeof sessionId !== 'string' || typeof relativePath !== 'string') {
+        throw new BridgeSecurityError(
+          'sessionId and relativePath are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      await service.closeDocument(sessionId, relativePath);
+      res.json({ closed: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/diagnostics', (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { sessionId, relativePath } = req.body ?? {};
+      if (typeof sessionId !== 'string') {
+        throw new BridgeSecurityError('sessionId is required.', 'INVALID_INPUT', 400);
+      }
+      const diagnostics = service.getDiagnostics(
+        sessionId,
+        typeof relativePath === 'string' ? relativePath : undefined,
+      );
+      res.json({ diagnostics });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/proof-state', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { sessionId, relativePath, line, character } = req.body ?? {};
+      if (
+        typeof sessionId !== 'string' ||
+        typeof relativePath !== 'string' ||
+        typeof line !== 'number' ||
+        typeof character !== 'number' ||
+        line < 0 ||
+        character < 0
+      ) {
+        throw new BridgeSecurityError(
+          'sessionId, relativePath, non-negative line, and character are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      const proof = await service.getProofInformation(sessionId, relativePath, line, character);
+      res.json(proof);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/logs', (_req: Request, res: Response) => {
+    res.json({ logs: service.getLogs(100) });
+  });
+
+  // Error handling middleware without leaking stack traces
+  router.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof BridgeSecurityError) {
+      res.status(err.statusCode).json({ error: err.code, message: err.message });
+      return;
+    }
+    const message = err instanceof Error ? err.message : 'Internal bridge error';
+    service.appendLog('error', 'bridge', message);
+    res.status(500).json({ error: 'BRIDGE_ERROR', message });
+  });
+
+  return { router, tokenManager };
+}
+
+export function attachLeanBridgeWebSocket(params: {
+  server: HttpServer;
+  path?: string;
+  service: LocalLeanBridgeService;
+  config: BridgeConfig;
+  tokenManager: SessionTokenManager;
+}): WebSocketServer {
+  const wss = new WebSocketServer({
+    noServer: true,
+  });
+
+  const wsPath = params.path ?? '/api/bridge/ws';
+
+  params.server.on('upgrade', (request, socket, head) => {
+    const reqUrl = new URL(request.url ?? '/', 'http://127.0.0.1');
+    if (reqUrl.pathname !== wsPath) {
+      return;
+    }
+
+    const origin = request.headers.origin;
+    const hostHeader = request.headers['x-forwarded-host']?.toString() ?? request.headers.host;
+    if (!isOriginAllowed(origin, params.config.allowedOrigins, hostHeader)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    const token = reqUrl.searchParams.get('token') ?? '';
+    if (!params.tokenManager.verifyRawToken(token)) {
+      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    wss.handleUpgrade(request, socket, head, (ws: WebSocket) => {
+      wss.emit('connection', ws, request);
+    });
+  });
+
+  const broadcast = (event: string, payload: unknown) => {
+    const encoded = JSON.stringify({ event, payload });
+    for (const client of wss.clients) {
+      if (client.readyState === client.OPEN) {
+        client.send(encoded);
+      }
+    }
+  };
+
+  params.service.on('diagnostics', (data) => broadcast('diagnostics', data));
+  params.service.on('sessionChanged', (data) => broadcast('sessionChanged', data));
+  params.service.on('log', (data) => broadcast('log', data));
+
+  return wss;
+}

@@ -1,0 +1,166 @@
+import React from 'react';
+import { AlertCircle, CheckCircle2, Info, Loader2, XCircle } from 'lucide-react';
+
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  size?: 'sm' | 'md';
+}
+
+export const Button: React.FC<ButtonProps> = ({
+  variant = 'secondary',
+  size = 'md',
+  className = '',
+  children,
+  ...props
+}) => {
+  const base =
+    'inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+
+  const sizeClass =
+    size === 'sm' ? 'px-3 py-1.5 text-xs min-h-[34px]' : 'px-4 py-2 text-sm min-h-[40px]';
+
+  const variantClass: Record<NonNullable<ButtonProps['variant']>, string> = {
+    primary: 'bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600',
+    secondary:
+      'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800',
+    ghost:
+      'bg-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800',
+    danger: 'bg-red-600 text-white hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600',
+  };
+
+  return (
+    <button
+      type={props.type ?? 'button'}
+      className={`${base} ${sizeClass} ${variantClass[variant]} ${className}`}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+};
+
+export interface PanelHeaderProps {
+  title: string;
+  subtitle?: string;
+  actions?: React.ReactNode;
+}
+
+export const PanelHeader: React.FC<PanelHeaderProps> = ({ title, subtitle, actions }) => (
+  <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70">
+    <div className="min-w-0">
+      <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{title}</h2>
+      {subtitle ? (
+        <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">{subtitle}</p>
+      ) : null}
+    </div>
+    {actions ? <div className="flex items-center gap-2 shrink-0">{actions}</div> : null}
+  </div>
+);
+
+export type StatusTone = 'success' | 'warning' | 'error' | 'neutral' | 'pending';
+
+export const StatusLabel: React.FC<{
+  tone: StatusTone;
+  label: string;
+  detail?: string;
+}> = ({ tone, label, detail }) => {
+  const icon = (() => {
+    switch (tone) {
+      case 'success':
+        return (
+          <CheckCircle2
+            className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+            aria-hidden="true"
+          />
+        );
+      case 'warning':
+        return (
+          <AlertCircle
+            className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0"
+            aria-hidden="true"
+          />
+        );
+      case 'error':
+        return (
+          <XCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" aria-hidden="true" />
+        );
+      case 'pending':
+        return (
+          <Loader2
+            className="w-4 h-4 text-blue-600 dark:text-blue-400 animate-spin shrink-0"
+            aria-hidden="true"
+          />
+        );
+      default:
+        return (
+          <Info
+            className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0"
+            aria-hidden="true"
+          />
+        );
+    }
+  })();
+
+  const textColor = (() => {
+    switch (tone) {
+      case 'success':
+        return 'text-emerald-700 dark:text-emerald-300';
+      case 'warning':
+        return 'text-amber-700 dark:text-amber-300';
+      case 'error':
+        return 'text-red-700 dark:text-red-300';
+      case 'pending':
+        return 'text-blue-700 dark:text-blue-300';
+      default:
+        return 'text-slate-700 dark:text-slate-300';
+    }
+  })();
+
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${textColor}`}>
+      {icon}
+      <span>{label}</span>
+      {detail ? (
+        <>
+          <span aria-hidden="true" className="text-slate-400 dark:text-slate-500">
+            ·
+          </span>
+          <span className="text-slate-500 dark:text-slate-400 font-normal">{detail}</span>
+        </>
+      ) : null}
+    </span>
+  );
+};
+
+export const StaticExampleNotice: React.FC<{
+  title: string;
+  body: string;
+}> = ({ title, body }) => (
+  <div
+    role="note"
+    className="rounded-lg border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs"
+  >
+    <div className="flex items-center gap-2 font-semibold text-amber-900 dark:text-amber-200">
+      <AlertCircle
+        className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0"
+        aria-hidden="true"
+      />
+      <span>{title}</span>
+    </div>
+    <p className="mt-1 text-amber-800 dark:text-amber-300/90 leading-relaxed">{body}</p>
+  </div>
+);
+
+export const EmptyState: React.FC<{
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}> = ({ title, description, action }) => (
+  <div className="flex flex-col items-start justify-center p-6 text-left border border-dashed border-slate-200 dark:border-slate-800 rounded-lg bg-slate-50/50 dark:bg-slate-900/40">
+    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
+    <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-md">
+      {description}
+    </p>
+    {action ? <div className="mt-4">{action}</div> : null}
+  </div>
+);

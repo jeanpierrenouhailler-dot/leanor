@@ -1,0 +1,166 @@
+import express from 'express';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { PassThrough } from 'node:stream';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  assertSafeProcessArgs,
+  createLeanBridgeRouter,
+  isLoopbackHost,
+  isOriginAllowed,
+  LocalLeanBridgeService,
+  resolveSafePath,
+  SessionTokenManager,
+  type BridgeConfig,
+} from '@lvl/lean-bridge';
+
+describe('Lean Bridge security controls', () => {
+  let tmpDir: string;
+  let allowedRoot: string;
+  let outsideRoot: string;
+  let server: http.Server;
+  let baseUrl: string;
+  let tokenManager: SessionTokenManager;
+  let service: LocalLeanBridgeService;
+
+  beforeAll(async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lvl-sec-'));
+    allowedRoot = path.join(tmpDir, 'allowed');
+    outsideRoot = path.join(tmpDir, 'outside');
+    const demoDir = path.join(allowedRoot, 'phase0-demo');
+    fs.mkdirSync(demoDir, { recursive: true });
+    fs.mkdirSync(outsideRoot, { recursive: true });
+    fs.writeFileSync(path.join(demoDir, 'lean-toolchain'), 'leanprover/lean4:v4.14.0\n');
+    fs.writeFileSync(path.join(outsideRoot, 'secret.txt'), 'secret');
+
+    // Create symlink escape test inside allowedRoot pointing outside
+    const symlinkEscape = path.join(allowedRoot, 'escape-link');
+    fs.symlinkSync(outsideRoot, symlinkEscape, 'dir');
+
+    const config: BridgeConfig = {
+      host: '127.0.0.1',
+      port: 0,
+      allowedRoots: [allowedRoot],
+      allowedOrigins: ['http://localhost:3000'],
+      maxConcurrentSessions: 1,
+      commandTimeoutMs: 2000,
+      lspRequestTimeoutMs: 400,
+      tokenTtlMs: 5000,
+    };
+
+    // Transport factory simulating a stalled non-responsive child process for timeout/kill test
+    service = new LocalLeanBridgeService({
+      config,
+      demoProjectPath: demoDir,
+      customTransportFactory: () => {
+        const stdin = new PassThrough();
+        const stdout = new PassThrough();
+        let exitCb: ((code: number | null, signal: NodeJS.Signals | null) => void) | null = null;
+        return {
+          stdin,
+          stdout,
+          pid: 99999,
+          kill: (sig?: NodeJS.Signals) => {
+            if (exitCb) {
+              exitCb(null, sig ?? 'SIGTERM');
+            }
+            return true;
+          },
+          onExit: (cb) => {
+            exitCb = cb;
+          },
+        };
+      },
+    });
+
+    tokenManager = new SessionTokenManager(config.tokenTtlMs);
+    const { router } = createLeanBridgeRouter({ service, config, tokenManager });
+    const app = express();
+    app.use('/api/bridge', router);
+
+    server = http.createServer(app);
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', () => resolve());
+    });
+    const addr = server.address();
+    if (!addr || typeof addr === 'string') {
+      throw new Error('Unexpected address type');
+    }
+    baseUrl = `http://127.0.0.1:${addr.port}/api/bridge`;
+  });
+
+  afterAll(async () => {
+    await service.shutdownAll();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('rejects requests from unauthorized external origins with 403', async () => {
+    const res = await fetch(`${baseUrl}/health`, {
+      headers: { Origin: 'https://evil-attacker.example.com' },
+    });
+    expect(res.status).toBe(403);
+    expect(res.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('rejects unauthenticated requests and expired tokens with 401', async () => {
+    const unauth = await fetch(`${baseUrl}/projects`);
+    expect(unauth.status).toBe(401);
+
+    const shortLived = new SessionTokenManager(10);
+    const { token } = shortLived.issueToken();
+    await new Promise((r) => setTimeout(r, 25));
+    expect(shortLived.verifyRawToken(token)).toBe(false);
+  });
+
+  it('rejects paths outside authorized workspace roots (traversal, symlink, null bytes)', async () => {
+    expect(() =>
+      resolveSafePath(path.join(allowedRoot, '../outside/secret.txt'), [allowedRoot]),
+    ).toThrow();
+    expect(() =>
+      resolveSafePath(path.join(allowedRoot, 'escape-link/secret.txt'), [allowedRoot]),
+    ).toThrow();
+    expect(() => resolveSafePath(`${allowedRoot}\0evil`, [allowedRoot])).toThrow();
+
+    const { token } = tokenManager.issueToken();
+    const res = await fetch(`${baseUrl}/projects/inspect`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ projectPath: outsideRoot }),
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects invalid request payloads with 400', async () => {
+    const { token } = tokenManager.issueToken();
+    const res = await fetch(`${baseUrl}/proof-state`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ sessionId: 's1', relativePath: 'a.lean', line: -1, character: 0 }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects unsafe process arguments and non-loopback host bindings', () => {
+    expect(() => assertSafeProcessArgs(['--server', 'bad\narg'])).toThrow();
+    expect(() => assertSafeProcessArgs(['--server\0'])).toThrow();
+    expect(isLoopbackHost('127.0.0.1')).toBe(true);
+    expect(isLoopbackHost('0.0.0.0')).toBe(false);
+    expect(isOriginAllowed('http://localhost:3000', [])).toBe(true);
+    expect(isOriginAllowed('https://malicious.site', ['http://localhost:3000'])).toBe(false);
+  });
+
+  it('times out a stalled LSP initialization and allows clean shutdown', async () => {
+    const demoDir = path.join(allowedRoot, 'phase0-demo');
+    await expect(service.startSession(demoDir)).rejects.toThrow(/timed out/);
+    await expect(service.shutdownAll()).resolves.toBeUndefined();
+  });
+});

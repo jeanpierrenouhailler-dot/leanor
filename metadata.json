@@ -1,0 +1,6 @@
+{
+  "name": "Lean Visual Lab",
+  "description": "Application pédagogique et exploratoire de visualisation formelle des preuves Lean 4 — Phase 0 (fondation technique, Lean Bridge et validation LSP).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

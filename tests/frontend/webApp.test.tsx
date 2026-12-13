@@ -1,0 +1,139 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import App from '../../apps/web/src/App';
+import { getDictionary } from '@lvl/i18n';
+import { ProofStateView } from '@lvl/visualizations';
+import type { ProofSnapshot } from '@lvl/proof-model';
+
+describe('Lean Visual Lab Web Frontend', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('displays not_installed state honestly when backend reports Lean missing', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/health')) {
+          return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+        }
+        if (url.endsWith('/bootstrap')) {
+          return new Response(
+            JSON.stringify({ token: 'tok-12345678901234567890123456789012', expiresAt: new Date(Date.now() + 60000).toISOString() }),
+            { status: 200 },
+          );
+        }
+        if (url.endsWith('/environment')) {
+          return new Response(
+            JSON.stringify({
+              environment: {
+                osPlatform: 'linux',
+                osRelease: '6.0',
+                elan: { installed: false, path: null, version: null },
+                lean: { installed: false, path: null, version: null },
+                lake: { installed: false, path: null, version: null },
+                readyForFormalVerification: false,
+                checkedAt: new Date().toISOString(),
+                origin: 'app-derived',
+                notes: ['lean not installed'],
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.endsWith('/logs')) {
+          return new Response(JSON.stringify({ logs: [] }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ projects: [] }), { status: 200 });
+      }),
+    );
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Service Lean non installé').length).toBeGreaterThan(0);
+    });
+  });
+
+  it('switches between FR and EN and toggles dark mode cleanly', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ status: 'unavailable' }), { status: 503 })),
+    );
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Service indisponible').length).toBeGreaterThan(0);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+    expect(screen.getAllByText('Service unavailable').length).toBeGreaterThan(0);
+
+    const themeBtn = screen.getByRole('button', { name: /Dark mode/i });
+    fireEvent.click(themeBtn);
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+  });
+
+  it('renders ProofStateView with Unknown/Unavailable offline and structured goals when Lean connected', () => {
+    const t = getDictionary('fr');
+    const { rerender } = render(
+      <ProofStateView snapshot={null} leanConnected={false} staticExplanation={null} t={t} />,
+    );
+    expect(screen.getByText('Inconnu / Non disponible')).toBeInTheDocument();
+
+    const realSnapshot: ProofSnapshot = {
+      id: 'snap-1',
+      documentUri: 'file:///demo/Basic.lean',
+      documentVersion: 1,
+      position: { line: 10, character: 2 },
+      availability: 'available',
+      goals: [
+        {
+          id: 'g0',
+          mvarId: 'm0',
+          userName: null,
+          hypotheses: [
+            {
+              id: 'h0',
+              fvarId: 'f0',
+              names: ['P', 'Q'],
+              typeText: 'Prop',
+              valueText: null,
+              isInstance: false,
+              isHidden: false,
+              origin: 'lean-rpc',
+            },
+          ],
+          targetTypeText: 'P → Q → P',
+          rawPrettyText: 'P Q : Prop\n⊢ P → Q → P',
+          origin: 'lean-rpc',
+        },
+      ],
+      termGoalText: null,
+      rawPlainGoal: null,
+      errorMessage: null,
+      origin: 'lean-rpc',
+      capturedAt: new Date().toISOString(),
+    };
+
+    rerender(
+      <ProofStateView
+        snapshot={realSnapshot}
+        leanConnected={true}
+        staticExplanation={null}
+        t={t}
+      />,
+    );
+    expect(screen.getByText('Source formelle : réponse directe du serveur Lean 4')).toBeInTheDocument();
+    expect(screen.getByText('P Q')).toBeInTheDocument();
+  });
+});

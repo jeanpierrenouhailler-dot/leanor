@@ -1,0 +1,6 @@
+name = "phase0_demo"
+version = "0.1.0"
+defaultTargets = ["Phase0Demo"]
+
+[[lean_lib]]
+name = "Phase0Demo"

@@ -1,0 +1,593 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileCode2,
+  FolderClosed,
+  FolderOpen,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Square,
+  XCircle,
+} from 'lucide-react';
+import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
+import { MathExpression } from '@lvl/math-renderer';
+import {
+  createStaticPedagogicalExplanation,
+  type Diagnostic,
+  type Document,
+  type DocumentPosition,
+  type EngineConnectionState,
+  type LeanEnvironment,
+  type Project,
+  type ProofSnapshot,
+  type VerificationResult,
+} from '@lvl/proof-model';
+import { Button, EmptyState, PanelHeader, StaticExampleNotice, StatusLabel } from '@lvl/ui';
+import { ProofStateView } from '@lvl/visualizations';
+import type { BridgeLogRecord } from '../bridgeClient';
+
+export interface WorkbenchViewProps {
+  connectionState: EngineConnectionState;
+  connectionError: string | null;
+  environment: LeanEnvironment | null;
+  project: Project | null;
+  activeDocument: Document | null;
+  editorContent: string;
+  cursorPos: DocumentPosition;
+  diagnostics: Diagnostic[];
+  proofSnapshot: ProofSnapshot | null;
+  verification: VerificationResult | null;
+  logs: BridgeLogRecord[];
+  locale: SupportedLocale;
+  t: TranslationDictionary;
+  onOpenDemoProject: () => void;
+  onCloseProject: () => void;
+  onSelectFile: (relativePath: string) => void;
+  onChangeEditorContent: (value: string) => void;
+  onCursorChange: (pos: DocumentPosition) => void;
+  onSyncDocument: () => void;
+  onResetDocument: () => void;
+  onConnectLean: () => void;
+  onDisconnectLean: () => void;
+  onRefreshEnvironment: () => void;
+  onQueryProofState: () => void;
+}
+
+type BottomTab = 'diagnostics' | 'verification' | 'logs';
+
+export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
+  connectionState,
+  connectionError,
+  environment,
+  project,
+  activeDocument,
+  editorContent,
+  cursorPos,
+  diagnostics,
+  proofSnapshot,
+  verification,
+  logs,
+  locale,
+  t,
+  onOpenDemoProject,
+  onCloseProject,
+  onSelectFile,
+  onChangeEditorContent,
+  onCursorChange,
+  onSyncDocument,
+  onResetDocument,
+  onConnectLean,
+  onDisconnectLean,
+  onRefreshEnvironment,
+  onQueryProofState,
+}) => {
+  const [bottomTab, setBottomTab] = useState<BottomTab>('diagnostics');
+  const [editorMode, setEditorMode] = useState<'edit' | 'formatted'>('edit');
+  const isLeanConnected = connectionState === 'connected';
+  const isBusy = connectionState === 'connecting' || connectionState === 'disconnecting';
+
+  const codeLines = useMemo(() => editorContent.split('\n'), [editorContent]);
+
+  const staticExplanation = useMemo(() => {
+    if (!activeDocument) {
+      return null;
+    }
+    return createStaticPedagogicalExplanation({
+      id: `static-note-${activeDocument.relativePath}`,
+      targetId: activeDocument.id,
+      language: locale,
+      title:
+        locale === 'fr'
+          ? `Note statique sur ${activeDocument.relativePath}`
+          : `Static note for ${activeDocument.relativePath}`,
+      body:
+        locale === 'fr'
+          ? 'Exemple statique : ce fichier appartient au projet isolé de phase 0. Pour observer les diagnostics et buts réels, un moteur Lean 4 local doit être connecté.'
+          : 'Static example: this file belongs to the isolated Phase 0 project. To inspect real diagnostics and proof goals, a local Lean 4 engine must be connected.',
+    });
+  }, [activeDocument, locale]);
+
+  const handleTextareaCursor = (el: HTMLTextAreaElement) => {
+    const selectionStart = el.selectionStart ?? 0;
+    const before = el.value.slice(0, selectionStart);
+    const lines = before.split('\n');
+    const line = Math.max(0, lines.length - 1);
+    const character = lines[lines.length - 1]?.length ?? 0;
+    onCursorChange({ line, character });
+  };
+
+  return (
+    <main className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* LEFT COLUMN: Project & Files */}
+        <section
+          aria-label={t.panels.projectAndFiles}
+          className="lg:col-span-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
+        >
+          <PanelHeader
+            title={t.panels.projectAndFiles}
+            subtitle={project ? project.name : t.projectStates.closed}
+            actions={
+              project ? (
+                <Button variant="ghost" size="sm" onClick={onCloseProject}>
+                  <FolderClosed className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.actions.close}</span>
+                </Button>
+              ) : null
+            }
+          />
+
+          <div className="p-4 flex-1 flex flex-col space-y-4">
+            {!project ? (
+              <EmptyState
+                title={t.project.noProjectTitle}
+                description={t.project.noProjectDescription}
+                action={
+                  <Button variant="primary" size="sm" onClick={onOpenDemoProject}>
+                    <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.actions.openDemoProject}</span>
+                  </Button>
+                }
+              />
+            ) : (
+              <>
+                <div className="space-y-2 pb-3 border-b border-slate-200 dark:border-slate-800 text-xs">
+                  <div className="font-medium text-slate-800 dark:text-slate-200">
+                    {project.isIsolatedDemo ? t.project.isolatedDemoBadge : project.name}
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                    <span>{t.project.toolchainLabel}</span>
+                    <span className="font-mono tabular-nums">{project.leanToolchain ?? '—'}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                    <span>{t.project.mathlibLabel}</span>
+                    <span>
+                      {project.hasMathlib
+                        ? `${t.project.mathlibPresent}${project.mathlibVersion ? ` (${project.mathlibVersion})` : ''}`
+                        : t.project.mathlibAbsent}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
+                    {t.project.readOnlyNote}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5 flex-1">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {t.project.filesHeading}
+                  </div>
+                  <ul className="space-y-1">
+                    {project.files.map((file) => {
+                      const isSelected = activeDocument?.relativePath === file.relativePath;
+                      return (
+                        <li key={file.relativePath}>
+                          <button
+                            type="button"
+                            onClick={() => onSelectFile(file.relativePath)}
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-medium'
+                                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <FileCode2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate font-mono">{file.relativePath}</span>
+                            </span>
+                            <span className="text-[11px] text-slate-400 font-mono tabular-nums shrink-0">
+                              {file.sizeBytes}B
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* CENTER COLUMN: Lean Code Workspace */}
+        <section
+          aria-label={t.panels.leanEditor}
+          className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
+        >
+          <PanelHeader
+            title={t.panels.leanEditor}
+            subtitle={activeDocument ? activeDocument.relativePath : t.editor.noFileSelected}
+            actions={
+              activeDocument ? (
+                <div className="flex items-center gap-1.5">
+                  <div className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                    <button
+                      type="button"
+                      onClick={() => setEditorMode('edit')}
+                      className={`px-2 py-1 text-xs rounded-md transition-colors cursor-pointer ${
+                        editorMode === 'edit'
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-medium'
+                          : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditorMode('formatted')}
+                      className={`px-2 py-1 text-xs rounded-md transition-colors cursor-pointer ${
+                        editorMode === 'formatted'
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-medium'
+                          : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      View
+                    </button>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={onResetDocument}
+                    title={t.actions.resetDocument}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={!isLeanConnected}
+                    onClick={onSyncDocument}
+                  >
+                    <span>{t.actions.syncDocument}</span>
+                  </Button>
+                </div>
+              ) : null
+            }
+          />
+
+          <div className="p-4 flex-1 flex flex-col space-y-3">
+            {!isLeanConnected && activeDocument ? (
+              <StaticExampleNotice
+                title={t.editor.staticExampleTitle}
+                body={t.editor.staticExampleNotice}
+              />
+            ) : null}
+
+            {!activeDocument ? (
+              <EmptyState title={t.panels.leanEditor} description={t.editor.noFileSelected} />
+            ) : (
+              <>
+                <div className="flex-1 min-h-[340px] rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 overflow-hidden flex flex-col">
+                  {editorMode === 'edit' ? (
+                    <div className="flex flex-1 overflow-auto">
+                      <div
+                        aria-hidden="true"
+                        className="select-none py-3 px-2.5 text-right font-mono text-xs leading-relaxed text-slate-400 dark:text-slate-600 bg-slate-100/70 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800 tabular-nums"
+                      >
+                        {codeLines.map((_, idx) => (
+                          <div key={idx}>{idx + 1}</div>
+                        ))}
+                      </div>
+                      <textarea
+                        aria-label={t.panels.leanEditor}
+                        value={editorContent}
+                        onChange={(e) => onChangeEditorContent(e.target.value)}
+                        onClick={(e) => handleTextareaCursor(e.currentTarget)}
+                        onKeyUp={(e) => handleTextareaCursor(e.currentTarget)}
+                        spellCheck={false}
+                        className="flex-1 p-3 bg-transparent font-mono text-[13px] leading-relaxed text-slate-900 dark:text-slate-100 resize-none focus:outline-none min-h-[320px]"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex-1 overflow-auto p-3 space-y-0.5">
+                      {codeLines.map((lineText, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => onCursorChange({ line: idx, character: 0 })}
+                          className={`w-full text-left flex items-baseline gap-3 px-1.5 py-0.5 rounded hover:bg-slate-200/50 dark:hover:bg-slate-800/60 cursor-pointer ${
+                            cursorPos.line === idx ? 'bg-blue-50/70 dark:bg-blue-950/40' : ''
+                          }`}
+                        >
+                          <span className="w-7 text-right font-mono text-xs text-slate-400 tabular-nums shrink-0">
+                            {idx + 1}
+                          </span>
+                          <MathExpression expression={lineText || ' '} className="whitespace-pre" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                  <span>
+                    {t.editor.cursorLabel}: L{cursorPos.line + 1}:C{cursorPos.character + 1}
+                  </span>
+                  <span>
+                    {t.editor.versionLabel} {activeDocument.version} ·{' '}
+                    {activeDocument.isDirty ? t.editor.unsavedChanges : t.editor.synced}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* RIGHT COLUMN: Lean Engine Connection & Proof State */}
+        <section
+          aria-label={t.panels.proofInformation}
+          className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
+        >
+          <PanelHeader
+            title={t.panels.proofInformation}
+            subtitle={t.panels.engineConnection}
+            actions={
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!isLeanConnected || !activeDocument}
+                onClick={onQueryProofState}
+              >
+                <span>{t.actions.queryProofState}</span>
+              </Button>
+            }
+          />
+
+          <div className="p-4 flex-1 flex flex-col space-y-4 overflow-auto">
+            {/* Engine Connection Zone */}
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  {t.panels.engineConnection}
+                </span>
+                <span className="text-xs text-slate-600 dark:text-slate-300">
+                  {t.connectionStates[connectionState]}
+                </span>
+              </div>
+
+              {environment ? (
+                <div className="text-xs text-slate-600 dark:text-slate-400 font-mono space-y-0.5 tabular-nums">
+                  <div>
+                    lean: {environment.lean.installed ? environment.lean.version : 'not found'}
+                  </div>
+                  <div>
+                    lake: {environment.lake.installed ? environment.lake.version : 'not found'}
+                  </div>
+                  <div>
+                    elan: {environment.elan.installed ? environment.elan.version : 'not found'}
+                  </div>
+                </div>
+              ) : null}
+
+              {connectionError ? (
+                <div className="rounded-md border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+                  {connectionError}
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-2">
+                {isLeanConnected ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={onDisconnectLean}
+                  >
+                    <Square className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.actions.disconnectLean}</span>
+                  </Button>
+                ) : (
+                  <Button variant="primary" size="sm" disabled={isBusy} onClick={onConnectLean}>
+                    <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.actions.connectLean}</span>
+                  </Button>
+                )}
+                <Button variant="ghost" size="sm" onClick={onRefreshEnvironment}>
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.actions.recheckEnvironment}</span>
+                </Button>
+              </div>
+            </div>
+
+            {/* Proof State View */}
+            <ProofStateView
+              snapshot={proofSnapshot}
+              leanConnected={isLeanConnected}
+              staticExplanation={staticExplanation}
+              t={t}
+            />
+          </div>
+        </section>
+      </div>
+
+      {/* BOTTOM ZONE: Diagnostics, Verification Result & Technical Logs */}
+      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70">
+          <div className="flex items-center gap-1" role="tablist">
+            {(
+              [
+                { id: 'diagnostics', label: `${t.panels.diagnostics} (${diagnostics.length})` },
+                { id: 'verification', label: t.panels.verificationResult },
+                { id: 'logs', label: `${t.panels.technicalLogs} (${logs.length})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={bottomTab === tab.id}
+                onClick={() => setBottomTab(tab.id)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  bottomTab === tab.id
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {verification ? (
+            <StatusLabel
+              tone={
+                verification.status === 'verified_by_lean'
+                  ? 'success'
+                  : verification.status === 'failed_in_lean'
+                    ? 'error'
+                    : verification.status === 'checking'
+                      ? 'pending'
+                      : 'warning'
+              }
+              label={t.verification[verification.status]}
+              detail={`${t.verification.authorityLabel}: ${
+                verification.authority === 'lean-4'
+                  ? t.verification.authorityLean4
+                  : t.verification.authorityNone
+              }`}
+            />
+          ) : null}
+        </div>
+
+        <div className="p-4 max-h-64 overflow-auto">
+          {bottomTab === 'diagnostics' ? (
+            diagnostics.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {isLeanConnected ? t.diagnostics.emptyConnected : t.diagnostics.emptyDisconnected}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                      <th className="py-2 pr-4 font-medium">{t.diagnostics.lineCol}</th>
+                      <th className="py-2 pr-4 font-medium">Severity</th>
+                      <th className="py-2 pr-4 font-medium">Source</th>
+                      <th className="py-2 font-medium">Message</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {diagnostics.map((diag) => (
+                      <tr key={diag.id}>
+                        <td className="py-2 pr-4 font-mono tabular-nums whitespace-nowrap text-slate-600 dark:text-slate-300">
+                          {diag.range.start.line + 1}:{diag.range.start.character + 1}
+                        </td>
+                        <td className="py-2 pr-4 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5">
+                            {diag.severity === 'error' ? (
+                              <XCircle
+                                className="w-3.5 h-3.5 text-red-600 dark:text-red-400"
+                                aria-hidden="true"
+                              />
+                            ) : diag.severity === 'warning' ? (
+                              <AlertTriangle
+                                className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <CheckCircle2
+                                className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span>{t.diagnostics.severity[diag.severity]}</span>
+                          </span>
+                        </td>
+                        <td className="py-2 pr-4 font-mono text-slate-500 dark:text-slate-400">
+                          {diag.source}
+                        </td>
+                        <td className="py-2 font-mono text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
+                          {diag.message}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          ) : null}
+
+          {bottomTab === 'verification' ? (
+            verification ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 space-y-1">
+                  <div className="text-slate-500 dark:text-slate-400">
+                    {t.panels.verificationResult}
+                  </div>
+                  <div className="font-semibold text-slate-900 dark:text-slate-100">
+                    {t.verification[verification.status]}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 space-y-1">
+                  <div className="text-slate-500 dark:text-slate-400">
+                    {t.verification.authorityLabel}
+                  </div>
+                  <div className="font-semibold text-slate-900 dark:text-slate-100">
+                    {verification.authority === 'lean-4'
+                      ? t.verification.authorityLean4
+                      : t.verification.authorityNone}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 space-y-1">
+                  <div className="text-slate-500 dark:text-slate-400">Counters</div>
+                  <div className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                    Errors: {verification.errorCount} · Warnings: {verification.warningCount} ·
+                    Info: {verification.infoCount}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {t.verification.not_verified}
+              </p>
+            )
+          ) : null}
+
+          {bottomTab === 'logs' ? (
+            logs.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t.logs.empty}</p>
+            ) : (
+              <div className="space-y-1.5 font-mono text-xs">
+                {logs.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="flex items-start gap-3 text-slate-700 dark:text-slate-300 border-b border-slate-100 dark:border-slate-800/70 pb-1"
+                  >
+                    <span className="text-slate-400 tabular-nums shrink-0">
+                      {entry.timestamp.slice(11, 19)}
+                    </span>
+                    <span className="text-slate-500 dark:text-slate-400 shrink-0">
+                      [{entry.category}]
+                    </span>
+                    <span className="break-all">{entry.message}</span>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : null}
+        </div>
+      </section>
+    </main>
+  );
+};

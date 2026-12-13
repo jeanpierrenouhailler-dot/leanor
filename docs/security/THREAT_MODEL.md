@@ -1,0 +1,33 @@
+# Threat Model — Lean Visual Lab (Phase 0)
+
+## 1. Scope & Assets
+
+- **User Lean Projects & Filesystem**: Source files (`.lean`), `lakefile.*`, and host filesystem outside authorized project directories.
+- **Local Lean Bridge Daemon (`services/lean-bridge`)**: HTTP + WebSocket API capable of spawning `lean` / `lake` child processes.
+- **Session Credentials**: Ephemeral in-memory Bearer session tokens.
+- **Process Resources**: Host CPU/memory consumed by `lean --server` processes.
+
+## 2. Trust Boundaries
+
+1. **Browser / WebView Client <-> Local Lean Bridge HTTP/WS**: Untrusted network boundary on localhost or reverse-proxied preview URLs.
+2. **Lean Bridge <-> OS Child Processes (`elan`, `lean`, `lake`)**: Process boundary requiring strict argument validation and no shell invocation.
+3. **Lean Bridge <-> Local Filesystem**: Strict workspace confinement boundary.
+
+## 3. Threats & Implemented Mitigations
+
+| Threat | Mitigation Implemented in Phase 0 | Verification |
+| --- | --- | --- |
+| **External website CSRF / DNS rebinding against local bridge** | Origin header allowlist (`isOriginAllowed`) rejecting unauthorized origins with HTTP `403`, strict `Vary: Origin`, and no wildcard `*` CORS. Standalone daemon binds strictly to `127.0.0.1`. | Covered by `tests/security/bridgeSecurity.test.ts` |
+| **Unauthenticated local requests** | `SessionTokenManager` generates 256-bit ephemeral tokens (`crypto.randomBytes(32)`) with TTL, verified via constant-time `crypto.timingSafeEqual` (`Authorization: Bearer`). Web client stores tokens only in JS memory (never `localStorage`). | Covered by `tests/security/bridgeSecurity.test.ts` |
+| **Cross-site token bootstrap** | `/api/bridge/bootstrap` rejects requests with `Sec-Fetch-Site: cross-site` (`403`). | Implemented in `httpServer.ts` |
+| **Path traversal & symlink escape** | `resolveSafePath` and `resolveSafeRelativePath` normalize paths, resolve symlinks with `fs.realpathSync`, block null bytes, and verify `resolvedPath.startsWith(rootReal + path.sep)`. | Covered by `tests/security/bridgeSecurity.test.ts` |
+| **Command injection** | Zero shell concatenation (`spawn(..., { shell: false })`); `assertSafeProcessArgs` rejects `\0`, `\r`, `\n`. | Covered by `tests/security/bridgeSecurity.test.ts` |
+| **Resource exhaustion / zombie `lean` processes** | `maxConcurrentSessions` cap (`2`), per-request timeouts (`lspRequestTimeoutMs`), `AbortController` cancellation, and `SIGINT`/`SIGTERM` + `SIGKILL` fallback cleanup in both Node Bridge and Tauri `RunEvent::Exit`. | Covered by `tests/security/bridgeSecurity.test.ts` |
+| **Sensitive data leaks in logs** | `sanitizeLogMessage` redacts `Bearer` tokens, long hex tokens, and user `$HOME` directory paths. | Covered by `tests/unit/securityAndProtocol.test.ts` |
+| **Uncontrolled code transmission** | Zero automatic transmission of Lean code to external AI or cloud services in Phase 0. | Enforced by architecture |
+
+## 4. Remaining Risks (Accepted / Deferred to Phase 1)
+
+1. **Untrusted `lakefile.lean` / Lean meta-programming execution**: Running `lake env lean --server` executes Lean macro/elaboration code defined in the opened project. Phase 0 mitigates this by defaulting strictly to the isolated `lean/examples` directory; Phase 1 must add an explicit workspace trust prompt before opening arbitrary user directories.
+2. **Single-user local machine trust**: Any local process running under the same OS user account could inspect localhost memory or invoke local loopback services unless OS-level IPC permissions (Unix domain sockets / named pipes) are introduced in Phase 1.
+3. **Bootstrap endpoint in browser preview**: In browser-only preview mode (`server.ts`), same-origin page loads fetch a fresh token from `/api/bridge/bootstrap`. In Desktop Tauri production builds, token exchange should move to a private Tauri IPC channel.

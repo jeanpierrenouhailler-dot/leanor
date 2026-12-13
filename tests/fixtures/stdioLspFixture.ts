@@ -1,0 +1,128 @@
+import { PassThrough } from 'node:stream';
+import {
+  encodeLspMessage,
+  isJsonRpcNotification,
+  isJsonRpcRequest,
+  LspMessageParser,
+} from '@lvl/lean-protocol';
+import type { LspTransport } from '../../services/lean-bridge/src/lspClient';
+
+/**
+ * In-memory stdio LSP fixture used exclusively to test Content-Length framing,
+ * lifecycle transitions, and reconnection mechanics of LeanLspClient.
+ * NEVER used to claim formal Lean proof verification.
+ */
+export function createProtocolTestLspTransport(): LspTransport {
+  const clientToServer = new PassThrough();
+  const serverToClient = new PassThrough();
+  const parser = new LspMessageParser();
+  const exitListeners: Array<(code: number | null, signal: NodeJS.Signals | null) => void> = [];
+  let exited = false;
+
+  const emitExit = (code: number | null, signal: NodeJS.Signals | null) => {
+    if (exited) return;
+    exited = true;
+    for (const cb of exitListeners) {
+      cb(code, signal);
+    }
+  };
+
+  clientToServer.on('data', (chunk: Buffer) => {
+    const messages = parser.push(chunk);
+    for (const msg of messages) {
+      if (isJsonRpcRequest(msg)) {
+        if (msg.method === 'initialize') {
+          serverToClient.write(
+            encodeLspMessage({
+              jsonrpc: '2.0',
+              id: msg.id,
+              result: {
+                capabilities: { textDocumentSync: 1, experimental: { leanRpc: true } },
+                serverInfo: { name: 'protocol-fixture' },
+              },
+            }),
+          );
+        } else if (msg.method === '$/lean/rpc/connect') {
+          serverToClient.write(
+            encodeLspMessage({
+              jsonrpc: '2.0',
+              id: msg.id,
+              result: { sessionId: 'rpc-session-1' },
+            }),
+          );
+        } else if (msg.method === '$/lean/rpc/call') {
+          serverToClient.write(
+            encodeLspMessage({
+              jsonrpc: '2.0',
+              id: msg.id,
+              result: {
+                goals: [
+                  {
+                    mvarId: 'mvar-1',
+                    hyps: [{ names: ['n'], type: { text: 'Nat' } }],
+                    type: { text: 'n + 0 = n' },
+                  },
+                ],
+              },
+            }),
+          );
+        } else if (msg.method === 'shutdown') {
+          serverToClient.write(
+            encodeLspMessage({
+              jsonrpc: '2.0',
+              id: msg.id,
+              result: null,
+            }),
+          );
+        }
+      } else if (isJsonRpcNotification(msg)) {
+        if (msg.method === 'textDocument/didOpen' || msg.method === 'textDocument/didChange') {
+          const params = msg.params as {
+            textDocument: { uri: string; version: number; text?: string };
+            contentChanges?: Array<{ text: string }>;
+          };
+          const uri = params.textDocument.uri;
+          const version = params.textDocument.version;
+          const text = params.textDocument.text ?? params.contentChanges?.[0]?.text ?? '';
+          const hasIntentionalError =
+            text.includes('ControlledErrors') || text.includes('unsolved');
+          serverToClient.write(
+            encodeLspMessage({
+              jsonrpc: '2.0',
+              method: 'textDocument/publishDiagnostics',
+              params: {
+                uri,
+                version,
+                diagnostics: hasIntentionalError
+                  ? [
+                      {
+                        range: { start: { line: 4, character: 2 }, end: { line: 4, character: 8 } },
+                        severity: 1,
+                        source: 'protocol-fixture',
+                        message: 'fixture diagnostic',
+                      },
+                    ]
+                  : [],
+              },
+            }),
+          );
+        } else if (msg.method === 'exit') {
+          emitExit(0, null);
+        }
+      }
+    }
+  });
+
+  return {
+    stdin: clientToServer,
+    stdout: serverToClient,
+    pid: 12345,
+    kill: (sig) => {
+      emitExit(null, sig ?? 'SIGTERM');
+      return true;
+    },
+    onExit: (cb) => {
+      exitListeners.push(cb);
+    },
+  };
+}

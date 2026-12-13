@@ -1,0 +1,108 @@
+import React from 'react';
+import type { TranslationDictionary } from '@lvl/i18n';
+import type { EngineConnectionState } from '@lvl/proof-model';
+import { Button } from '@lvl/ui';
+
+export type ActivePage = 'welcome' | 'workbench' | 'architecture';
+
+export interface TopHeaderProps {
+  activePage: ActivePage;
+  onNavigate: (page: ActivePage) => void;
+  connectionState: EngineConnectionState;
+  onPrimaryEngineAction: () => void;
+  t: TranslationDictionary;
+}
+
+export const TopHeader: React.FC<TopHeaderProps> = ({
+  activePage,
+  onNavigate,
+  connectionState,
+  onPrimaryEngineAction,
+  t,
+}) => {
+  const isConnected = connectionState === 'connected';
+  const isBusy = connectionState === 'connecting' || connectionState === 'disconnecting';
+
+  const navLinkClass = (page: ActivePage) =>
+    `text-sm font-medium whitespace-nowrap shrink-0 pb-1 border-b-2 transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 ${
+      activePage === page
+        ? 'border-blue-600 text-slate-900 dark:border-blue-400 dark:text-slate-100'
+        : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+    }`;
+
+  return (
+    <header className="w-full border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+        <button
+          type="button"
+          onClick={() => onNavigate('welcome')}
+          className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
+        >
+          {t.appName}
+        </button>
+
+        <nav className="hidden md:flex items-center gap-6" aria-label="Primary navigation">
+          <button
+            type="button"
+            onClick={() => onNavigate('welcome')}
+            className={navLinkClass('welcome')}
+          >
+            {t.nav.welcome}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('workbench')}
+            className={navLinkClass('workbench')}
+          >
+            {t.nav.workbench}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('architecture')}
+            className={navLinkClass('architecture')}
+          >
+            {t.nav.architecture}
+          </button>
+        </nav>
+
+        <div className="flex items-center shrink-0">
+          <Button
+            variant={isConnected ? 'secondary' : 'primary'}
+            size="sm"
+            disabled={isBusy}
+            onClick={onPrimaryEngineAction}
+          >
+            {isConnected ? t.actions.disconnectLean : t.actions.connectLean}
+          </Button>
+        </div>
+      </div>
+
+      <nav
+        className="flex md:hidden items-center gap-5 px-4 pb-2.5 overflow-x-auto border-t border-slate-100 dark:border-slate-800 pt-2"
+        aria-label="Mobile navigation"
+      >
+        <button
+          type="button"
+          onClick={() => onNavigate('welcome')}
+          className={navLinkClass('welcome')}
+        >
+          {t.nav.welcome}
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('workbench')}
+          className={navLinkClass('workbench')}
+        >
+          {t.nav.workbench}
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('architecture')}
+          className={navLinkClass('architecture')}
+        >
+          {t.nav.architecture}
+        </button>
+      </nav>
+    </header>
+  );
+};

@@ -1,0 +1,467 @@
+export type SupportedLocale = 'fr' | 'en';
+
+export interface TranslationDictionary {
+  appName: string;
+  phaseLabel: string;
+  nav: {
+    welcome: string;
+    workbench: string;
+    architecture: string;
+    settings: string;
+  };
+  actions: {
+    connectLean: string;
+    disconnectLean: string;
+    recheckEnvironment: string;
+    openDemoProject: string;
+    closeProject: string;
+    syncDocument: string;
+    resetDocument: string;
+    queryProofState: string;
+    saveSettings: string;
+    cancel: string;
+    close: string;
+  };
+  connectionStates: {
+    not_installed: string;
+    unavailable: string;
+    connecting: string;
+    connected: string;
+    disconnecting: string;
+    error: string;
+  };
+  projectStates: {
+    open: string;
+    closed: string;
+  };
+  welcome: {
+    headline: string;
+    subtitle: string;
+    authorityRuleTitle: string;
+    authorityRuleBody: string;
+    environmentSummaryTitle: string;
+    capabilitiesTitle: string;
+    capabilityItems: readonly string[];
+    startButton: string;
+  };
+  panels: {
+    projectAndFiles: string;
+    leanEditor: string;
+    proofInformation: string;
+    engineConnection: string;
+    diagnostics: string;
+    verificationResult: string;
+    technicalLogs: string;
+  };
+  project: {
+    noProjectTitle: string;
+    noProjectDescription: string;
+    isolatedDemoBadge: string;
+    toolchainLabel: string;
+    mathlibLabel: string;
+    mathlibPresent: string;
+    mathlibAbsent: string;
+    filesHeading: string;
+    readOnlyNote: string;
+  };
+  editor: {
+    staticExampleTitle: string;
+    staticExampleNotice: string;
+    cursorLabel: string;
+    versionLabel: string;
+    unsavedChanges: string;
+    synced: string;
+    noFileSelected: string;
+  };
+  proof: {
+    authorityBannerLean: string;
+    authorityBannerStatic: string;
+    unknownOrUnavailable: string;
+    unknownDescription: string;
+    goalsHeading: string;
+    hypothesesHeading: string;
+    targetHeading: string;
+    termGoalHeading: string;
+    noGoalsRemaining: string;
+    originLabel: string;
+    originValues: {
+      'lean-lsp': string;
+      'lean-rpc': string;
+      'lean-cli': string;
+      'app-derived': string;
+      'static-example': string;
+      pedagogical: string;
+      'ai-proposal': string;
+    };
+    staticIllustrationTitle: string;
+    staticIllustrationNote: string;
+  };
+  verification: {
+    verified_by_lean: string;
+    failed_in_lean: string;
+    checking: string;
+    not_verified: string;
+    engine_unavailable: string;
+    unknown: string;
+    authorityLabel: string;
+    authorityLean4: string;
+    authorityNone: string;
+  };
+  diagnostics: {
+    emptyConnected: string;
+    emptyDisconnected: string;
+    lineCol: string;
+    severity: {
+      error: string;
+      warning: string;
+      information: string;
+      hint: string;
+    };
+  };
+  logs: {
+    empty: string;
+  };
+  settings: {
+    title: string;
+    description: string;
+    languageLabel: string;
+    themeLabel: string;
+    themeLight: string;
+    themeDark: string;
+    bridgeUrlLabel: string;
+    securityNote: string;
+  };
+  architecture: {
+    title: string;
+    subtitle: string;
+    spikeSummaryTitle: string;
+    spikeSummaryBody: string;
+    accessibleDataTitle: string;
+    unavailableDataTitle: string;
+    recommendationTitle: string;
+    recommendationBody: string;
+  };
+}
+
+export const translations: Record<SupportedLocale, TranslationDictionary> = {
+  fr: {
+    appName: 'Lean Visual Lab',
+    phaseLabel: 'Phase 0 · Fondation technique',
+    nav: {
+      welcome: 'Accueil',
+      workbench: 'Espace de travail',
+      architecture: 'Faisabilité & Protocole',
+      settings: 'Paramètres',
+    },
+    actions: {
+      connectLean: 'Connecter Lean',
+      disconnectLean: 'Déconnecter',
+      recheckEnvironment: 'Vérifier environnement',
+      openDemoProject: 'Ouvrir le projet de démonstration',
+      closeProject: 'Fermer le projet',
+      syncDocument: 'Synchroniser avec Lean',
+      resetDocument: 'Réinitialiser le fichier',
+      queryProofState: 'Interroger état de preuve',
+      saveSettings: 'Appliquer',
+      cancel: 'Annuler',
+      close: 'Fermer',
+    },
+    connectionStates: {
+      not_installed: 'Service Lean non installé',
+      unavailable: 'Service indisponible',
+      connecting: 'Connexion en cours',
+      connected: 'Connecté à Lean 4',
+      disconnecting: 'Déconnexion en cours',
+      error: 'Erreur de connexion',
+    },
+    projectStates: {
+      open: 'Projet ouvert',
+      closed: 'Projet non ouvert',
+    },
+    welcome: {
+      headline: 'Fondation vérifiable pour l’exploration graphique des preuves Lean 4',
+      subtitle:
+        'Interface de validation de phase 0 reliant un environnement Lean 4 réel, le protocole LSP et un modèle de données strict séparant l’autorité formelle des annotations pédagogiques.',
+      authorityRuleTitle: 'Règle d’autorité formelle',
+      authorityRuleBody:
+        'Lean 4 demeure le seul moteur autorisé à confirmer la validité d’une preuve. En l’absence de moteur connecté, aucune vérification formelle n’est simulée et les illustrations restent explicitement marquées « Exemple statique ».',
+      environmentSummaryTitle: 'État réel de l’environnement détecté',
+      capabilitiesTitle: 'Périmètre de la phase 0',
+      capabilityItems: [
+        'Détection réelle des binaires elan, lean et lake sans modification des projets existants.',
+        'Pont local sécurisé (boucle locale uniquement, jeton de session éphémère, confinement des chemins).',
+        'Communication LSP JSON-RPC avec synchronisation de documents et diagnostics réels.',
+        'Validation de faisabilité pour l’extraction des objectifs via $/lean/plainGoal et Lean RPC.',
+      ],
+      startButton: 'Ouvrir l’espace de travail',
+    },
+    panels: {
+      projectAndFiles: 'Projet & Fichiers',
+      leanEditor: 'Code Lean de démonstration',
+      proofInformation: 'État de preuve',
+      engineConnection: 'Service Lean',
+      diagnostics: 'Diagnostics',
+      verificationResult: 'Résultat de vérification',
+      technicalLogs: 'Journaux techniques',
+    },
+    project: {
+      noProjectTitle: 'Aucun projet Lean ouvert',
+      noProjectDescription:
+        'Ouvrez le projet de démonstration isolé pour inspecter les fichiers Lean et tester la session LSP sans modifier vos projets personnels.',
+      isolatedDemoBadge: 'Projet de démonstration isolé',
+      toolchainLabel: 'Chaîne d’outils',
+      mathlibLabel: 'Mathlib',
+      mathlibPresent: 'Détectée',
+      mathlibAbsent: 'Absente (projet minimal)',
+      filesHeading: 'Fichiers du projet',
+      readOnlyNote:
+        'Ouverture non destructive : aucun fichier source utilisateur n’est altéré automatiquement.',
+    },
+    editor: {
+      staticExampleTitle: 'Exemple statique — Hors connexion moteur Lean',
+      staticExampleNotice:
+        'Ce code provient du projet de démonstration sur disque. Sans session Lean active, aucune compilation ni preuve formelle n’est exécutée.',
+      cursorLabel: 'Curseur',
+      versionLabel: 'Version',
+      unsavedChanges: 'Modifié localement',
+      synced: 'Synchronisé LSP',
+      noFileSelected: 'Sélectionnez un fichier Lean dans le panneau de gauche.',
+    },
+    proof: {
+      authorityBannerLean: 'Source formelle : réponse directe du serveur Lean 4',
+      authorityBannerStatic: 'Exemple statique — Non vérifié par Lean 4',
+      unknownOrUnavailable: 'Inconnu / Non disponible',
+      unknownDescription:
+        'Aucune donnée d’état de preuve n’a été reçue du serveur Lean 4 pour cette position. L’application ne reconstitue jamais les objectifs par analyse syntaxique locale.',
+      goalsHeading: 'Objectifs courants',
+      hypothesesHeading: 'Hypothèses',
+      targetHeading: 'But à démontrer',
+      termGoalHeading: 'But de terme',
+      noGoalsRemaining: 'Aucun objectif restant signalé par Lean.',
+      originLabel: 'Origine',
+      originValues: {
+        'lean-lsp': 'Lean LSP',
+        'lean-rpc': 'Lean RPC / InfoView',
+        'lean-cli': 'Lean CLI',
+        'app-derived': 'Dérivé par l’application',
+        'static-example': 'Exemple statique',
+        pedagogical: 'Note pédagogique',
+        'ai-proposal': 'Proposition IA',
+      },
+      staticIllustrationTitle: 'Exemple statique d’annotation pédagogique',
+      staticIllustrationNote:
+        'Illustration statique non exécutée par Lean. Ne constitue pas une confirmation formelle.',
+    },
+    verification: {
+      verified_by_lean: 'Vérifié par Lean 4 (0 erreur)',
+      failed_in_lean: 'Échec signalé par Lean 4',
+      checking: 'Vérification Lean en cours',
+      not_verified: 'Non vérifié',
+      engine_unavailable: 'Moteur Lean indisponible — Non vérifié',
+      unknown: 'Statut inconnu',
+      authorityLabel: 'Autorité',
+      authorityLean4: 'Moteur Lean 4',
+      authorityNone: 'Aucune autorité formelle',
+    },
+    diagnostics: {
+      emptyConnected: 'Aucun diagnostic remonté par Lean 4 pour la version actuelle du document.',
+      emptyDisconnected: 'Connectez le service Lean 4 pour recevoir les diagnostics LSP réels.',
+      lineCol: 'Ligne · Col',
+      severity: {
+        error: 'Erreur',
+        warning: 'Avertissement',
+        information: 'Information',
+        hint: 'Indice',
+      },
+    },
+    logs: {
+      empty: 'Aucun événement technique enregistré pour cette session.',
+    },
+    settings: {
+      title: 'Paramètres de l’espace de travail',
+      description: 'Configuration de l’interface, de la langue et de la liaison locale sécurisée.',
+      languageLabel: 'Langue de l’interface',
+      themeLabel: 'Apparence',
+      themeLight: 'Mode clair',
+      themeDark: 'Mode sombre',
+      bridgeUrlLabel: 'Point d’accès local Lean Bridge',
+      securityNote:
+        'Le service Lean Bridge n’accepte que les requêtes locales authentifiées par jeton éphémère en mémoire et rejette toute origine externe.',
+    },
+    architecture: {
+      title: 'Validation de faisabilité : états de preuve Lean 4',
+      subtitle:
+        'Synthèse technique de l’étude LSP, InfoView, UserWidgets et ProofWidgets4 documentée dans docs/architecture/LEAN_PROOF_STATE_SPIKE.md.',
+      spikeSummaryTitle: 'Constat principal sur le protocole',
+      spikeSummaryBody:
+        'Le protocole LSP standard fournit uniquement les diagnostics (textDocument/publishDiagnostics). Les objectifs et hypothèses nécessitent les extensions spécifiques de Lean 4 : $/lean/plainGoal (texte), $/lean/plainTermGoal, et le canal $/lean/rpc/connect + $/lean/rpc/call (Lean.Widget.getInteractiveGoals) pour les structures typées et interactives.',
+      accessibleDataTitle: 'Données accessibles via Lean 4',
+      unavailableDataTitle: 'Limites et données non directement exposées',
+      recommendationTitle: 'Recommandation retenue pour la phase 1',
+      recommendationBody:
+        'Utiliser $/lean/rpc/call (Lean.Widget.getInteractiveGoals) comme source structurée principale avec repli explicite sur $/lean/plainGoal, sans jamais parser le code Lean côté client pour deviner l’état des tactiques.',
+    },
+  },
+  en: {
+    appName: 'Lean Visual Lab',
+    phaseLabel: 'Phase 0 · Technical Foundation',
+    nav: {
+      welcome: 'Welcome',
+      workbench: 'Workbench',
+      architecture: 'Feasibility & Protocol',
+      settings: 'Settings',
+    },
+    actions: {
+      connectLean: 'Connect Lean',
+      disconnectLean: 'Disconnect',
+      recheckEnvironment: 'Check environment',
+      openDemoProject: 'Open Demo Project',
+      closeProject: 'Close Project',
+      syncDocument: 'Sync with Lean',
+      resetDocument: 'Reset file',
+      queryProofState: 'Query proof state',
+      saveSettings: 'Apply',
+      cancel: 'Cancel',
+      close: 'Close',
+    },
+    connectionStates: {
+      not_installed: 'Lean not installed',
+      unavailable: 'Service unavailable',
+      connecting: 'Connecting',
+      connected: 'Connected to Lean 4',
+      disconnecting: 'Disconnecting',
+      error: 'Connection error',
+    },
+    projectStates: {
+      open: 'Project open',
+      closed: 'No project open',
+    },
+    welcome: {
+      headline: 'Verifiable foundation for visual exploration of Lean 4 formal proofs',
+      subtitle:
+        'Phase 0 validation workspace connecting a real Lean 4 toolchain, LSP JSON-RPC protocol, and a strict data model separating formal engine authority from pedagogical notes.',
+      authorityRuleTitle: 'Formal Authority Rule',
+      authorityRuleBody:
+        'Lean 4 remains the sole authority allowed to confirm proof validity. When no engine is connected, formal verification is never simulated and sample data is explicitly labeled "Static example".',
+      environmentSummaryTitle: 'Detected Local Environment Status',
+      capabilitiesTitle: 'Phase 0 Scope',
+      capabilityItems: [
+        'Real detection of elan, lean, and lake binaries without modifying existing user projects.',
+        'Security-hardened local bridge (loopback-only default, ephemeral session token, strict path confinement).',
+        'Standard LSP JSON-RPC synchronization with real document diagnostics.',
+        'Technical feasibility spike for goal extraction via $/lean/plainGoal and Lean RPC.',
+      ],
+      startButton: 'Open Workbench',
+    },
+    panels: {
+      projectAndFiles: 'Project & Files',
+      leanEditor: 'Demo Lean Code',
+      proofInformation: 'Proof State',
+      engineConnection: 'Lean Service',
+      diagnostics: 'Diagnostics',
+      verificationResult: 'Verification Result',
+      technicalLogs: 'Technical Logs',
+    },
+    project: {
+      noProjectTitle: 'No Lean project open',
+      noProjectDescription:
+        'Open the isolated demonstration project to inspect Lean source files and test LSP communication without modifying personal projects.',
+      isolatedDemoBadge: 'Isolated demo project',
+      toolchainLabel: 'Toolchain',
+      mathlibLabel: 'Mathlib',
+      mathlibPresent: 'Detected',
+      mathlibAbsent: 'Absent (minimal project)',
+      filesHeading: 'Project files',
+      readOnlyNote:
+        'Non-destructive inspection: existing project files are never altered automatically.',
+    },
+    editor: {
+      staticExampleTitle: 'Static example — Lean engine offline',
+      staticExampleNotice:
+        'This file is loaded from the isolated demo directory. Without an active Lean session, no formal compilation or proof checking is performed.',
+      cursorLabel: 'Cursor',
+      versionLabel: 'Version',
+      unsavedChanges: 'Modified locally',
+      synced: 'LSP synced',
+      noFileSelected: 'Select a Lean file from the project panel.',
+    },
+    proof: {
+      authorityBannerLean: 'Formal source: direct response from Lean 4 server',
+      authorityBannerStatic: 'Static example — Not verified by Lean 4',
+      unknownOrUnavailable: 'Unknown / Unavailable',
+      unknownDescription:
+        'No proof state data has been received from the Lean 4 server at this cursor position. The application never infers goals using heuristic local parsing.',
+      goalsHeading: 'Current goals',
+      hypothesesHeading: 'Hypotheses',
+      targetHeading: 'Target goal',
+      termGoalHeading: 'Term goal',
+      noGoalsRemaining: 'No remaining goals reported by Lean.',
+      originLabel: 'Origin',
+      originValues: {
+        'lean-lsp': 'Lean LSP',
+        'lean-rpc': 'Lean RPC / InfoView',
+        'lean-cli': 'Lean CLI',
+        'app-derived': 'App-derived',
+        'static-example': 'Static example',
+        pedagogical: 'Pedagogical note',
+        'ai-proposal': 'AI proposal',
+      },
+      staticIllustrationTitle: 'Static example pedagogical note',
+      staticIllustrationNote:
+        'Static illustration not executed by Lean. Does not represent formal verification.',
+    },
+    verification: {
+      verified_by_lean: 'Verified by Lean 4 (0 errors)',
+      failed_in_lean: 'Failed in Lean 4',
+      checking: 'Checking in Lean 4',
+      not_verified: 'Not verified',
+      engine_unavailable: 'Lean engine unavailable — Not verified',
+      unknown: 'Unknown status',
+      authorityLabel: 'Authority',
+      authorityLean4: 'Lean 4 Engine',
+      authorityNone: 'No formal authority',
+    },
+    diagnostics: {
+      emptyConnected: 'No diagnostics reported by Lean 4 for the current document version.',
+      emptyDisconnected: 'Connect the Lean 4 service to receive real LSP diagnostics.',
+      lineCol: 'Line · Col',
+      severity: {
+        error: 'Error',
+        warning: 'Warning',
+        information: 'Info',
+        hint: 'Hint',
+      },
+    },
+    logs: {
+      empty: 'No technical log entries recorded in this session.',
+    },
+    settings: {
+      title: 'Workspace Settings',
+      description: 'Configure interface language, theme, and local Lean Bridge connection.',
+      languageLabel: 'Interface language',
+      themeLabel: 'Appearance',
+      themeLight: 'Light mode',
+      themeDark: 'Dark mode',
+      bridgeUrlLabel: 'Local Lean Bridge endpoint',
+      securityNote:
+        'The Lean Bridge service accepts only authenticated local requests using an in-memory ephemeral session token and rejects external origins.',
+    },
+    architecture: {
+      title: 'Feasibility Validation: Lean 4 Proof States',
+      subtitle:
+        'Technical summary of LSP, InfoView, UserWidgets, and ProofWidgets4 documented in docs/architecture/LEAN_PROOF_STATE_SPIKE.md.',
+      spikeSummaryTitle: 'Core Protocol Finding',
+      spikeSummaryBody:
+        'Standard LSP only publishes diagnostics (textDocument/publishDiagnostics). Goals and hypotheses rely on Lean 4 server extensions: $/lean/plainGoal (pretty-printed text), $/lean/plainTermGoal, and $/lean/rpc/connect + $/lean/rpc/call (Lean.Widget.getInteractiveGoals) for structured typed expressions.',
+      accessibleDataTitle: 'Data Accessible from Lean 4',
+      unavailableDataTitle: 'Protocol Limits & Unavailable Data',
+      recommendationTitle: 'Phase 1 Recommendation',
+      recommendationBody:
+        'Adopt $/lean/rpc/call (Lean.Widget.getInteractiveGoals) as the primary structured source with explicit fallback to $/lean/plainGoal, never parsing Lean source code on the client to guess tactic states.',
+    },
+  },
+};
+
+export function getDictionary(locale: SupportedLocale): TranslationDictionary {
+  return translations[locale];
+}

@@ -1,0 +1,34 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false,
+    "types": ["vite/client", "node"],
+    "allowJs": true,
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": ["./*"],
+      "@lvl/proof-model": ["./packages/proof-model/src/index.ts"],
+      "@lvl/lean-protocol": ["./packages/lean-protocol/src/index.ts"],
+      "@lvl/i18n": ["./packages/i18n/src/index.ts"],
+      "@lvl/ui": ["./packages/ui/src/index.ts"],
+      "@lvl/visualizations": ["./packages/visualizations/src/index.ts"],
+      "@lvl/math-renderer": ["./packages/math-renderer/src/index.ts"],
+      "@lvl/lean-bridge": ["./services/lean-bridge/src/index.ts"]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "apps/web/src/**/*.ts",
+    "apps/web/src/**/*.tsx",
+    "packages/**/*.ts",
+    "packages/**/*.tsx",
+    "services/**/*.ts",
+    "tests/**/*.ts",
+    "tests/**/*.tsx",
+    "scripts/**/*.ts",
+    "server.ts"
+  ],
+  "exclude": ["dist", "node_modules", "apps/desktop/src-tauri/target"]
+}

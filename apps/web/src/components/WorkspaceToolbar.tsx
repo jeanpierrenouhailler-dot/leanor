@@ -1,0 +1,123 @@
+import React from 'react';
+import { FolderOpen, Moon, Settings, Sun } from 'lucide-react';
+import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
+import type { EngineConnectionState, LeanEnvironment, Project } from '@lvl/proof-model';
+import { Button, StatusLabel, type StatusTone } from '@lvl/ui';
+
+export interface WorkspaceToolbarProps {
+  connectionState: EngineConnectionState;
+  environment: LeanEnvironment | null;
+  project: Project | null;
+  locale: SupportedLocale;
+  onChangeLocale: (locale: SupportedLocale) => void;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+  onOpenSettings: () => void;
+  t: TranslationDictionary;
+}
+
+function mapConnectionTone(state: EngineConnectionState): StatusTone {
+  switch (state) {
+    case 'connected':
+      return 'success';
+    case 'connecting':
+    case 'disconnecting':
+      return 'pending';
+    case 'not_installed':
+    case 'unavailable':
+      return 'warning';
+    case 'error':
+      return 'error';
+  }
+}
+
+export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
+  connectionState,
+  environment,
+  project,
+  locale,
+  onChangeLocale,
+  theme,
+  onToggleTheme,
+  onOpenSettings,
+  t,
+}) => {
+  const leanVersionDetail = environment?.lean.installed
+    ? (environment.lean.version ?? undefined)
+    : undefined;
+
+  return (
+    <div className="w-full border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-4 min-w-0">
+          <StatusLabel
+            tone={mapConnectionTone(connectionState)}
+            label={t.connectionStates[connectionState]}
+            detail={leanVersionDetail}
+          />
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 hidden sm:inline">
+            |
+          </span>
+          <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 min-w-0">
+            <FolderOpen
+              className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0"
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              {project ? `${t.projectStates.open} · ${project.name}` : t.projectStates.closed}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <div
+            className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+            role="group"
+            aria-label={t.settings.languageLabel}
+          >
+            <button
+              type="button"
+              onClick={() => onChangeLocale('fr')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                locale === 'fr'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              FR
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeLocale('en')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                locale === 'en'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? t.settings.themeLight : t.settings.themeDark}
+          >
+            {theme === 'dark' ? (
+              <Sun className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Moon className="w-4 h-4" aria-hidden="true" />
+            )}
+          </Button>
+
+          <Button variant="secondary" size="sm" onClick={onOpenSettings}>
+            <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t.nav.settings}</span>
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};

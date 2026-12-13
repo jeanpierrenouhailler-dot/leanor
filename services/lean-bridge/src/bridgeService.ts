@@ -1,0 +1,393 @@
+import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import type {
+  Diagnostic,
+  Document,
+  LeanEnvironment,
+  LeanSession,
+  Project,
+  ProofSnapshot,
+  VerificationResult,
+} from '@lvl/proof-model';
+import {
+  createUnavailableProofSnapshot,
+  deriveVerificationResultFromDiagnostics,
+} from '@lvl/proof-model';
+import { detectLeanEnvironment, inspectLeanProject } from './detector';
+import { LeanLspClient, type LspTransport } from './lspClient';
+import {
+  BridgeSecurityError,
+  resolveSafePath,
+  resolveSafeRelativePath,
+  sanitizeLogMessage,
+} from './security';
+import type {
+  BridgeConfig,
+  BridgeLogEntry,
+  DocumentOperationResult,
+  LeanBridgeService,
+  LeanInstallationInfo,
+  ProofInfoResponse,
+} from './types';
+
+interface ActiveSessionRecord {
+  session: LeanSession;
+  project: Project;
+  client: LeanLspClient;
+  documents: Map<string, Document>;
+}
+
+export interface LocalLeanBridgeOptions {
+  config: BridgeConfig;
+  demoProjectPath: string;
+  customTransportFactory?: (project: Project) => LspTransport;
+}
+
+export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeService {
+  private readonly config: BridgeConfig;
+  private readonly demoProjectPath: string;
+  private readonly customTransportFactory?: (project: Project) => LspTransport;
+  private readonly sessions = new Map<string, ActiveSessionRecord>();
+  private readonly logs: BridgeLogEntry[] = [];
+  private cachedEnvironment: LeanEnvironment | null = null;
+
+  public constructor(options: LocalLeanBridgeOptions) {
+    super();
+    this.config = options.config;
+    this.demoProjectPath = path.resolve(options.demoProjectPath);
+    this.customTransportFactory = options.customTransportFactory;
+  }
+
+  public async getEnvironmentStatus(): Promise<LeanEnvironment> {
+    if (!this.cachedEnvironment) {
+      this.cachedEnvironment = await detectLeanEnvironment(this.config.commandTimeoutMs);
+    }
+    return this.cachedEnvironment;
+  }
+
+  public async detectLeanInstallation(forceRefresh = true): Promise<LeanInstallationInfo> {
+    if (forceRefresh || !this.cachedEnvironment) {
+      this.cachedEnvironment = await detectLeanEnvironment(this.config.commandTimeoutMs);
+      this.appendLog(
+        'info',
+        'bridge',
+        `Environment checked: lean=${this.cachedEnvironment.lean.installed}, lake=${this.cachedEnvironment.lake.installed}, elan=${this.cachedEnvironment.elan.installed}`,
+      );
+    }
+    return { environment: this.cachedEnvironment };
+  }
+
+  public async listAvailableProjects(): Promise<Project[]> {
+    if (!fs.existsSync(this.demoProjectPath)) {
+      return [];
+    }
+    const demo = inspectLeanProject(this.demoProjectPath, this.config.allowedRoots, true);
+    return [demo];
+  }
+
+  public async inspectProject(projectPath: string): Promise<Project> {
+    const resolved = resolveSafePath(projectPath, this.config.allowedRoots);
+    const isDemo = resolved === this.demoProjectPath;
+    return inspectLeanProject(resolved, this.config.allowedRoots, isDemo);
+  }
+
+  public async readProjectFile(projectPath: string, relativePath: string): Promise<Document> {
+    const safeProjectRoot = resolveSafePath(projectPath, this.config.allowedRoots);
+    const safeFile = resolveSafeRelativePath(safeProjectRoot, relativePath);
+    if (!fs.existsSync(safeFile) || !fs.statSync(safeFile).isFile()) {
+      throw new BridgeSecurityError('Requested Lean file does not exist.', 'FILE_NOT_FOUND', 404);
+    }
+
+    const content = fs.readFileSync(safeFile, 'utf8');
+    const uri = pathToFileURL(safeFile).toString();
+    return {
+      id: `doc-${Buffer.from(uri).toString('base64url').slice(0, 16)}`,
+      uri,
+      relativePath,
+      languageId: 'lean4',
+      version: 1,
+      content,
+      isDirty: false,
+      isStaticExample: true,
+      origin: 'static-example',
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  public async startSession(projectPath: string): Promise<LeanSession> {
+    if (this.sessions.size >= this.config.maxConcurrentSessions) {
+      throw new BridgeSecurityError(
+        `Maximum concurrent Lean sessions (${this.config.maxConcurrentSessions}) reached.`,
+        'SESSION_LIMIT_REACHED',
+        429,
+      );
+    }
+
+    const project = await this.inspectProject(projectPath);
+    const { environment: env } = await this.detectLeanInstallation(false);
+
+    if (!env.lean.installed && !this.customTransportFactory) {
+      throw new Error(
+        'Lean 4 executable is not installed on this system. Cannot start a formal Lean session.',
+      );
+    }
+
+    const useLake = Boolean(env.lake.installed && project.lakefileKind !== 'none');
+    const executable = useLake ? (env.lake.path ?? 'lake') : (env.lean.path ?? 'lean');
+    const args = useLake ? ['env', 'lean', '--server'] : ['--server'];
+
+    const sessionId = `session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const startedAt = new Date().toISOString();
+
+    const client = new LeanLspClient({
+      projectRoot: project.rootPath,
+      executable,
+      args,
+      requestTimeoutMs: this.config.lspRequestTimeoutMs,
+      transportFactory: this.customTransportFactory
+        ? () => this.customTransportFactory!(project)
+        : undefined,
+    });
+
+    client.on('diagnostics', (uri: string, diagnostics: Diagnostic[]) => {
+      this.emit('diagnostics', { sessionId, uri, diagnostics });
+    });
+
+    client.on('stderr', (text: string) => {
+      this.appendLog('warn', 'process', text);
+    });
+
+    client.on('protocolError', (err: Error) => {
+      this.appendLog('error', 'lsp', err.message);
+    });
+
+    client.on(
+      'exit',
+      ({ code, signal }: { code: number | null; signal: NodeJS.Signals | null }) => {
+        this.appendLog(
+          'info',
+          'process',
+          `Lean LSP process exited (code=${code}, signal=${signal}).`,
+        );
+        const rec = this.sessions.get(sessionId);
+        if (rec && rec.session.state !== 'stopping' && rec.session.state !== 'stopped') {
+          rec.session.state = 'stopped';
+          this.emit('sessionChanged', rec.session);
+        }
+        this.sessions.delete(sessionId);
+      },
+    );
+
+    this.appendLog(
+      'info',
+      'lsp',
+      `Starting Lean LSP session using ${path.basename(executable)} ${args.join(' ')}`,
+    );
+    const initResult = await client.startAndInitialize();
+
+    const session: LeanSession = {
+      id: sessionId,
+      projectId: project.id,
+      projectPath: project.rootPath,
+      state: 'ready',
+      pid: client.pid,
+      command: `${path.basename(executable)} ${args.join(' ')}`,
+      serverCapabilities: initResult.capabilities ?? {},
+      rpcAvailable: Boolean((initResult.capabilities as Record<string, unknown>)?.['experimental']),
+      startedAt,
+      lastActivityAt: new Date().toISOString(),
+      errorMessage: null,
+      origin: 'lean-lsp',
+    };
+
+    this.sessions.set(sessionId, {
+      session,
+      project,
+      client,
+      documents: new Map(),
+    });
+
+    this.emit('sessionChanged', session);
+    return session;
+  }
+
+  public async stopSession(sessionId: string): Promise<void> {
+    const rec = this.sessions.get(sessionId);
+    if (!rec) {
+      return;
+    }
+    rec.session.state = 'stopping';
+    await rec.client.shutdown();
+    rec.session.state = 'stopped';
+    this.sessions.delete(sessionId);
+    this.appendLog('info', 'lsp', `Lean LSP session ${sessionId} stopped cleanly.`);
+    this.emit('sessionChanged', rec.session);
+  }
+
+  public async openDocument(
+    sessionId: string,
+    relativePath: string,
+    contentOverride?: string,
+  ): Promise<DocumentOperationResult> {
+    const rec = this.requireSession(sessionId);
+    const baseDoc = await this.readProjectFile(rec.project.rootPath, relativePath);
+    const content = contentOverride ?? baseDoc.content;
+    const document: Document = {
+      ...baseDoc,
+      version: 1,
+      content,
+      isDirty: contentOverride !== undefined && contentOverride !== baseDoc.content,
+      isStaticExample: false,
+      origin: 'lean-lsp',
+      updatedAt: new Date().toISOString(),
+    };
+
+    rec.documents.set(relativePath, document);
+    rec.session.lastActivityAt = document.updatedAt;
+    rec.client.openDocument(document.uri, document.content, document.version);
+    const diagnostics = await rec.client.waitForDiagnostics(document.uri, 2500);
+    const verification = deriveVerificationResultFromDiagnostics({
+      documentUri: document.uri,
+      documentVersion: document.version,
+      diagnostics,
+      leanConnected: true,
+      hasReceivedLspDiagnostics: rec.client.hasReceivedDiagnosticsFor(document.uri),
+    });
+
+    return { document, diagnostics, verification };
+  }
+
+  public async updateDocument(
+    sessionId: string,
+    relativePath: string,
+    content: string,
+    version: number,
+  ): Promise<DocumentOperationResult> {
+    const rec = this.requireSession(sessionId);
+    const existing =
+      rec.documents.get(relativePath) ??
+      (await this.readProjectFile(rec.project.rootPath, relativePath));
+    const document: Document = {
+      ...existing,
+      version,
+      content,
+      isDirty: true,
+      isStaticExample: false,
+      origin: 'lean-lsp',
+      updatedAt: new Date().toISOString(),
+    };
+
+    rec.documents.set(relativePath, document);
+    rec.session.lastActivityAt = document.updatedAt;
+    rec.client.updateDocument(document.uri, content, version);
+    const diagnostics = await rec.client.waitForDiagnostics(document.uri, 2500);
+    const verification = deriveVerificationResultFromDiagnostics({
+      documentUri: document.uri,
+      documentVersion: document.version,
+      diagnostics,
+      leanConnected: true,
+      hasReceivedLspDiagnostics: rec.client.hasReceivedDiagnosticsFor(document.uri),
+    });
+
+    return { document, diagnostics, verification };
+  }
+
+  public async closeDocument(sessionId: string, relativePath: string): Promise<void> {
+    const rec = this.requireSession(sessionId);
+    const doc = rec.documents.get(relativePath);
+    if (!doc) {
+      return;
+    }
+    rec.client.closeDocument(doc.uri);
+    rec.documents.delete(relativePath);
+  }
+
+  public getDiagnostics(sessionId: string, relativePath?: string): Diagnostic[] {
+    const rec = this.requireSession(sessionId);
+    if (!relativePath) {
+      return rec.client.getDiagnostics();
+    }
+    const doc = rec.documents.get(relativePath);
+    if (!doc) {
+      return [];
+    }
+    return rec.client.getDiagnostics(doc.uri);
+  }
+
+  public async getProofInformation(
+    sessionId: string,
+    relativePath: string,
+    line: number,
+    character: number,
+  ): Promise<ProofInfoResponse> {
+    const rec = this.requireSession(sessionId);
+    const doc = rec.documents.get(relativePath);
+    if (!doc) {
+      const safeFile = resolveSafeRelativePath(rec.project.rootPath, relativePath);
+      const uri = pathToFileURL(safeFile).toString();
+      const snapshot: ProofSnapshot = createUnavailableProofSnapshot({
+        documentUri: uri,
+        documentVersion: 0,
+        position: { line, character },
+        reason: 'Document is not open in the active Lean LSP session.',
+      });
+      const verification: VerificationResult = deriveVerificationResultFromDiagnostics({
+        documentUri: uri,
+        documentVersion: 0,
+        diagnostics: [],
+        leanConnected: true,
+        hasReceivedLspDiagnostics: false,
+      });
+      return { snapshot, verification };
+    }
+
+    const snapshot = await rec.client.getProofSnapshot(doc.uri, doc.version, line, character);
+    const diagnostics = rec.client.getDiagnostics(doc.uri);
+    const verification = deriveVerificationResultFromDiagnostics({
+      documentUri: doc.uri,
+      documentVersion: doc.version,
+      diagnostics,
+      leanConnected: true,
+      hasReceivedLspDiagnostics: rec.client.hasReceivedDiagnosticsFor(doc.uri),
+    });
+    return { snapshot, verification };
+  }
+
+  public getLogs(limit = 100): BridgeLogEntry[] {
+    return this.logs.slice(-limit);
+  }
+
+  public async shutdownAll(): Promise<void> {
+    const ids = Array.from(this.sessions.keys());
+    await Promise.all(ids.map((id) => this.stopSession(id)));
+  }
+
+  public appendLog(
+    level: BridgeLogEntry['level'],
+    category: BridgeLogEntry['category'],
+    message: string,
+  ): void {
+    const entry: BridgeLogEntry = {
+      id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: new Date().toISOString(),
+      level,
+      category,
+      message: sanitizeLogMessage(message),
+    };
+    this.logs.push(entry);
+    if (this.logs.length > 200) {
+      this.logs.shift();
+    }
+    this.emit('log', entry);
+  }
+
+  private requireSession(sessionId: string): ActiveSessionRecord {
+    const rec = this.sessions.get(sessionId);
+    if (!rec) {
+      throw new BridgeSecurityError('Unknown or expired Lean session.', 'SESSION_NOT_FOUND', 404);
+    }
+    return rec;
+  }
+}

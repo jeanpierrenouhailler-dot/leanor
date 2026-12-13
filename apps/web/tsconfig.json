@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["vite/client"],
+    "jsx": "react-jsx",
+    "paths": {
+      "@lvl/proof-model": ["../../packages/proof-model/src/index.ts"],
+      "@lvl/lean-protocol": ["../../packages/lean-protocol/src/index.ts"],
+      "@lvl/i18n": ["../../packages/i18n/src/index.ts"],
+      "@lvl/ui": ["../../packages/ui/src/index.ts"],
+      "@lvl/visualizations": ["../../packages/visualizations/src/index.ts"],
+      "@lvl/math-renderer": ["../../packages/math-renderer/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}
