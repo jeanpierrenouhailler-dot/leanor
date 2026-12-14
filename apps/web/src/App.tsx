@@ -1001,6 +1001,7 @@ export function App() {
             checkingEnvironment={checkingEnv}
             onRefreshEnvironment={() => void refreshEnvironment()}
             onOpenWorkbench={() => setActivePage('workbench')}
+            onOpenDocs={() => setActivePage('docs')}
             onOpenDemoAndWorkbench={() => {
               void handleOpenDemoProject();
               setActivePage('workbench');

@@ -54,6 +54,7 @@ export interface TranslationDictionary {
   welcome: {
     headline: string;
     subtitle: string;
+    docsLink: string;
     authorityRuleTitle: string;
     authorityRuleBody: string;
     environmentSummaryTitle: string;
@@ -80,6 +81,7 @@ export interface TranslationDictionary {
     mathlibAbsent: string;
     filesHeading: string;
     readOnlyNote: string;
+    configBadge: string;
   };
   editor: {
     staticExampleTitle: string;
@@ -401,7 +403,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     welcome: {
       headline: 'Fondation vérifiable pour l’exploration graphique des preuves Lean 4',
       subtitle:
-        'Atelier reliant un environnement Lean 4 réel, le protocole LSP et un modèle de données strict séparant l’autorité formelle des annotations pédagogiques. Nouveau sur Lean ? Ouvrez la Documentation : glossaire et encyclopédie illustrée.',
+        'Atelier reliant un environnement Lean 4 réel, le protocole LSP et un modèle de données strict séparant l’autorité formelle des annotations pédagogiques.',
+      docsLink: 'Nouveau sur Lean ? Ouvrez la Documentation : glossaire et encyclopédie illustrée.',
       authorityRuleTitle: 'Règle d’autorité formelle',
       authorityRuleBody:
         'Lean 4 demeure le seul moteur autorisé à confirmer la validité d’une preuve. En l’absence de moteur connecté, aucune vérification formelle n’est simulée et les illustrations restent explicitement marquées « Exemple statique ».',
@@ -425,6 +428,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       technicalLogs: 'Journaux techniques',
     },
     project: {
+      configBadge: 'paramètres',
       noProjectTitle: 'Aucun projet Lean ouvert',
       noProjectDescription:
         'Ouvrez le projet de démonstration isolé pour inspecter les fichiers Lean et tester la session LSP sans modifier vos projets personnels.',
@@ -1064,6 +1068,17 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       tbLocale: 'Bascule de langue FR/EN.',
       navLibrary:
         'Bibliothèque Mathlib : catalogue de théorèmes réels à rapatrier et vérifier par Lean.',
+      fileConfigLakefile:
+        "Fichier de configuration du build (TOML) : déclare les cibles de compilation et les dépendances comme Mathlib. Ce n'est pas du code Lean : Lean ne l'exécute pas.",
+      fileConfigToolchain:
+        "Épingle la version exacte de Lean utilisée par le projet ; elan l'installe automatiquement. Ce n'est pas du code Lean : Lean ne l'exécute pas.",
+      fileConfigManifest:
+        "Liste figée des dépendances téléchargées par lake (générée automatiquement). Ce n'est pas du code Lean : Lean ne l'exécute pas.",
+      fileConfigGeneric:
+        'Fichier de paramètres du projet : non exécuté par Lean. Sélectionnez un fichier .lean pour écrire et vérifier du code.',
+      fileConfigNoticeTitle: 'Fichier de paramètres — non exécutable par Lean',
+      fileConfigNoticeBody:
+        "Ce fichier décrit le projet (build, version de Lean, dépendances) : le moteur Lean ne le compile pas et aucun état de preuve n'en est extrait. Sélectionnez un fichier .lean dans la liste pour coder et vérifier.",
     },
   },
   en: {
@@ -1107,7 +1122,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     welcome: {
       headline: 'Verifiable foundation for visual exploration of Lean 4 formal proofs',
       subtitle:
-        'A workbench connecting a real Lean 4 toolchain, the LSP JSON-RPC protocol, and a strict data model separating formal engine authority from pedagogical notes. New to Lean? Open the Documentation: glossary and illustrated encyclopedia.',
+        'A workbench connecting a real Lean 4 toolchain, the LSP JSON-RPC protocol, and a strict data model separating formal engine authority from pedagogical notes.',
+      docsLink: 'New to Lean? Open the Documentation: glossary and illustrated encyclopedia.',
       authorityRuleTitle: 'Formal Authority Rule',
       authorityRuleBody:
         'Lean 4 remains the sole authority allowed to confirm proof validity. When no engine is connected, formal verification is never simulated and sample data is explicitly labeled "Static example".',
@@ -1131,6 +1147,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       technicalLogs: 'Technical Logs',
     },
     project: {
+      configBadge: 'config',
       noProjectTitle: 'No Lean project open',
       noProjectDescription:
         'Open the isolated demonstration project to inspect Lean source files and test LSP communication without modifying personal projects.',
@@ -1758,6 +1775,17 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       tbSettings: 'Opens settings: language, theme, bridge, AI assistant.',
       tbLocale: 'FR/EN language switch.',
       navLibrary: 'Mathlib library: catalog of real theorems to import and verify with Lean.',
+      fileConfigLakefile:
+        'Build configuration file (TOML): declares compilation targets and dependencies such as Mathlib. This is not Lean code: Lean does not execute it.',
+      fileConfigToolchain:
+        'Pins the exact Lean version used by the project; elan installs it automatically. This is not Lean code: Lean does not execute it.',
+      fileConfigManifest:
+        'Frozen list of dependencies downloaded by lake (generated automatically). This is not Lean code: Lean does not execute it.',
+      fileConfigGeneric:
+        'Project settings file: not executed by Lean. Select a .lean file to write and verify code.',
+      fileConfigNoticeTitle: 'Settings file — not executable by Lean',
+      fileConfigNoticeBody:
+        'This file describes the project (build, Lean version, dependencies): the Lean engine does not compile it and no proof state is derived from it. Select a .lean file in the list to write and verify code.',
     },
   },
 };

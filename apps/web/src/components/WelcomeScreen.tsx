@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, RefreshCw, ShieldCheck, Terminal } from 'lucide-react';
+import { ArrowRight, BookOpen, RefreshCw, ShieldCheck, Terminal } from 'lucide-react';
 import type { TranslationDictionary } from '@lvl/i18n';
 import type { LeanEnvironment } from '@lvl/proof-model';
 import { Button, InfoTip, StatusLabel } from '@lvl/ui';
@@ -10,6 +10,7 @@ export interface WelcomeScreenProps {
   onRefreshEnvironment: () => void;
   onOpenWorkbench: () => void;
   onOpenDemoAndWorkbench: () => void;
+  onOpenDocs: () => void;
   t: TranslationDictionary;
 }
 
@@ -19,6 +20,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   onRefreshEnvironment,
   onOpenWorkbench,
   onOpenDemoAndWorkbench,
+  onOpenDocs,
   t,
 }) => {
   return (
@@ -31,6 +33,15 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
           {t.welcome.subtitle}
         </p>
+        <button
+          type="button"
+          onClick={onOpenDocs}
+          data-tour="nav-docs"
+          className="inline-flex items-center gap-2 text-sm font-medium text-blue-700 dark:text-blue-300 underline decoration-blue-300 dark:decoration-blue-700 underline-offset-4 decoration-dotted cursor-pointer hover:text-blue-900 dark:hover:text-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 rounded"
+        >
+          <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{t.welcome.docsLink}</span>
+        </button>
 
         <div className="flex flex-wrap items-center gap-3 pt-2" data-tour="open-demo">
           <span className="inline-flex items-center gap-1.5">
