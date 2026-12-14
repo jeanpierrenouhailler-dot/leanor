@@ -1,0 +1,50 @@
+# Changelog
+
+Toutes les évolutions notables de Lean Visual Lab sont documentées ici.
+Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le projet n'a pas encore de versionnement sémantique publié (développement continu sur `main`, phases de spécification `docs/specifications/`).
+
+## [Non publié] — Phase 3 (en cours)
+
+### Ajouté
+- **Résolution réelle des dépendances Lean** (`services/lean-bridge`) : les constantes et théorèmes référencés sur les lignes de tactique sont résolus via `textDocument/definition` + `textDocument/hover`, classés (`theorem`, `lemma`, `definition`, `axiom`) avec noms de modules Lean propres, marqués `origin: 'lean-lsp'` ; aucune entrée inventée quand le LSP ne renvoie rien. Affichage « Dépendances Lean résolues » dans le visualiseur.
+- **Arbre de buts par `mvarId`/case** (`packages/proof-model`) : `ProofGoalBranch` avec filiation parent-enfant (`parentGoalKey`), index de naissance/fermeture par étape (`bornAtStepIndex`, `closedAtStepIndex`), types d'arêtes typés (`linear`, `branch-spawn`, `branch-continue`, `branch-close`), repli `case:<userName>` et continuité linéaire pour les buts anonymes.
+- **Visualiseur d'arbre interactif** : affichage de l'arbre de sous-buts imbriqué dans `ProofTreeGraph` / `ProofFlowVisualizer`, clic sur une branche pour rejoindre son étape et inspecter le but correspondant.
+
+## [Phase 2] — 2026-12-14
+
+### Ajouté
+- **Symboles de document autoritatifs** : `POST /api/bridge/document-symbols` via `textDocument/documentSymbol` (aucune devine syntaxique côté client) ; contour « Déclarations du fichier » dans l'atelier.
+- **Inspection de sous-expressions** : `POST /api/bridge/subexpr-info` via Lean RPC `infoToInteractive` (repli `textDocument/hover`) ; arbres `CodeWithInfos` préservés (`diffStatus`, `subexprPos`, `rpcInfo`) sur buts et hypothèses ; fiche au clic/survol d'un terme souligné.
+- **Diffs de contexte par étape** (`StepContextDiff`) : hypothèses ajoutées/supprimées et deltas de buts calculés uniquement depuis les instantanés Lean.
+- **Graphe d'arbre de preuve** (`ProofTreeGraph`) : bascule chronologie linéaire ↔ graphe ramifié.
+- **Visite guidée (onboarding)** : visite contextuelle bilingue FR/EN, ouverture automatique au premier lancement, réouvrable via boussole ; **mode démo automatique** où l'application clique les vrais boutons au rythme lent avec curseur agrandi et attente des changements d'état réels.
+- **État de démarrage du service** : état dédié « Démarrage du service… / Starting service… » pendant le boot du bridge Tauri (fin des clignotements « Service indisponible »).
+- **Empaquetage Desktop Tauri 2** : bundle `dist-bridge/lean-bridge.cjs` + ressources `phase0-demo` embarqués, repli vers `resource_dir()` en mode packagé ; installateurs DEB / RPM / AppImage / pacman générés.
+
+### Corrigé
+- Sélection d'un théorème : but réel affiché immédiatement (parcours des étapes de la chronologie jusqu'à un but disponible) et curseur positionné sur la première tactique.
+- Extraction des lignes de tactique : exclusion des signatures et des en-têtes `:= by` seuls.
+- Repeuplement des déclarations après indexation LSP (`selectFile` réessaie ~9 s).
+- Démarrage de la démo automatique débogué de bout en bout (navigation atelier, ouverture de `Phase0Demo/Basic.lean` et non de l'entrée sans symbole, interrogation de l'état de preuve, anneau de clic à impulsion unique).
+
+## [Phase 1] — 2026-12-14
+
+### Ajouté
+- **Chronologie de preuve interactive** (`ProofFlowVisualizer`) : étapes de tactiques avec contrôles de lecture et synchronisation du curseur, vue Hypothèses → But par étape ; mode hors-ligne honnête (exemple statique `implication_demo`, `isFormalProof: false`).
+- **Cycle de vie Lean RPC complet** : sessions `$/lean/rpc/connect` avec keep-alive (15 s) et libération explicite ; suivi `$/lean/fileProgress` diffusé en temps réel.
+- **Extraction multi-positions** `POST /api/bridge/proof-timeline` (25 positions max) produisant `ProofTimeline`.
+- **Workspace trust** : registre et modale d'approbation ; projets externes en lecture seule (`403 PROJECT_NOT_TRUSTED` tant qu'ils ne sont pas approuvés) ; projet de démonstration `trusted-demo`.
+- **WebSocket temps réel** (`apps/web`) : diffusion `diagnostics`, `fileProgress`, `sessionChanged`, `log`.
+- **Shell Desktop Tauri 2** fonctionnel sur Linux (webview joignant le bridge local).
+
+### Corrigé
+- Attente de stabilisation des diagnostics LSP avant résolution de `waitForDiagnostics`.
+
+## [Phase 0] — 2026-12-13
+
+### Ajouté
+- Initialisation du monorepo (Vite, React, TypeScript, Tailwind 4, Vitest) et de la fondation Lean Visual Lab.
+- **Lean Bridge** (`services/lean-bridge`) : serveur Express + WebSocket autonome (port `43120`), gestion des sessions LSP `lean --server`, API `/api/bridge/*` avec authentification Bearer, contrôle d'origine et confinement de chemins (`LEAN_WORKSPACE_ROOT`).
+- Modèle de données de preuve partagé (`packages/proof-model`) et règle d'autorité formelle Lean 4 tracée par origine.
+- Projet de démonstration isolé `lean/examples/phase0-demo` (toolchain `v4.14.0`) et spike de récupération d'état de preuve (`npm run spike:proof`).
+- Spécifications de phases, modèle de menace et ADR initial.

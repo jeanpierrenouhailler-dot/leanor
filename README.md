@@ -1,8 +1,28 @@
-# Lean Visual Lab — Phase 0
+# Lean Visual Lab — Phase 3 (fondations) · Phase 2 terminée
 
 Application publique d'exploration et de visualisation pédagogique des preuves formelles produites par **Lean 4**.
 
 > **Règle d'autorité formelle** : Lean 4 est le seul moteur autorisé à confirmer la validité d'une preuve. L'application ne simule jamais une vérification formelle et distingue explicitement les réponses issues de Lean 4, les données dérivées, les exemples statiques et les futures propositions IA.
+
+## État du projet
+
+- **Phase 0 — Fondation** ✅ : bridge Lean (`services/lean-bridge`), serveur Express + WebSocket, démonstrateur web.
+- **Phase 1 — Visualisation interactive & Workspace Trust** ✅ : `ProofFlowVisualizer` (chronologie de tactiques jouable), cycle RPC complet (`connect`/`keepAlive`/`release`), suivi `fileProgress`, workspace trust (lecture seule par défaut, approbation explicite des projets externes).
+- **Phase 2 — Arbres de preuve & inspection de sous-expressions** ✅ : symboles de document via `textDocument/documentSymbol`, inspection de sous-expressions via Lean RPC (`infoToInteractive`) avec repli `hover`, diffs de contexte par étape, graphe d'arbre de preuve ramifié (`ProofTreeGraph`), onboarding intégré avec mode démo automatique.
+- **Phase 3 — En cours** : résolution réelle des dépendances Lean (`textDocument/definition` + `hover`, classées `lean-lsp` sans invention), arbre de buts par `mvarId`/case (`ProofGoalBranch`, filiation parent-enfant, naissances/fermetures par étape), affichage interactif des branches.
+
+Voir `docs/specifications/PHASE_{0..3}.md` pour les spécifications détaillées et `docs/reports/` pour les comptes rendus de validation locale.
+
+## Fonctionnalités principales
+
+- **Connexion à un vrai moteur Lean 4** : session LSP (`lean --server`) pilotée par le bridge Node, état de preuve interrogé en direct (`$/lean/plainGoal`, RPC `Lean.Widget`).
+- **Chronologie de preuve interactive** : étapes de tactiques avec lecture/pause, synchronisation du curseur, diffs d'hypothèses et de buts entre étapes.
+- **Graphe d'arbre de preuve** : vue linéaire ou ramifiée, branches identifiées par `mvarId`, clic sur une branche pour inspecter son but.
+- **Inspection de sous-expressions** : type, forme explicite et documentation renvoyés par Lean RPC / hover au survol d'un terme.
+- **Contour de document autoritatif** : théorèmes et définitions listés via `documentSymbol`, jamais devinés côté client.
+- **Ouverture non destructive** : les projets Lean externes sont inspectés en lecture seule, avec approbation de confiance explicite (modale) avant toute session.
+- **Application Desktop Tauri 2** : installateurs Linux (DEB, RPM, AppImage, pacman) embarquant le bridge bundle et le projet de démonstration.
+- **Onboarding** : visite guidée contextuelle bilingue (FR/EN) avec mode démo automatique (l'application clique les vrais boutons au rythme lent), réouvrable via le bouton boussole.
 
 ## Prérequis
 
@@ -45,6 +65,7 @@ Build de production :
 
 ```bash
 npm run build
+npm run build:bridge   # bundle autonome du bridge : dist-bridge/lean-bridge.cjs
 ```
 
 ## Lancement Desktop (Tauri 2)
@@ -52,12 +73,15 @@ npm run build
 Depuis un environnement disposant de Rust (`rustc`, `cargo`) et des bibliothèques WebView du système (voir `apps/desktop/README.md`) :
 
 ```bash
-npm --workspace=@lvl/desktop run dev
+npm --workspace=@lvl/desktop run dev     # développement
+npm --prefix apps/desktop run build      # installateurs (bundle Tauri activé)
 ```
+
+En mode packagé, le shell Tauri lance `node <resource_dir>/lean-bridge.cjs` (bridge bundle embarqué + ressources `phase0-demo`) ; en mode dépôt, il utilise `npx tsx`.
 
 ## Configurer et tester le projet Lean de démonstration
 
-Le projet isolé se trouve dans `lean/examples/phase0-demo` :
+Le projet isolé se trouve dans `lean/examples/phase0-demo` (statut `trusted-demo`, les théorèmes pédagogiques sont dans `Phase0Demo/Basic.lean`) :
 
 ```bash
 cd lean/examples/phase0-demo
@@ -73,20 +97,20 @@ npm run spike:proof
 ## Exécution des tests et vérifications
 
 ```bash
-npm run lint
-npm run format:check
+npm run lint              # typecheck TypeScript
+npm run format:check      # Prettier (périmètre officiel)
 npm run test:unit
 npm run test:security
 npm run test:frontend
-npm run test:integration
+npm run test:integration  # vrai serveur LSP Lean 4 (résolution de dépendances, timelines)
 ```
 
 Note : `tests/integration` exécute des tests contre un vrai serveur LSP `lean --server` lorsqu'il est installé, et signale explicitement les tests ignorés lorsque `lean` est absent de l'environnement.
 
-## Limitations connues (Phase 0)
+## Limitations connues
 
-- L'interface ne fournit pas encore de graphe d'arbre de preuve complet ni d'assistant IA (périmètre réservé aux phases ultérieures).
-- Les widgets interactifs riches `ProofWidgets4` nécessitent une intégration dédiée en phase 1.
+- L'assistant IA n'est pas encore intégré (périmètre des phases ultérieures) ; le paquet `@google/genai` est présent mais non utilisé dans les flux de preuve.
+- Les widgets interactifs riches `ProofWidgets4` nécessitent une intégration dédiée.
 - La compilation Desktop Tauri requiert un environnement équipé de Rust et des SDK natifs Linux/Windows/macOS.
 
 ## Dépannage
@@ -94,3 +118,4 @@ Note : `tests/integration` exécute des tests contre un vrai serveur LSP `lean -
 - **« Service Lean non installé »** : installez `elan` puis exécutez `lake build` dans `lean/examples/phase0-demo` pour télécharger la toolchain `v4.14.0`.
 - **« Origine non autorisée » (`403`)** : vérifiez `LEAN_BRIDGE_ALLOWED_ORIGINS` et accédez via `http://localhost:3000`.
 - **« Chemin hors répertoire autorisé » (`403`)** : configurez `LEAN_WORKSPACE_ROOT` avec le chemin absolu du dossier contenant vos projets Lean.
+- **Desktop : échec de chargement `libstdc++.so.6`** : lancer le binaire avec `env -u LD_LIBRARY_PATH -u LD_PRELOAD` (pollution d'environnement par le bureau hôte).
