@@ -27,6 +27,8 @@ interface TourStep {
 
 interface AutoAction {
   selectors: string[];
+  /** Optional pick among all elements matching a selector (default: first). */
+  pick?: (elements: HTMLElement[]) => HTMLElement | null;
   waitFor?: (ctx: OnboardingContext) => boolean;
   timeoutMs: number;
 }
@@ -69,12 +71,15 @@ function getAutoAction(stepId: string, context: OnboardingContext): AutoAction |
       if (context.hasDeclarations) {
         return { selectors: ['[data-tour="declarations"] ul button'], timeoutMs: 8_000 };
       }
-      // Symbols may not have arrived yet (LSP still indexing): force a sync,
-      // then the follow-up action clicks the first theorem once listed.
+      // The auto-selected entry file (Phase0Demo.lean) is import + comments
+      // only: it legitimately has no symbols. Open the theorem file instead,
+      // then the follow-up action clicks the first listed declaration.
       return {
-        selectors: ['[data-tour="sync-document"]'],
+        selectors: ['[data-tour="project-panel"] ul button'],
+        pick: (elements) =>
+          elements.find((el) => el.textContent?.includes('Basic.lean')) ?? elements[0] ?? null,
         waitFor: (c) => c.hasDeclarations,
-        timeoutMs: 60_000,
+        timeoutMs: 90_000,
       };
     case 'subexpr':
       return {
@@ -231,11 +236,15 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
       }
     };
 
-    const findElement = (selectors: string[]): HTMLElement | null => {
-      for (const selector of selectors) {
-        const el = document.querySelector<HTMLElement>(selector);
-        if (el) {
-          return el;
+    const findElement = (action: AutoAction): HTMLElement | null => {
+      for (const selector of action.selectors) {
+        const matches = Array.from(document.querySelectorAll<HTMLElement>(selector));
+        if (matches.length === 0) {
+          continue;
+        }
+        const picked = action.pick ? action.pick(matches) : matches[0];
+        if (picked) {
+          return picked;
         }
       }
       return null;
@@ -247,7 +256,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
       const deadline = Date.now() + action.timeoutMs;
       let el: HTMLElement | null = null;
       while (!cancelled && Date.now() < deadline) {
-        el = findElement(action.selectors);
+        el = findElement(action);
         if (el || action.waitFor?.(contextRef.current)) {
           break;
         }

@@ -58,29 +58,28 @@ const AutoDemoHarness: React.FC<{
         Espace de travail
       </button>
 
-      <button
-        data-tour="sync-document"
-        onClick={click('sync', () => {
-          // LSP symbols arrive slightly after an explicit sync.
-          setTimeout(() => setCtx((c) => ({ ...c, hasDeclarations: true })), 800);
-        })}
-      >
-        Synchroniser avec Lean
-      </button>
-
       {ctx.hasProject ? (
         <div data-tour="project-panel">
-          {ctx.hasDocument ? null : (
-            <ul>
-              <li>
-                <button
-                  onClick={click('file-1', () => setCtx((c) => ({ ...c, hasDocument: true })))}
-                >
-                  Phase0Demo.lean
-                </button>
-              </li>
-            </ul>
-          )}
+          <ul>
+            <li>
+              <button
+                onClick={click('file-entry', () => setCtx((c) => ({ ...c, hasDocument: true })))}
+              >
+                Phase0Demo.lean
+              </button>
+            </li>
+            <li>
+              <button
+                onClick={click('file-basic', () => {
+                  // The theorem file: symbols arrive once it is open.
+                  setCtx((c) => ({ ...c, hasDocument: true }));
+                  setTimeout(() => setCtx((c) => ({ ...c, hasDeclarations: true })), 800);
+                })}
+              >
+                Phase0Demo/Basic.lean
+              </button>
+            </li>
+          </ul>
         </div>
       ) : null}
 
@@ -194,8 +193,8 @@ describe('OnboardingTour auto demo', () => {
     expect(clicks).toContain('connect');
     // Connecting already opened the project: the demo step navigates instead.
     expect(clicks).toContain('nav-workbench');
-    // No symbols yet: the declarations step forces a sync, then clicks a theorem.
-    expect(clicks).toContain('sync');
+    // The entry file has no symbols: the declarations step opens Basic.lean.
+    expect(clicks).toContain('file-basic');
     expect(clicks).toContain('decl-1');
     expect(clicks).toContain('subexpr-term');
     expect(clicks).toContain('graph-tab');
@@ -216,7 +215,7 @@ describe('OnboardingTour auto demo', () => {
 
     expect(clicks).toContain('open-demo');
     expect(clicks).not.toContain('connect');
-    expect(clicks).toContain('sync');
+    expect(clicks).toContain('file-basic');
     expect(clicks).toContain('decl-1');
     expect(clicks).toContain('graph-tab');
   });
@@ -241,7 +240,7 @@ describe('OnboardingTour auto demo', () => {
 
     expect(clicks).not.toContain('connect');
     expect(clicks).not.toContain('open-demo');
-    expect(clicks).not.toContain('sync');
+    expect(clicks).not.toContain('file-basic');
     expect(clicks).toContain('decl-1');
     expect(screen.getByText(t.onboarding.doneTitle)).toBeInTheDocument();
   });

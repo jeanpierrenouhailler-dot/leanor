@@ -350,7 +350,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     },
     outline: {
       heading: 'Déclarations du fichier',
-      emptyConnected: 'Aucun théorème ou définition signalé par Lean LSP.',
+      emptyConnected:
+        'Aucun symbole renvoyé par Lean pour ce fichier : le LSP indexe peut-être encore, ou le fichier n’expose aucune déclaration (voir Phase0Demo/Basic.lean).',
       emptyDisconnected: 'Connectez Lean 4 pour charger les déclarations (documentSymbol).',
       analyzeTheorem: 'Analyser ce théorème',
     },
@@ -612,7 +613,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     },
     outline: {
       heading: 'File declarations',
-      emptyConnected: 'No theorems or definitions reported by Lean LSP.',
+      emptyConnected:
+        'No symbols returned by Lean for this file: the LSP may still be indexing, or the file declares nothing (see Phase0Demo/Basic.lean).',
       emptyDisconnected: 'Connect Lean 4 to load declarations (documentSymbol).',
       analyzeTheorem: 'Analyze theorem',
     },
