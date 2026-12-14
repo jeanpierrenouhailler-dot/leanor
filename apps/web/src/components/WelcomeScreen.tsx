@@ -2,7 +2,7 @@ import React from 'react';
 import { ArrowRight, RefreshCw, ShieldCheck, Terminal } from 'lucide-react';
 import type { TranslationDictionary } from '@lvl/i18n';
 import type { LeanEnvironment } from '@lvl/proof-model';
-import { Button, StatusLabel } from '@lvl/ui';
+import { Button, InfoTip, StatusLabel } from '@lvl/ui';
 
 export interface WelcomeScreenProps {
   environment: LeanEnvironment | null;
@@ -33,13 +33,19 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         </p>
 
         <div className="flex flex-wrap items-center gap-3 pt-2" data-tour="open-demo">
-          <Button variant="primary" onClick={onOpenDemoAndWorkbench}>
-            <span>{t.actions.openDemoProject}</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </Button>
-          <Button variant="secondary" onClick={onOpenWorkbench}>
-            <span>{t.welcome.startButton}</span>
-          </Button>
+          <span className="inline-flex items-center gap-1.5">
+            <Button variant="primary" onClick={onOpenDemoAndWorkbench}>
+              <span>{t.actions.openDemoProject}</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Button>
+            <InfoTip text={t.tooltips.welcomeOpenDemo} side="bottom" />
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Button variant="secondary" onClick={onOpenWorkbench}>
+              <span>{t.welcome.startButton}</span>
+            </Button>
+            <InfoTip text={t.tooltips.welcomeStart} side="bottom" />
+          </span>
         </div>
       </section>
 
@@ -50,18 +56,21 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 {t.welcome.environmentSummaryTitle}
               </h2>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={checkingEnvironment}
-                onClick={onRefreshEnvironment}
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${checkingEnvironment ? 'animate-spin' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>{t.actions.recheckEnvironment}</span>
-              </Button>
+              <span className="inline-flex items-center gap-2">
+                <InfoTip text={t.tooltips.welcomeEnv} side="bottom" />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={checkingEnvironment}
+                  onClick={onRefreshEnvironment}
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${checkingEnvironment ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>{t.actions.recheckEnvironment}</span>
+                </Button>
+              </span>
             </div>
 
             {environment ? (
@@ -76,6 +85,15 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
                       <div className="flex items-center gap-2 font-mono font-medium text-slate-800 dark:text-slate-200">
                         <Terminal className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
                         <span>{tool}</span>
+                        <InfoTip
+                          text={
+                            tool === 'elan'
+                              ? t.tooltips.welcomeElan
+                              : tool === 'lean'
+                                ? t.tooltips.welcomeLean
+                                : t.tooltips.welcomeLake
+                          }
+                        />
                       </div>
                       <StatusLabel
                         tone={status.installed ? 'success' : 'warning'}
@@ -105,6 +123,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
                 aria-hidden="true"
               />
               <span>{t.welcome.authorityRuleTitle}</span>
+              <InfoTip text={t.tooltips.welcomeAuthority} className="ml-auto" />
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               {t.welcome.authorityRuleBody}
@@ -113,8 +132,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100">
             {t.welcome.capabilitiesTitle}
+            <InfoTip text={t.tooltips.welcomeCapabilities} className="ml-auto" />
           </h2>
           <ul className="space-y-3 border-t border-slate-100 dark:border-slate-800 pt-4">
             {t.welcome.capabilityItems.map((item, idx) => (

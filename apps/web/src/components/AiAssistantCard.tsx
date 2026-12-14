@@ -2,7 +2,7 @@ import React from 'react';
 import { Bot, Loader2, Sparkles } from 'lucide-react';
 import type { TranslationDictionary } from '@lvl/i18n';
 import type { Explanation } from '@lvl/proof-model';
-import { Button } from '@lvl/ui';
+import { Button, InfoTip } from '@lvl/ui';
 
 export interface AiAssistantCardProps {
   explanation: Explanation | null;
@@ -36,21 +36,25 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
         <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
           <Bot className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" aria-hidden="true" />
           <span>{t.ai.panelTitle}</span>
+          <InfoTip text={t.tooltips.aiPanel} side="bottom" />
         </span>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={isBusy || !configured}
-          onClick={onExplain}
-          aria-label={t.ai.explainButton}
-        >
-          {isBusy ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-          ) : (
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-          )}
-          <span>{t.ai.explainButton}</span>
-        </Button>
+        <span className="inline-flex items-center gap-1">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={isBusy || !configured}
+            onClick={onExplain}
+            aria-label={t.ai.explainButton}
+          >
+            {isBusy ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>{t.ai.explainButton}</span>
+          </Button>
+          <InfoTip text={t.tooltips.aiExplain} side="bottom" />
+        </span>
       </div>
 
       <p className="text-[11px] text-slate-500 dark:text-slate-400">{t.ai.panelDescription}</p>

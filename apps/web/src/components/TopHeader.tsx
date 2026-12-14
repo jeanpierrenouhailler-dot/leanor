@@ -1,9 +1,9 @@
 import React from 'react';
 import type { TranslationDictionary } from '@lvl/i18n';
 import type { EngineConnectionState } from '@lvl/proof-model';
-import { Button } from '@lvl/ui';
+import { Button, InfoTip } from '@lvl/ui';
 
-export type ActivePage = 'welcome' | 'workbench' | 'architecture';
+export type ActivePage = 'welcome' | 'workbench' | 'architecture' | 'docs';
 
 export interface TopHeaderProps {
   activePage: ActivePage;
@@ -44,32 +44,53 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           {t.appName}
         </button>
 
-        <nav className="hidden md:flex items-center gap-6" aria-label="Primary navigation">
-          <button
-            type="button"
-            onClick={() => onNavigate('welcome')}
-            className={navLinkClass('welcome')}
-          >
-            {t.nav.welcome}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('workbench')}
-            className={navLinkClass('workbench')}
-            data-tour="nav-workbench"
-          >
-            {t.nav.workbench}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('architecture')}
-            className={navLinkClass('architecture')}
-          >
-            {t.nav.architecture}
-          </button>
+        <nav className="hidden md:flex items-center gap-4" aria-label="Primary navigation">
+          <span className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onNavigate('welcome')}
+              className={navLinkClass('welcome')}
+            >
+              {t.nav.welcome}
+            </button>
+            <InfoTip text={t.tooltips.navWelcome} side="bottom" />
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onNavigate('workbench')}
+              className={navLinkClass('workbench')}
+              data-tour="nav-workbench"
+            >
+              {t.nav.workbench}
+            </button>
+            <InfoTip text={t.tooltips.navWorkbench} side="bottom" />
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onNavigate('architecture')}
+              className={navLinkClass('architecture')}
+            >
+              {t.nav.architecture}
+            </button>
+            <InfoTip text={t.tooltips.navArchitecture} side="bottom" />
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onNavigate('docs')}
+              className={navLinkClass('docs')}
+              data-tour="nav-docs"
+            >
+              {t.nav.documentation}
+            </button>
+            <InfoTip text={t.tooltips.navDocs} side="bottom" />
+          </span>
         </nav>
 
-        <div className="flex items-center shrink-0" data-tour="connect-lean">
+        <div className="flex items-center gap-1.5 shrink-0" data-tour="connect-lean">
+          <InfoTip text={t.tooltips.connectPrimary} side="bottom" />
           <Button
             variant={isConnected ? 'secondary' : 'primary'}
             size="sm"
@@ -105,6 +126,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           className={navLinkClass('architecture')}
         >
           {t.nav.architecture}
+        </button>
+        <button type="button" onClick={() => onNavigate('docs')} className={navLinkClass('docs')}>
+          {t.nav.documentation}
         </button>
       </nav>
     </header>

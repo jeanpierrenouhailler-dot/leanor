@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
 import type { AiFreeModel, AiStatusResponse } from '../bridgeClient';
-import { Button } from '@lvl/ui';
+import { Button, InfoTip } from '@lvl/ui';
 
 export interface SettingsModalProps {
   open: boolean;
@@ -96,8 +96,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <div className="p-5 space-y-5">
           <div className="space-y-2">
-            <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+            <span className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
               {t.settings.languageLabel}
+              <InfoTip text={t.tooltips.stLanguage} />
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -118,8 +119,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           <div className="space-y-2">
-            <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+            <span className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
               {t.settings.themeLabel}
+              <InfoTip text={t.tooltips.stTheme} />
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -140,8 +142,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+            <span className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
               {t.settings.bridgeUrlLabel}
+              <InfoTip text={t.tooltips.stEndpoint} />
             </span>
             <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2 font-mono text-xs text-slate-700 dark:text-slate-300">
               {bridgeEndpoint}
@@ -155,8 +158,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             className="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800"
             data-tour="ai-settings"
           >
-            <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+            <span className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
               {t.settings.aiSectionTitle}
+              <InfoTip text={t.tooltips.stAiSection} />
             </span>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
               {t.settings.aiSectionDescription}
@@ -177,12 +181,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </span>
             </div>
 
-            <label
-              htmlFor="ai-api-key"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300 pt-1"
-            >
-              {t.settings.aiKeyLabel}
-            </label>
+            <span className="flex items-center gap-1 pt-1">
+              <label
+                htmlFor="ai-api-key"
+                className="text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
+                {t.settings.aiKeyLabel}
+              </label>
+              <InfoTip text={t.tooltips.stAiKey} />
+            </span>
             <input
               id="ai-api-key"
               type="password"
@@ -193,12 +200,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
 
-            <label
-              htmlFor="ai-model"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300 pt-1"
-            >
-              {t.settings.aiModelLabel}
-            </label>
+            <span className="flex items-center gap-1 pt-1">
+              <label
+                htmlFor="ai-model"
+                className="text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
+                {t.settings.aiModelLabel}
+              </label>
+              <InfoTip text={t.tooltips.stAiModel} />
+            </span>
             <select
               id="ai-model"
               value={aiModelInput}
@@ -225,6 +235,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               >
                 {t.settings.aiSave}
               </Button>
+              <InfoTip text={t.tooltips.stAiSave} />
               {aiSavedTick ? (
                 <span className="text-[11px] text-emerald-700 dark:text-emerald-400">
                   {t.settings.aiSaved}

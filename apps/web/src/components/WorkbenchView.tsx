@@ -32,7 +32,14 @@ import {
   type TaggedTextNode,
   type VerificationResult,
 } from '@lvl/proof-model';
-import { Button, EmptyState, PanelHeader, StaticExampleNotice, StatusLabel } from '@lvl/ui';
+import {
+  Button,
+  EmptyState,
+  InfoTip,
+  PanelHeader,
+  StaticExampleNotice,
+  StatusLabel,
+} from '@lvl/ui';
 import { ProofFlowVisualizer, ProofStateView } from '@lvl/visualizations';
 import { AiAssistantCard } from './AiAssistantCard';
 import type { BridgeLogRecord } from '../bridgeClient';
@@ -212,6 +219,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           <PanelHeader
             title={t.panels.projectAndFiles}
             subtitle={project ? project.name : t.projectStates.closed}
+            tip={t.tooltips.wbProjectPanel}
             actions={
               project ? (
                 <Button variant="ghost" size="sm" onClick={onCloseProject}>
@@ -264,6 +272,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                         </span>
                       </>
                     )}
+                    <InfoTip text={t.tooltips.wbTrustBadge} />
                   </div>
                   {project.trustStatus === 'untrusted' ? (
                     <Button variant="secondary" size="sm" onClick={onRequestTrustApproval}>
@@ -271,11 +280,17 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                     </Button>
                   ) : null}
                   <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                    <span>{t.project.toolchainLabel}</span>
+                    <span className="inline-flex items-center gap-1">
+                      {t.project.toolchainLabel}
+                      <InfoTip text={t.tooltips.wbToolchain} />
+                    </span>
                     <span className="font-mono tabular-nums">{project.leanToolchain ?? '—'}</span>
                   </div>
                   <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                    <span>{t.project.mathlibLabel}</span>
+                    <span className="inline-flex items-center gap-1">
+                      {t.project.mathlibLabel}
+                      <InfoTip text={t.tooltips.wbMathlib} />
+                    </span>
                     <span>
                       {project.hasMathlib
                         ? `${t.project.mathlibPresent}${project.mathlibVersion ? ` (${project.mathlibVersion})` : ''}`
@@ -288,8 +303,9 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 </div>
 
                 <div className="space-y-1.5 flex-1">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                     {t.project.filesHeading}
+                    <InfoTip text={t.tooltips.wbFiles} />
                   </div>
                   <ul className="space-y-1">
                     {project.files.map((file) => {
@@ -299,6 +315,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onSelectFile(file.relativePath)}
+                            title={t.tooltips.wbFileEntry}
                             className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-colors cursor-pointer ${
                               isSelected
                                 ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-medium'
@@ -324,8 +341,9 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                     className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800"
                     data-tour="declarations"
                   >
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <div className="flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                       {t.outline.heading}
+                      <InfoTip text={t.tooltips.wbDeclarations} />
                     </div>
                     {!isLeanConnected ? (
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -344,6 +362,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onSelectDeclaration?.(decl)}
+                                title={t.tooltips.wbDeclarationEntry}
                                 className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left transition-colors cursor-pointer ${
                                   isSelected
                                     ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-medium'
@@ -377,9 +396,10 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
             >
               <label
                 htmlFor="external-project-path"
-                className="block text-[11px] font-medium text-slate-500 dark:text-slate-400"
+                className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400"
               >
                 {t.workspaceTrust.inspectExternalButton}
+                <InfoTip text={t.tooltips.wbExternalLabel} />
               </label>
               <div className="flex items-center gap-1.5">
                 <input
@@ -388,6 +408,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                   value={externalPathInput}
                   onChange={(e) => setExternalPathInput(e.target.value)}
                   placeholder={t.workspaceTrust.externalPathPlaceholder}
+                  title={t.tooltips.wbExternalInput}
                   className="min-w-0 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 <Button
@@ -395,6 +416,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                   variant="secondary"
                   size="sm"
                   disabled={!externalPathInput.trim()}
+                  title={t.tooltips.wbExternalSubmit}
                 >
                   <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
                 </Button>
@@ -411,6 +433,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           <PanelHeader
             title={t.panels.leanEditor}
             subtitle={activeDocument ? activeDocument.relativePath : t.editor.noFileSelected}
+            tip={t.tooltips.edEditor}
             actions={
               activeDocument ? (
                 <div className="flex items-center gap-1.5">
@@ -446,15 +469,18 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                   >
                     <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={!isLeanConnected}
-                    onClick={onSyncDocument}
-                    data-tour="sync-document"
-                  >
-                    <span>{t.actions.syncDocument}</span>
-                  </Button>
+                  <span className="inline-flex items-center gap-1">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={!isLeanConnected}
+                      onClick={onSyncDocument}
+                      data-tour="sync-document"
+                    >
+                      <span>{t.actions.syncDocument}</span>
+                    </Button>
+                    <InfoTip text={t.tooltips.edSync} side="bottom" />
+                  </span>
                 </div>
               ) : null
             }
@@ -516,12 +542,14 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                  <span>
+                  <span className="inline-flex items-center gap-1">
                     {t.editor.cursorLabel}: L{cursorPos.line + 1}:C{cursorPos.character + 1}
+                    <InfoTip text={t.tooltips.edCursor} />
                   </span>
-                  <span>
+                  <span className="inline-flex items-center gap-1">
                     {t.editor.versionLabel} {activeDocument.version} ·{' '}
                     {activeDocument.isDirty ? t.editor.unsavedChanges : t.editor.synced}
+                    <InfoTip text={t.tooltips.edVersion} />
                   </span>
                 </div>
               </>
@@ -538,26 +566,33 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           <PanelHeader
             title={t.panels.proofInformation}
             subtitle={t.panels.engineConnection}
+            tip={t.tooltips.psPanel}
             actions={
               rightTab === 'flow' ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={!isLeanConnected || !activeDocument}
-                  onClick={onQueryTimeline}
-                >
-                  <span>{t.visualizer.extractTimeline}</span>
-                </Button>
+                <span className="inline-flex items-center gap-1">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={!isLeanConnected || !activeDocument}
+                    onClick={onQueryTimeline}
+                  >
+                    <span>{t.visualizer.extractTimeline}</span>
+                  </Button>
+                  <InfoTip text={t.tooltips.psExtractTimeline} side="bottom" />
+                </span>
               ) : (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={!isLeanConnected || !activeDocument}
-                  onClick={onQueryProofState}
-                  data-tour="query-proof-state"
-                >
-                  <span>{t.actions.queryProofState}</span>
-                </Button>
+                <span className="inline-flex items-center gap-1">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={!isLeanConnected || !activeDocument}
+                    onClick={onQueryProofState}
+                    data-tour="query-proof-state"
+                  >
+                    <span>{t.actions.queryProofState}</span>
+                  </Button>
+                  <InfoTip text={t.tooltips.psQueryState} side="bottom" />
+                </span>
               )
             }
           />
@@ -566,8 +601,9 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
             {/* Engine Connection Zone */}
             <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800 dark:text-slate-200">
                   {t.panels.engineConnection}
+                  <InfoTip text={t.tooltips.psEngine} />
                 </span>
                 <span className="text-xs text-slate-600 dark:text-slate-300">
                   {isFileProcessing && isLeanConnected
@@ -598,61 +634,76 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
 
               <div className="flex flex-wrap items-center gap-2">
                 {isLeanConnected ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={isBusy}
-                    onClick={onDisconnectLean}
-                  >
-                    <Square className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{t.actions.disconnectLean}</span>
-                  </Button>
+                  <span className="inline-flex items-center gap-1">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={onDisconnectLean}
+                    >
+                      <Square className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t.actions.disconnectLean}</span>
+                    </Button>
+                    <InfoTip text={t.tooltips.psDisconnect} side="bottom" />
+                  </span>
                 ) : (
-                  <Button variant="primary" size="sm" disabled={isBusy} onClick={onConnectLean}>
-                    <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{t.actions.connectLean}</span>
-                  </Button>
+                  <span className="inline-flex items-center gap-1">
+                    <Button variant="primary" size="sm" disabled={isBusy} onClick={onConnectLean}>
+                      <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t.actions.connectLean}</span>
+                    </Button>
+                    <InfoTip text={t.tooltips.psConnect} side="bottom" />
+                  </span>
                 )}
-                <Button variant="ghost" size="sm" onClick={onRefreshEnvironment}>
-                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t.actions.recheckEnvironment}</span>
-                </Button>
+                <span className="inline-flex items-center gap-1">
+                  <Button variant="ghost" size="sm" onClick={onRefreshEnvironment}>
+                    <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.actions.recheckEnvironment}</span>
+                  </Button>
+                  <InfoTip text={t.tooltips.psRefreshEnv} side="bottom" />
+                </span>
               </div>
             </div>
 
             {/* Proof State vs Interactive Flow Switcher */}
-            <div
-              role="tablist"
-              aria-label={t.panels.proofInformation}
-              data-tour="proof-graph"
-              className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={rightTab === 'state'}
-                onClick={() => setRightTab('state')}
-                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  rightTab === 'state'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
+            <div className="flex items-center gap-1.5 self-start">
+              <div
+                role="tablist"
+                aria-label={t.panels.proofInformation}
+                data-tour="proof-graph"
+                className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
               >
-                {t.visualizer.stateTabLabel}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={rightTab === 'flow'}
-                onClick={() => setRightTab('flow')}
-                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  rightTab === 'flow'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
-              >
-                {t.visualizer.tabLabel}
-              </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === 'state'}
+                  onClick={() => setRightTab('state')}
+                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    rightTab === 'state'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  {t.visualizer.stateTabLabel}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === 'flow'}
+                  onClick={() => setRightTab('flow')}
+                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    rightTab === 'flow'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  {t.visualizer.tabLabel}
+                </button>
+              </div>
+              <InfoTip
+                text={rightTab === 'state' ? t.tooltips.psTabState : t.tooltips.psTabFlow}
+                side="bottom"
+              />
             </div>
 
             {rightTab === 'state' ? (
@@ -723,26 +774,39 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 {tab.label}
               </button>
             ))}
+            <InfoTip
+              text={
+                bottomTab === 'diagnostics'
+                  ? t.tooltips.btDiagnostics
+                  : bottomTab === 'verification'
+                    ? t.tooltips.btVerification
+                    : t.tooltips.btLogs
+              }
+              side="bottom"
+            />
           </div>
 
           {verification ? (
-            <StatusLabel
-              tone={
-                verification.status === 'verified_by_lean'
-                  ? 'success'
-                  : verification.status === 'failed_in_lean'
-                    ? 'error'
-                    : verification.status === 'checking'
-                      ? 'pending'
-                      : 'warning'
-              }
-              label={t.verification[verification.status]}
-              detail={`${t.verification.authorityLabel}: ${
-                verification.authority === 'lean-4'
-                  ? t.verification.authorityLean4
-                  : t.verification.authorityNone
-              }`}
-            />
+            <span className="inline-flex items-center gap-1.5">
+              <StatusLabel
+                tone={
+                  verification.status === 'verified_by_lean'
+                    ? 'success'
+                    : verification.status === 'failed_in_lean'
+                      ? 'error'
+                      : verification.status === 'checking'
+                        ? 'pending'
+                        : 'warning'
+                }
+                label={t.verification[verification.status]}
+                detail={`${t.verification.authorityLabel}: ${
+                  verification.authority === 'lean-4'
+                    ? t.verification.authorityLean4
+                    : t.verification.authorityNone
+                }`}
+              />
+              <InfoTip text={t.tooltips.btVerifStatus} side="bottom" />
+            </span>
           ) : null}
         </div>
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, CheckCircle2, Info, Loader2, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, HelpCircle, Info, Loader2, XCircle } from 'lucide-react';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -43,15 +43,21 @@ export interface PanelHeaderProps {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  tip?: string;
 }
 
-export const PanelHeader: React.FC<PanelHeaderProps> = ({ title, subtitle, actions }) => (
+export const PanelHeader: React.FC<PanelHeaderProps> = ({ title, subtitle, actions, tip }) => (
   <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70">
-    <div className="min-w-0">
-      <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{title}</h2>
-      {subtitle ? (
-        <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">{subtitle}</p>
-      ) : null}
+    <div className="min-w-0 flex items-center gap-1.5">
+      <div className="min-w-0">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+          {title}
+        </h2>
+        {subtitle ? (
+          <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">{subtitle}</p>
+        ) : null}
+      </div>
+      {tip ? <InfoTip text={tip} side="bottom" className="shrink-0" /> : null}
     </div>
     {actions ? <div className="flex items-center gap-2 shrink-0">{actions}</div> : null}
   </div>
@@ -163,4 +169,36 @@ export const EmptyState: React.FC<{
     </p>
     {action ? <div className="mt-4">{action}</div> : null}
   </div>
+);
+
+/**
+ * Inline help tooltip for form fields and panel controls. Pure CSS (hover +
+ * keyboard focus), no portal: the trigger is a real focusable button whose
+ * accessible name is the explanation itself.
+ */
+export const InfoTip: React.FC<{
+  text: string;
+  side?: 'top' | 'bottom';
+  className?: string;
+}> = ({ text, side = 'top', className }) => (
+  <span className={`relative inline-flex items-center group ${className ?? ''}`}>
+    <button
+      type="button"
+      tabIndex={0}
+      aria-label={text}
+      className="inline-flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 cursor-help"
+    >
+      <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+    </button>
+    <span
+      role="tooltip"
+      className={`pointer-events-none absolute z-40 w-64 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-[11px] leading-relaxed text-slate-700 dark:text-slate-200 shadow-lg opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 ${
+        side === 'top'
+          ? 'bottom-full left-1/2 -translate-x-1/2 mb-1.5'
+          : 'top-full left-1/2 -translate-x-1/2 mt-1.5'
+      }`}
+    >
+      {text}
+    </span>
+  </span>
 );

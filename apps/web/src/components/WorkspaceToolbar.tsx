@@ -2,7 +2,7 @@ import React from 'react';
 import { Compass, FolderOpen, Moon, Settings, Sun } from 'lucide-react';
 import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
 import type { EngineConnectionState, LeanEnvironment, Project } from '@lvl/proof-model';
-import { Button, StatusLabel, type StatusTone } from '@lvl/ui';
+import { Button, InfoTip, StatusLabel, type StatusTone } from '@lvl/ui';
 
 export interface WorkspaceToolbarProps {
   connectionState: EngineConnectionState;
@@ -75,61 +75,78 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div
-            className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-            role="group"
-            aria-label={t.settings.languageLabel}
-          >
-            <button
-              type="button"
-              onClick={() => onChangeLocale('fr')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                locale === 'fr'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
+          <span className="inline-flex items-center gap-1">
+            <div
+              className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              role="group"
+              aria-label={t.settings.languageLabel}
             >
-              FR
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeLocale('en')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                locale === 'en'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
+              <button
+                type="button"
+                onClick={() => onChangeLocale('fr')}
+                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  locale === 'fr'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                FR
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeLocale('en')}
+                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  locale === 'en'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+            <InfoTip text={t.tooltips.tbLocale} side="bottom" />
+          </span>
+
+          <span className="inline-flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? t.settings.themeLight : t.settings.themeDark}
             >
-              EN
-            </button>
-          </div>
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4" aria-hidden="true" />
+              )}
+            </Button>
+            <InfoTip text={t.tooltips.tbTheme} side="bottom" />
+          </span>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onToggleTheme}
-            aria-label={theme === 'dark' ? t.settings.themeLight : t.settings.themeDark}
-          >
-            {theme === 'dark' ? (
-              <Sun className="w-4 h-4" aria-hidden="true" />
-            ) : (
-              <Moon className="w-4 h-4" aria-hidden="true" />
-            )}
-          </Button>
+          <span className="inline-flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onOpenTour}
+              aria-label={t.onboarding.startButton}
+            >
+              <Compass className="w-4 h-4" aria-hidden="true" />
+            </Button>
+            <InfoTip text={t.tooltips.tbTour} side="bottom" />
+          </span>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onOpenTour}
-            aria-label={t.onboarding.startButton}
-          >
-            <Compass className="w-4 h-4" aria-hidden="true" />
-          </Button>
-
-          <Button variant="secondary" size="sm" onClick={onOpenSettings} data-tour="open-settings">
-            <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{t.nav.settings}</span>
-          </Button>
+          <span className="inline-flex items-center gap-1">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onOpenSettings}
+              data-tour="open-settings"
+            >
+              <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t.nav.settings}</span>
+            </Button>
+            <InfoTip text={t.tooltips.tbSettings} side="bottom" />
+          </span>
         </div>
       </div>
     </div>

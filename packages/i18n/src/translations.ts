@@ -1,5 +1,18 @@
 export type SupportedLocale = 'fr' | 'en';
 
+export interface GlossaryEntry {
+  term: string;
+  definition: string;
+}
+
+export interface EncyclopediaSection {
+  id: string;
+  title: string;
+  paragraphs: string[];
+  code?: string;
+  codeCaption?: string;
+}
+
 export interface TranslationDictionary {
   appName: string;
   phaseLabel: string;
@@ -7,6 +20,7 @@ export interface TranslationDictionary {
     welcome: string;
     workbench: string;
     architecture: string;
+    documentation: string;
     settings: string;
   };
   actions: {
@@ -277,6 +291,17 @@ export interface TranslationDictionary {
     autoDemoStop: string;
     autoDemoHint: string;
   };
+  docs: {
+    title: string;
+    subtitle: string;
+    glossaryTab: string;
+    encyclopediaTab: string;
+    searchPlaceholder: string;
+    codeCaption: string;
+  };
+  glossary: GlossaryEntry[];
+  encyclopedia: EncyclopediaSection[];
+  tooltips: { [key: string]: string };
 }
 
 export const translations: Record<SupportedLocale, TranslationDictionary> = {
@@ -287,6 +312,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       welcome: 'Accueil',
       workbench: 'Espace de travail',
       architecture: 'Faisabilité & Protocole',
+      documentation: 'Documentation',
       settings: 'Paramètres',
     },
     actions: {
@@ -319,12 +345,12 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     welcome: {
       headline: 'Fondation vérifiable pour l’exploration graphique des preuves Lean 4',
       subtitle:
-        'Atelier reliant un environnement Lean 4 réel, le protocole LSP et un modèle de données strict séparant l’autorité formelle des annotations pédagogiques — des fondations de la phase 0 jusqu’à l’arbre de preuve par mvarId et l’assistant IA.',
+        'Atelier reliant un environnement Lean 4 réel, le protocole LSP et un modèle de données strict séparant l’autorité formelle des annotations pédagogiques. Nouveau sur Lean ? Ouvrez la Documentation : glossaire et encyclopédie illustrée.',
       authorityRuleTitle: 'Règle d’autorité formelle',
       authorityRuleBody:
         'Lean 4 demeure le seul moteur autorisé à confirmer la validité d’une preuve. En l’absence de moteur connecté, aucune vérification formelle n’est simulée et les illustrations restent explicitement marquées « Exemple statique ».',
       environmentSummaryTitle: 'État réel de l’environnement détecté',
-      capabilitiesTitle: 'Fondations posées en phase 0 — toujours actives',
+      capabilitiesTitle: 'Ce que cette application garantit',
       capabilityItems: [
         'Détection réelle des binaires elan, lean et lake sans modification des projets existants.',
         'Pont local sécurisé (boucle locale uniquement, jeton de session éphémère, confinement des chemins).',
@@ -599,6 +625,308 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       autoDemoHint:
         "L'application effectue elle-même chaque action à un rythme lent — suivez le curseur agrandi.",
     },
+    docs: {
+      title: 'Documentation',
+      subtitle:
+        'Tout le vocabulaire de Lean 4 et de cette application, expliqué sans prérequis : un glossaire des termes, puis une encyclopédie illustrée par les théorèmes du projet de démonstration.',
+      glossaryTab: 'Glossaire',
+      encyclopediaTab: 'Encyclopédie Lean',
+      searchPlaceholder: 'Rechercher un terme…',
+      codeCaption: 'Exemple — projet de démonstration',
+    },
+    glossary: [
+      {
+        term: 'Lean 4',
+        definition:
+          "Langage et assistant de preuve développé chez AWS Lean et la communauté. Il sert à écrire des définitions mathématiques et des théorèmes, et surtout à vérifier mécaniquement que chaque preuve est correcte — sans faire confiance à l'humain qui l'a écrite.",
+      },
+      {
+        term: 'Théorème (theorem)',
+        definition:
+          'Une affirmation mathématique précédée du mot-clé `theorem`, accompagnée de sa preuve. Exemple : `theorem add_zero_demo (n : Nat) : n + 0 = n := by rfl` affirme que pour tout entier naturel n, n + 0 = n.',
+      },
+      {
+        term: 'Preuve',
+        definition:
+          "La suite d'instructions qui convainc Lean qu'un théorème est vrai. Elle s'écrit après `:= by` (mode tactique) ou directement comme un terme. Une preuve acceptée par le noyau de Lean est vérifiée de façon mécanique : c'est la garantie formelle.",
+      },
+      {
+        term: 'Tactique',
+        definition:
+          "Une instruction qui transforme l'objectif à prouver, une petite étape de raisonnement. Exemples : `rfl` (« c'est la même chose des deux côtés »), `intro` (« prenons un cas »), `exact h` (« l'hypothèse h suffit »). La preuve est terminée quand il n'y a plus rien à prouver.",
+      },
+      {
+        term: 'But (goal)',
+        definition:
+          "Ce qu'il reste à prouver à un instant donné, affiché comme `n + 0 = n`. Le panneau « État de preuve » de l'application montre le ou les buts renvoyés par Lean à la position du curseur.",
+      },
+      {
+        term: 'Hypothèse',
+        definition:
+          'Ce qui est admis dans le contexte de la preuve. Dans `theorem implication_demo (P Q : Prop) (hP : P) : P → Q → P`, `hP : P` est une hypothèse nommée : « on sait que P est vrai ».',
+      },
+      {
+        term: 'Prop / Nat',
+        definition:
+          '`Prop` est le type des propositions logiques (énoncés vrais ou faux) ; `Nat` est le type des entiers naturels 0, 1, 2…. Lean est un langage typé : chaque objet a un type, ce qui rend les énoncés sans ambiguïté.',
+      },
+      {
+        term: 'mvarId (metavariable)',
+        definition:
+          "Identifiant interne d'un but de preuve chez Lean. Quand une tactique comme `constructor` scinde un but en deux sous-buts, chacun garde son propre mvarId — c'est ce que l'application utilise pour dessiner l'arbre de preuve fidèle au moteur.",
+      },
+      {
+        term: 'rfl (réflexivité)',
+        definition:
+          'Tactique qui clôt un but dont les deux membres sont, par définition, la même chose. `n + 0 = n` se prouve par `rfl` car ajouter zéro à droite est défini comme ne rien changer.',
+      },
+      {
+        term: 'intro',
+        definition:
+          'Tactique qui « ouvre » une implication : pour prouver `P → Q`, `intro hP` suppose que P est vrai et le nomme hP. Dans le projet démo, `implication_demo` commence par `intro hP hQ`.',
+      },
+      {
+        term: 'exact',
+        definition:
+          "Tactique qui clôt un but en fournissant exactement la preuve demandée : `exact hP` termine la branche quand le but est P et que l'hypothèse hP est disponible.",
+      },
+      {
+        term: 'apply',
+        definition:
+          "Tactique qui réduit le but en utilisant un théorème existant : `apply hPQ` transforme le but `Q` en but `P` si `hPQ : P → Q`. La preuve de modus_ponens_demo l'utilise.",
+      },
+      {
+        term: 'rw (rewrite)',
+        definition:
+          "Tactique de réécriture : `rw [Nat.zero_add]` remplace dans le but `0 + n` par `n`, grâce au théorème de la bibliothèque standard. C'est la tactic de manipulation d'équations.",
+      },
+      {
+        term: 'constructor',
+        definition:
+          "Tactique qui décompose une preuve selon la structure de l'énoncé. Pour `P ∧ Q` (« P et Q »), `constructor` produit deux sous-buts : prouver P, puis prouver Q — c'est le théorème and_intro_demo du projet démo.",
+      },
+      {
+        term: 'LSP (Language Server Protocol)',
+        definition:
+          'Protocole standard entre un éditeur et un serveur de langage. Cette application parle LSP avec le vrai serveur de Lean (`lake env lean --server`) : synchronisation du document, diagnostics, symboles, définitions.',
+      },
+      {
+        term: 'Lean RPC ($/lean/*)',
+        definition:
+          "Extensions du protocole propres à Lean (`$/lean/plainGoal`, `$/lean/rpc/call`…) qui donnent accès aux informations riches : buts interactifs, flottants, inspection de sous-expressions. L'application les utilise avant tout repli.",
+      },
+      {
+        term: 'elan',
+        definition:
+          'Gestionnaire de versions de Lean : il installe et sélectionne la bonne toolchain (lue dans lean-toolchain).',
+      },
+      {
+        term: 'lake',
+        definition:
+          'Outil de construction des projets Lean : il compile les fichiers, gère les dépendances et lance le serveur LSP (`lake env lean --server`).',
+      },
+      {
+        term: 'Lakefile',
+        definition:
+          "Fichier de configuration d'un projet Lean (équivalent de package.json) : nom du projet, dépendances, cibles de compilation.",
+      },
+      {
+        term: 'Mathlib',
+        definition:
+          "La grande bibliothèque mathématique communautaire de Lean (des milliers de théorèmes). Le projet de démonstration n'en dépend pas (projet minimal) ; `Nat.zero_add` vient de la bibliothèque standard de base.",
+      },
+      {
+        term: 'Diagnostic',
+        definition:
+          "Message renvoyé par Lean sur une position précise du fichier : erreur (rouge), avertissement (orange), information. Ils proviennent du vrai compilateur, jamais d'une analyse locale.",
+      },
+      {
+        term: 'Workspace Trust',
+        definition:
+          "Mécanisme de sécurité de l'application : Lean ne démarre que sur un dossier approuvé. Le projet de démonstration est pré-approuvé et isolé — aucun fichier utilisateur n'est modifié.",
+      },
+      {
+        term: 'Pont (bridge)',
+        definition:
+          "Le petit serveur local (Node.js) qui relie l'interface graphique au moteur Lean : boucle locale uniquement, jeton de session éphémère, chemins confinés.",
+      },
+      {
+        term: 'Proposition IA (origine ai-proposal)',
+        definition:
+          "Texte pédagogique généré par un modèle de langage gratuit (OpenRouter). Toujours affiché avec l'avertissement « jamais une confirmation formelle » : seul Lean 4 peut confirmer la validité d'une preuve.",
+      },
+    ],
+    encyclopedia: [
+      {
+        id: 'what-is-lean',
+        title: "Qu'est-ce que Lean ?",
+        paragraphs: [
+          "Lean est à la fois un langage de programmation et un « assistant de preuve » : un logiciel dans lequel on écrit des énoncés mathématiques et des preuves, et dont le noyau vérifie mécaniquement chaque étape. Contrairement à une calculatrice ou à un tableur, Lean ne calcule pas seulement un résultat : il certifie qu'un raisonnement est correct, sans aucune intuition humaine dans la boucle de validation.",
+          "Concrètement, un projet Lean est un dossier contenant des fichiers `.lean` (le Lakefile décrit le projet, lake le compile, elan gère la version). Cette application pilote un vrai environnement Lean installé sur votre machine : elle n'en simule jamais le comportement.",
+        ],
+      },
+      {
+        id: 'first-theorem',
+        title: 'À quoi ressemble un théorème ?',
+        paragraphs: [
+          "Voici le premier théorème du projet de démonstration, ligne par ligne. L'énoncé est banal — ajouter zéro ne change rien — mais la structure est exactement celle des théorèmes les plus profonds.",
+        ],
+        code: 'theorem add_zero_demo (n : Nat) :\n    n + 0 = n := by\n  rfl',
+        codeCaption:
+          "« theorem » ouvre l'énoncé ; (n : Nat) déclare la variable ; `n + 0 = n` est la chose à prouver ; `:= by` passe en mode tactique ; `rfl` clôt la preuve en un pas.",
+      },
+      {
+        id: 'tactics',
+        title: "Qu'est-ce qu'une tactique ?",
+        paragraphs: [
+          "Une preuve en mode tactique ressemble à un jeu : Lean affiche un ou plusieurs buts à prouver, et chaque tactique transforme le ou les buts. La preuve est terminée quand la liste des buts est vide — dans l'application, le nœud final de l'arbre apparaît alors « closed ».",
+          "Trois familles couvrent l'essentiel : ouvrir les énoncés (`intro`), les découper (`constructor`, `apply`), et les clôturer (`rfl`, `exact`, `rw`). Le second théorème du projet démo combine les deux premières familles :",
+        ],
+        code: 'theorem implication_demo (P Q : Prop) :\n    P → Q → P := by\n  intro hP\n  intro hQ\n  exact hP',
+        codeCaption:
+          "« Pour tous P et Q, si P est vrai et Q est vrai, alors P est vrai. » On suppose hP puis hQ (intro), et l'hypothèse hP suffit à conclure (exact).",
+      },
+      {
+        id: 'branches',
+        title: "Un but qui se divise : l'arbre de preuve",
+        paragraphs: [
+          'Certains énoncés se prouvent par cas. Pour prouver `P ∧ Q` (« P et Q »), il faut prouver P, puis Q : la tactique `constructor` crée donc deux sous-buts distincts, chacun avec son identifiant interne (mvarId).',
+          "L'application construit l'arbre de preuve à partir de ce que le moteur Lean renvoie réellement : une branche par sous-but, sa naissance et sa fermeture à l'étape où une tactique la résout. Cliquez sur une branche dans l'onglet « Graphe de preuve » pour voir son but.",
+        ],
+        code: 'theorem and_intro_demo (P Q : Prop) (hP : P) (hQ : Q) :\n    P ∧ Q := by\n  constructor\n  exact hP\n  exact hQ',
+        codeCaption:
+          '`constructor` scinde le but en deux branches (gauche : P, droite : Q) ; chaque `exact` ferme une branche.',
+      },
+      {
+        id: 'how-verification',
+        title: 'Comment Lean vérifie-t-il, et que garantit cette application ?',
+        paragraphs: [
+          "Quand un document est synchronisé, l'application le transmet au vrai serveur Lean via le protocole LSP. Lean compile le fichier et renvoie : les diagnostics (erreurs, avertissements), les symboles du fichier, et à la position du curseur l'état de preuve complet — buts, hypothèses, cible. Chaque donnée affichée porte son origine : « lean-lsp » quand elle vient du moteur, « static example » quand Lean n'est pas connecté.",
+          "La règle d'autorité est donc simple : Lean 4 est le seul à confirmer quoi que ce soit. L'interface ne devine jamais un état de preuve, et les annotations pédagogiques statiques sont explicitement marquées comme non vérifiées.",
+        ],
+      },
+      {
+        id: 'ai',
+        title: "Et l'assistant IA, alors ?",
+        paragraphs: [
+          "Le panneau « Assistant pédagogique » envoie à un modèle de langage gratuit (OpenRouter) le contexte courant — but, hypothèses, tactique — tels que Lean les a renvoyés, et affiche l'explication obtenue. Ce texte est une proposition pédagogique, jamais une preuve : il est marqué origine « ai-proposal », non vérifié formellement, avec un avertissement visible en permanence.",
+          "En résumé : Lean vérifie, l'IA vulgarise. Si l'IA contredit Lean, Lean a raison.",
+        ],
+      },
+      {
+        id: 'phases',
+        title: 'Pourquoi parle-t-on de « phases » ?',
+        paragraphs: [
+          "L'application a été construite par étapes vérifiées, appelées phases, chacune documentée dans docs/specifications/. La phase 0 posait les fondations encore actives aujourd'hui : détection réelle des binaires elan/lean/lake, pont local sécurisé (boucle locale, jeton éphémère), communication LSP avec diagnostics réels, et validation de faisabilité de l'extraction des buts via Lean RPC.",
+          "Les phases suivantes ont ajouté l'extraction de preuves interactives (phase 1), les dépendances réelles et l'arbre de preuve par mvarId (phase 3), ainsi que l'assistant IA à modèles gratuits. C'est pourquoi la page d'accueil liste ces quatre garanties de fondation non plus comme un « périmètre de phase 0 » mais comme ce que l'application garantit, tout simplement : ce sont des invariant du produit, pas un jalon historique.",
+        ],
+      },
+    ],
+    tooltips: {
+      welcomeEnv:
+        'Outils détectés sur votre machine par le vrai bridge : elan (versions de Lean), lean (le compilateur), lake (le gestionnaire de projet).',
+      welcomeRefresh:
+        'Relance la détection réelle des binaires et affiche les versions installées.',
+      welcomeElan:
+        'elan : le gestionnaire de versions de Lean. Il lit le fichier lean-toolchain du projet pour choisir la bonne version.',
+      welcomeLean:
+        "lean : le compilateur et vérificateur de preuves. C'est lui, et lui seul, qui certifie qu'un théorème est vrai.",
+      welcomeLake:
+        "lake : l'outil de construction des projets Lean. Il compile les fichiers et lance le serveur de langage.",
+      welcomeAuthority:
+        "Règle fondamentale : rien n'est « vérifié » tant que Lean n'a pas confirmé. Hors connexion, les exemples sont marqués statiques.",
+      welcomeCapabilities:
+        "Garanties de sécurité et d'honnêteté vérifiées par les tests du projet, actives en permanence.",
+      welcomeOpenDemo:
+        "Ouvre le projet de démonstration pré-approuvé (phase0-demo) et va à l'espace de travail. Aucun fichier personnel n'est modifié.",
+      welcomeStart: "Va directement à l'espace de travail sans ouvrir de projet.",
+      navWelcome: "Page d'accueil : état de l'environnement Lean et garanties de l'application.",
+      navWorkbench: "L'atelier : éditeur Lean, état de preuve, arbre de preuve, assistant IA.",
+      navArchitecture: "Détails techniques du protocole LSP et de l'architecture en couches.",
+      navDocs:
+        'Glossaire et encyclopédie Lean illustrée — pour les lecteurs qui ne connaissent pas Lean.',
+      connectPrimary:
+        "Démarre ou arrête une vraie session Lean (serveur LSP lancé via lake). La barre d'état passe à « Connecté à Lean 4 ».",
+      wbProjectPanel:
+        "Fichiers du projet ouvert. L'ouverture est non destructive : Lean ne tourne que sur des dossiers approuvés.",
+      wbTrustBadge:
+        "Statut de confiance du dossier (Workspace Trust) : approuvé = Lean peut l'exécuter ; non approuvé = lecture seule.",
+      wbToolchain:
+        'Version exacte de Lean demandée par le projet (fichier lean-toolchain), gérée par elan.',
+      wbMathlib:
+        'Mathlib : la grande bibliothèque mathématique de Lean. Absente ici : le projet démo est volontairement minimal.',
+      wbReadOnly:
+        "L'application n'écrit jamais dans vos fichiers : modifier le code se fait dans l'éditeur intégré, en mémoire.",
+      wbFiles: "Fichiers .lean du projet. Cliquez pour ouvrir un fichier dans l'éditeur central.",
+      wbFileEntry: 'Ouvre ce fichier et le synchronise avec le serveur Lean.',
+      wbDeclarations:
+        "Théorèmes et définitions du fichier, extraits du vrai serveur Lean (getDocumentSymbols) — pas d'analyse locale.",
+      wbDeclarationEntry:
+        'Sélectionne cette déclaration : la chronologie de preuve se limite alors à ce théorème.',
+      wbCloseProject: 'Ferme le projet sans modifier aucun fichier.',
+      wbExternalLabel:
+        "Inspecter un dossier Lean personnel en lecture seule, s'il se trouve dans LEAN_WORKSPACE_ROOT.",
+      wbExternalInput:
+        "Chemin absolu du dossier à inspecter, à l'intérieur de la racine autorisée LEAN_WORKSPACE_ROOT.",
+      wbExternalSubmit:
+        'Ouvre le dossier en lecture seule après vérification du confinement des chemins.',
+      edEditor:
+        'Éditeur du document courant. En mode Edit le code est modifiable ; en mode View il est rendu mathématiquement.',
+      edEdit:
+        'Mode édition : le code est modifiable. Les diagnostics restent ceux du vrai Lean après synchronisation.',
+      edView:
+        'Mode lecture : rendu mathématique du code, clic sur une ligne pour y placer le curseur.',
+      edReset: "Restaure le contenu d'origine du fichier du projet démo, en mémoire.",
+      edSync:
+        "Envoie le contenu de l'éditeur au vrai serveur Lean : diagnostics, symboles et états de preuve sont recalculés par le compilateur.",
+      edCursor:
+        "Position du curseur (ligne:colonne). L'état de preuve est interrogé à cette position.",
+      edVersion: 'Version du document côté LSP et état de synchronisation avec le serveur Lean.',
+      edStaticNotice:
+        "Aucune session Lean active : l'affichage est un exemple statique explicite, rien n'est présenté comme vérifié.",
+      psPanel:
+        'Tout ce que Lean renvoie à la position du curseur : buts, hypothèses, cible, arbre de preuve.',
+      psEngine: 'État de la connexion au moteur Lean 4 et versions détectées.',
+      psConnect: 'Démarre le serveur LSP de Lean (lake env lean --server) pour ce projet.',
+      psDisconnect: 'Arrête proprement la session LSP.',
+      psRefreshEnv: 'Revérifie les binaires elan/lean/lake installés.',
+      psTabState:
+        'État courant : les buts et hypothèses renvoyés par Lean à la position du curseur.',
+      psTabFlow:
+        "Graphe de preuve : la chronologie des tactiques et l'arbre des sous-buts (branches cliquables).",
+      psQueryState:
+        'Interroge Lean à la position du curseur : buts, hypothèses, cible — données réelles du moteur.',
+      psExtractTimeline: 'Extrait la chronologie complète de la preuve du théorème sélectionné.',
+      aiPanel:
+        'Assistant pédagogique propulsé par un modèle gratuit OpenRouter. Vulgarise, ne vérifie jamais.',
+      aiExplain:
+        "Demande à l'IA une explication du but et de la tactique courante. Le texte reste une proposition, jamais une confirmation formelle.",
+      btDiagnostics:
+        'Erreurs et avertissements renvoyés par le compilateur Lean sur le fichier, à chaque synchronisation.',
+      btVerification:
+        "Synthèse de la vérification : statut, autorité (Lean 4 ou aucune), compteurs d'erreurs.",
+      btLogs: 'Journal technique du bridge : connexions, requêtes LSP, erreurs de transport.',
+      btVerifStatus:
+        'Statut de vérification global : « vérifié par Lean » uniquement si le compilateur a validé le document.',
+      stLanguage: "Langue de l'interface (français ou anglais).",
+      stTheme: "Thème clair ou sombre de l'interface.",
+      stEndpoint:
+        "Adresse du bridge local (127.0.0.1 uniquement). Le bridge relaie l'interface vers le serveur Lean.",
+      stSecurity:
+        "Le bridge n'écoute que sur la boucle locale, avec un jeton de session éphémère : aucune exposition réseau.",
+      stAiSection:
+        "Configuration de l'assistant pédagogique : clé API OpenRouter et modèle gratuit.",
+      stAiKey:
+        "Votre clé personnelle OpenRouter (sk-or-…). Elle reste en mémoire du bridge, jamais écrite sur disque ni renvoyée par l'API.",
+      stAiModel:
+        "Modèle utilisé pour les explications. Seuls les modèles gratuits (suffixe :free) sont proposés — aucun appel payant n'est possible.",
+      stAiSave:
+        'Applique la configuration IA en mémoire du bridge. Le statut passe à « configuré ».',
+      tbTheme: 'Bascule entre thème clair et sombre.',
+      tbTour: 'Rejoue la visite guidée : parcours commenté, avec démo automatique des actions.',
+      tbSettings: 'Ouvre les paramètres : langue, thème, bridge, assistant IA.',
+      tbLocale: 'Bascule de langue FR/EN.',
+    },
   },
   en: {
     appName: 'Lean Visual Lab',
@@ -607,6 +935,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       welcome: 'Welcome',
       workbench: 'Workbench',
       architecture: 'Feasibility & Protocol',
+      documentation: 'Documentation',
       settings: 'Settings',
     },
     actions: {
@@ -639,12 +968,12 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     welcome: {
       headline: 'Verifiable foundation for visual exploration of Lean 4 formal proofs',
       subtitle:
-        'A workbench connecting a real Lean 4 toolchain, the LSP JSON-RPC protocol, and a strict data model separating formal engine authority from pedagogical notes — from the phase 0 foundations to the mvarId proof tree and AI assistant.',
+        'A workbench connecting a real Lean 4 toolchain, the LSP JSON-RPC protocol, and a strict data model separating formal engine authority from pedagogical notes. New to Lean? Open the Documentation: glossary and illustrated encyclopedia.',
       authorityRuleTitle: 'Formal Authority Rule',
       authorityRuleBody:
         'Lean 4 remains the sole authority allowed to confirm proof validity. When no engine is connected, formal verification is never simulated and sample data is explicitly labeled "Static example".',
       environmentSummaryTitle: 'Detected Local Environment Status',
-      capabilitiesTitle: 'Foundations laid in phase 0 — still active',
+      capabilitiesTitle: 'What this application guarantees',
       capabilityItems: [
         'Real detection of elan, lean, and lake binaries without modifying existing user projects.',
         'Security-hardened local bridge (loopback-only default, ephemeral session token, strict path confinement).',
@@ -917,6 +1246,300 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       autoDemoStop: 'Stop demo',
       autoDemoHint:
         'The app performs each action itself at a slow pace — follow the enlarged cursor.',
+    },
+    docs: {
+      title: 'Documentation',
+      subtitle:
+        'Every Lean 4 and app-specific term explained without prerequisites: a glossary first, then an encyclopedia illustrated with the theorems of the demo project.',
+      glossaryTab: 'Glossary',
+      encyclopediaTab: 'Lean encyclopedia',
+      searchPlaceholder: 'Search a term…',
+      codeCaption: 'Example — demo project',
+    },
+    glossary: [
+      {
+        term: 'Lean 4',
+        definition:
+          'A programming language and proof assistant. You write mathematical statements and proofs in it, and its kernel mechanically checks that every proof is correct — with no trust in the human who wrote it.',
+      },
+      {
+        term: 'Theorem',
+        definition:
+          'A mathematical statement introduced by the `theorem` keyword, followed by its proof. Example: `theorem add_zero_demo (n : Nat) : n + 0 = n := by rfl` states that for every natural number n, n + 0 = n.',
+      },
+      {
+        term: 'Proof',
+        definition:
+          "The sequence of instructions that convinces Lean a theorem holds. It is written after `:= by` (tactic mode) or directly as a term. A proof accepted by Lean's kernel is mechanically checked: that is the formal guarantee.",
+      },
+      {
+        term: 'Tactic',
+        definition:
+          'An instruction that transforms the goal — one small reasoning step. Examples: `rfl` ("both sides are the same by definition"), `intro` ("take an arbitrary case"), `exact h` ("hypothesis h suffices"). The proof is done when nothing is left to prove.',
+      },
+      {
+        term: 'Goal',
+        definition:
+          'What still has to be proved at a given moment, displayed like `n + 0 = n`. The "Proof state" panel shows the goals Lean actually returned at the cursor position.',
+      },
+      {
+        term: 'Hypothesis',
+        definition:
+          'What is assumed in the proof context. In `theorem implication_demo (P Q : Prop) (hP : P) : P → Q → P`, `hP : P` is a named hypothesis: "we know P holds".',
+      },
+      {
+        term: 'Prop / Nat',
+        definition:
+          '`Prop` is the type of logical propositions; `Nat` is the type of natural numbers 0, 1, 2…. Lean is a typed language: every object has a type, which removes ambiguity from statements.',
+      },
+      {
+        term: 'mvarId (metavariable)',
+        definition:
+          "Lean's internal identifier of a proof goal. When a tactic like `constructor` splits a goal into two subgoals, each keeps its own mvarId — this is what the app uses to draw a proof tree faithful to the engine.",
+      },
+      {
+        term: 'rfl (reflexivity)',
+        definition:
+          'Tactic closing a goal whose two sides are the same thing by definition. `n + 0 = n` is proved by `rfl` because adding zero on the right is defined as doing nothing.',
+      },
+      {
+        term: 'intro',
+        definition:
+          'Tactic that "opens" an implication: to prove `P → Q`, `intro hP` assumes P holds and names it hP. In the demo project, `implication_demo` starts with `intro hP hQ`.',
+      },
+      {
+        term: 'exact',
+        definition:
+          'Tactic that closes a goal by providing exactly the requested proof: `exact hP` finishes the branch when the goal is P and hypothesis hP is available.',
+      },
+      {
+        term: 'apply',
+        definition:
+          'Tactic that reduces the goal using an existing theorem: `apply hPQ` turns the goal `Q` into `P` when `hPQ : P → Q`. modus_ponens_demo uses it.',
+      },
+      {
+        term: 'rw (rewrite)',
+        definition:
+          'Rewriting tactic: `rw [Nat.zero_add]` replaces `0 + n` with `n` in the goal, using the standard-library theorem. It is the workhorse for equations.',
+      },
+      {
+        term: 'constructor',
+        definition:
+          'Tactic that decomposes a proof along the structure of the statement. For `P ∧ Q` ("P and Q"), `constructor` produces two subgoals: prove P, then prove Q — the and_intro_demo theorem of the demo project.',
+      },
+      {
+        term: 'LSP (Language Server Protocol)',
+        definition:
+          "Standard protocol between an editor and a language server. This app speaks LSP with Lean's real server (`lake env lean --server`): document synchronization, diagnostics, symbols, definitions.",
+      },
+      {
+        term: 'Lean RPC ($/lean/*)',
+        definition:
+          'Lean-specific protocol extensions (`$/lean/plainGoal`, `$/lean/rpc/call`…) exposing rich information: interactive goals, floating messages, subexpression inspection. The app prefers them before any fallback.',
+      },
+      {
+        term: 'elan',
+        definition:
+          "Lean's version manager: it installs and selects the right toolchain (read from lean-toolchain).",
+      },
+      {
+        term: 'lake',
+        definition:
+          "Lean's build tool: it compiles files, manages dependencies and starts the language server (`lake env lean --server`).",
+      },
+      {
+        term: 'Lakefile',
+        definition:
+          "A Lean project's configuration file (like package.json): project name, dependencies, build targets.",
+      },
+      {
+        term: 'Mathlib',
+        definition:
+          "Lean's large community mathematical library (thousands of theorems). The demo project does not depend on it (minimal project); `Nat.zero_add` comes from the base standard library.",
+      },
+      {
+        term: 'Diagnostic',
+        definition:
+          'Message returned by Lean at a precise file position: error (red), warning (amber), information. They come from the real compiler, never from local parsing.',
+      },
+      {
+        term: 'Workspace Trust',
+        definition:
+          "The app's security mechanism: Lean only starts on an approved folder. The demo project is pre-approved and isolated — no user file is modified.",
+      },
+      {
+        term: 'Bridge',
+        definition:
+          'The small local server (Node.js) connecting the UI to the Lean engine: loopback only, ephemeral session token, confined paths.',
+      },
+      {
+        term: 'AI proposal (origin ai-proposal)',
+        definition:
+          'Pedagogical text generated by a free language model (OpenRouter). Always displayed with the "never a formal confirmation" warning: only Lean 4 can confirm proof validity.',
+      },
+    ],
+    encyclopedia: [
+      {
+        id: 'what-is-lean',
+        title: 'What is Lean?',
+        paragraphs: [
+          'Lean is both a programming language and a "proof assistant": software in which you write mathematical statements and proofs, and whose kernel mechanically checks every step. Unlike a calculator or a spreadsheet, Lean does not merely compute a result: it certifies that a reasoning is correct, with no human intuition in the validation loop.',
+          'Concretely, a Lean project is a folder containing `.lean` files (the Lakefile describes the project, lake builds it, elan manages the version). This application drives a real Lean environment installed on your machine: it never simulates its behavior.',
+        ],
+      },
+      {
+        id: 'first-theorem',
+        title: 'What does a theorem look like?',
+        paragraphs: [
+          'Here is the first theorem of the demo project, line by line. The statement is trivial — adding zero changes nothing — but the structure is exactly that of the deepest theorems.',
+        ],
+        code: 'theorem add_zero_demo (n : Nat) :\n    n + 0 = n := by\n  rfl',
+        codeCaption:
+          '"theorem" opens the statement; (n : Nat) declares the variable; `n + 0 = n` is what must be proved; `:= by` enters tactic mode; `rfl` closes the proof in one step.',
+      },
+      {
+        id: 'tactics',
+        title: 'What is a tactic?',
+        paragraphs: [
+          'A tactic proof is like a game: Lean shows one or more goals to prove, and each tactic transforms them. The proof is finished when the goal list is empty — in the app, the final node of the tree then appears "closed".',
+          'Three families cover most of it: opening statements (`intro`), splitting them (`constructor`, `apply`), and closing them (`rfl`, `exact`, `rw`). The second theorem of the demo project combines the first two families:',
+        ],
+        code: 'theorem implication_demo (P Q : Prop) :\n    P → Q → P := by\n  intro hP\n  intro hQ\n  exact hP',
+        codeCaption:
+          '"For all P and Q, if P holds and Q holds, then P holds." Assume hP then hQ (intro), and hypothesis hP suffices to conclude (exact).',
+      },
+      {
+        id: 'branches',
+        title: 'A goal that splits: the proof tree',
+        paragraphs: [
+          'Some statements are proved by cases. To prove `P ∧ Q` ("P and Q"), you must prove P, then Q: the `constructor` tactic therefore creates two distinct subgoals, each with its own internal identifier (mvarId).',
+          'The app builds the proof tree from what the Lean engine actually returns: one branch per subgoal, its birth and its closure at the step where a tactic solves it. Click a branch in the "Proof graph" tab to see its goal.',
+        ],
+        code: 'theorem and_intro_demo (P Q : Prop) (hP : P) (hQ : Q) :\n    P ∧ Q := by\n  constructor\n  exact hP\n  exact hQ',
+        codeCaption:
+          '`constructor` splits the goal into two branches (left: P, right: Q); each `exact` closes one branch.',
+      },
+      {
+        id: 'how-verification',
+        title: 'How does Lean verify, and what does this app guarantee?',
+        paragraphs: [
+          'When a document is synchronized, the app sends it to the real Lean server through LSP. Lean compiles the file and returns: diagnostics (errors, warnings), document symbols, and at the cursor position the full proof state — goals, hypotheses, target. Every displayed datum carries its origin: "lean-lsp" when it comes from the engine, "static example" when Lean is not connected.',
+          'The authority rule is therefore simple: Lean 4 alone confirms anything. The UI never guesses a proof state, and static pedagogical annotations are explicitly marked as unverified.',
+        ],
+      },
+      {
+        id: 'ai',
+        title: 'What about the AI assistant?',
+        paragraphs: [
+          'The "Pedagogical assistant" panel sends the current context — goal, hypotheses, tactic — exactly as Lean returned it, to a free OpenRouter model, and displays the resulting explanation. That text is a pedagogical proposal, never a proof: it is marked origin "ai-proposal", formally unverified, with a permanently visible warning.',
+          'In short: Lean verifies, the AI explains. If the AI contradicts Lean, Lean is right.',
+        ],
+      },
+      {
+        id: 'phases',
+        title: 'Why do we talk about "phases"?',
+        paragraphs: [
+          'The app was built in verified steps, called phases, each documented in docs/specifications/. Phase 0 laid the foundations still active today: real detection of the elan/lean/lake binaries, the secured local bridge (loopback, ephemeral token), LSP communication with real diagnostics, and the feasibility validation of goal extraction via Lean RPC.',
+          'Later phases added interactive proof extraction (phase 1), real dependencies and the mvarId proof tree (phase 3), plus the free-model AI assistant. That is why the home page lists those four foundational guarantees no longer as a "phase 0 scope" but simply as what the application guarantees: they are product invariants, not a historical milestone.',
+        ],
+      },
+    ],
+    tooltips: {
+      welcomeEnv:
+        'Tools detected on your machine by the real bridge: elan (Lean versions), lean (the compiler), lake (the project manager).',
+      welcomeRefresh: 'Re-runs real binary detection and shows installed versions.',
+      welcomeElan:
+        "elan: Lean's version manager. It reads the project's lean-toolchain file to pick the right version.",
+      welcomeLean:
+        'lean: the compiler and proof checker. It, and it alone, certifies that a theorem is true.',
+      welcomeLake: "lake: Lean's build tool. It compiles files and starts the language server.",
+      welcomeAuthority:
+        'Fundamental rule: nothing is "verified" until Lean confirms it. When disconnected, examples are explicitly marked static.',
+      welcomeCapabilities:
+        "Security and honesty guarantees verified by the project's tests, permanently active.",
+      welcomeOpenDemo:
+        'Opens the pre-approved demo project (phase0-demo) and goes to the workbench. No personal file is modified.',
+      welcomeStart: 'Go straight to the workbench without opening a project.',
+      navWelcome: 'Home page: Lean environment status and application guarantees.',
+      navWorkbench: 'The workbench: Lean editor, proof state, proof tree, AI assistant.',
+      navArchitecture: 'Technical details of the LSP protocol and the layered architecture.',
+      navDocs: 'Glossary and illustrated Lean encyclopedia — for readers new to Lean.',
+      connectPrimary:
+        'Starts or stops a real Lean session (LSP server launched via lake). The status bar switches to "Connected to Lean 4".',
+      wbProjectPanel:
+        'Files of the open project. Opening is non-destructive: Lean only runs on approved folders.',
+      wbTrustBadge:
+        'Folder trust status (Workspace Trust): approved = Lean may run on it; unapproved = read-only.',
+      wbToolchain:
+        'Exact Lean version requested by the project (lean-toolchain file), managed by elan.',
+      wbMathlib:
+        "Mathlib: Lean's large mathematical library. Absent here: the demo project is deliberately minimal.",
+      wbReadOnly:
+        'The app never writes to your files: editing code happens in the built-in editor, in memory.',
+      wbFiles: '.lean files of the project. Click to open one in the central editor.',
+      wbFileEntry: 'Opens this file and synchronizes it with the Lean server.',
+      wbDeclarations:
+        'Theorems and definitions of the file, extracted from the real Lean server (getDocumentSymbols) — no local parsing.',
+      wbDeclarationEntry:
+        'Selects this declaration: the proof timeline is then scoped to that theorem.',
+      wbCloseProject: 'Closes the project without modifying any file.',
+      wbExternalLabel:
+        'Inspect a personal Lean folder read-only, if it lives under LEAN_WORKSPACE_ROOT.',
+      wbExternalInput:
+        'Absolute path of the folder to inspect, inside the allowed LEAN_WORKSPACE_ROOT.',
+      wbExternalSubmit: 'Opens the folder read-only after path-confinement checks.',
+      edEditor:
+        'Editor of the current document. In Edit mode the code is editable; in View mode it is rendered mathematically.',
+      edEdit:
+        'Edit mode: the code is editable. Diagnostics remain those of the real Lean after sync.',
+      edView:
+        'Reading mode: mathematical rendering of the code; click a line to move the cursor there.',
+      edReset: 'Restores the original content of the demo project file, in memory.',
+      edSync:
+        'Sends the editor content to the real Lean server: diagnostics, symbols and proof states are recomputed by the compiler.',
+      edCursor: 'Cursor position (line:column). The proof state is queried at this position.',
+      edVersion:
+        'Document version on the LSP side and synchronization status with the Lean server.',
+      edStaticNotice:
+        'No active Lean session: the display is an explicit static example, nothing is presented as verified.',
+      psPanel:
+        'Everything Lean returns at the cursor position: goals, hypotheses, target, proof tree.',
+      psEngine: 'State of the Lean 4 engine connection and detected versions.',
+      psConnect: 'Starts the Lean LSP server (lake env lean --server) for this project.',
+      psDisconnect: 'Cleanly stops the LSP session.',
+      psRefreshEnv: 'Re-checks the installed elan/lean/lake binaries.',
+      psTabState: 'Current state: the goals and hypotheses Lean returned at the cursor position.',
+      psTabFlow: 'Proof graph: the tactic timeline and the subgoal tree (clickable branches).',
+      psQueryState:
+        'Queries Lean at the cursor position: goals, hypotheses, target — real engine data.',
+      psExtractTimeline: 'Extracts the full proof timeline of the selected theorem.',
+      aiPanel:
+        'Pedagogical assistant powered by a free OpenRouter model. Explains, never verifies.',
+      aiExplain:
+        'Asks the AI to explain the current goal and tactic. The text remains a proposal, never a formal confirmation.',
+      btDiagnostics:
+        'Errors and warnings returned by the Lean compiler on the file, at every synchronization.',
+      btVerification: 'Verification summary: status, authority (Lean 4 or none), error counters.',
+      btLogs: 'Technical bridge log: connections, LSP requests, transport errors.',
+      btVerifStatus:
+        'Global verification status: "verified by Lean" only if the compiler validated the document.',
+      stLanguage: 'Interface language (French or English).',
+      stTheme: 'Light or dark interface theme.',
+      stEndpoint:
+        'Local bridge address (127.0.0.1 only). The bridge relays the UI to the Lean server.',
+      stSecurity:
+        'The bridge listens on the loopback interface only, with an ephemeral session token: no network exposure.',
+      stAiSection: 'Pedagogical assistant configuration: OpenRouter API key and free model.',
+      stAiKey:
+        'Your personal OpenRouter key (sk-or-…). It stays in bridge memory, never written to disk nor returned by the API.',
+      stAiModel:
+        'Model used for explanations. Only free models (:free suffix) are offered — no paid call is possible.',
+      stAiSave:
+        'Applies the AI configuration in bridge memory. The status switches to "configured".',
+      tbTheme: 'Switch between light and dark themes.',
+      tbTour: 'Replays the guided tour: commented walkthrough with automatic demo of the actions.',
+      tbSettings: 'Opens settings: language, theme, bridge, AI assistant.',
+      tbLocale: 'FR/EN language switch.',
     },
   },
 };

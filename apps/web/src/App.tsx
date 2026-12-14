@@ -29,6 +29,7 @@ import {
 import { FeasibilityView } from './components/FeasibilityView';
 import { SettingsModal } from './components/SettingsModal';
 import { OnboardingTour } from './components/OnboardingTour';
+import { DocsView } from './components/DocsView';
 import { TopHeader, type ActivePage } from './components/TopHeader';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { WorkbenchView } from './components/WorkbenchView';
@@ -970,6 +971,8 @@ export function App() {
         ) : null}
 
         {activePage === 'architecture' ? <FeasibilityView t={t} /> : null}
+
+        {activePage === 'docs' ? <DocsView t={t} /> : null}
       </div>
 
       <SettingsModal
