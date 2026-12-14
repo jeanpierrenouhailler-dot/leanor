@@ -985,7 +985,7 @@ export function App() {
           <WelcomeScreen
             environment={environment}
             checkingEnvironment={checkingEnv}
-            onRefreshEnvironment={() => void refreshEnvironment()}
+            onOpenSettings={() => setSettingsOpen(true)}
             onOpenWorkbench={() => setActivePage('workbench')}
             onOpenDocs={() => setActivePage('docs')}
             onOpenDemoAndWorkbench={() => {
@@ -1082,6 +1082,9 @@ export function App() {
         theme={theme}
         onChangeTheme={setTheme}
         bridgeEndpoint={bridge.endpoint}
+        environment={environment}
+        checkingEnvironment={checkingEnv}
+        onRefreshEnvironment={() => void refreshEnvironment()}
         aiStatus={aiStatus}
         onSaveAiConfig={handleSaveAiConfig}
         t={t}

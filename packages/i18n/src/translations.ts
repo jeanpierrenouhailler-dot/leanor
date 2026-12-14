@@ -61,6 +61,9 @@ export interface TranslationDictionary {
     capabilitiesTitle: string;
     capabilityItems: readonly string[];
     startButton: string;
+    environmentIssueTitle: string;
+    environmentIssueBody: string;
+    environmentIssueAction: string;
   };
   panels: {
     projectAndFiles: string;
@@ -161,6 +164,8 @@ export interface TranslationDictionary {
     themeDark: string;
     bridgeUrlLabel: string;
     securityNote: string;
+    systemSectionTitle: string;
+    systemSectionDescription: string;
     aiSectionTitle: string;
     aiSectionDescription: string;
     aiStatusLabel: string;
@@ -417,6 +422,10 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Validation de faisabilité pour l’extraction des objectifs via $/lean/plainGoal et Lean RPC.',
       ],
       startButton: 'Ouvrir l’espace de travail',
+      environmentIssueTitle: 'Lean n’est pas encore opérationnel sur cet ordinateur',
+      environmentIssueBody:
+        'Un outil requis (elan, lean ou lake) est introuvable. Ouvrez les Paramètres (bouton en haut à droite) : la section « État du système » détaille ce qui manque et comment l’installer. Une fois l’installation faite, cliquez sur « Vérifier environnement » dans cette section.',
+      environmentIssueAction: 'Ouvrir les paramètres',
     },
     panels: {
       projectAndFiles: 'Projet & Fichiers',
@@ -525,6 +534,9 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       bridgeUrlLabel: 'Point d’accès local Lean Bridge',
       securityNote:
         'Le service Lean Bridge n’accepte que les requêtes locales authentifiées par jeton éphémère en mémoire et rejette toute origine externe.',
+      systemSectionTitle: 'État du système',
+      systemSectionDescription:
+        'Outils Lean détectés sur cet ordinateur et garanties techniques de l’application. Si un outil est manquant, installez elan (gestionnaire officiel de Lean 4, voir lean-lang.org), redémarrez l’application, puis cliquez sur « Vérifier environnement » ci-dessous.',
       aiSectionTitle: 'Assistant pédagogique (IA OpenRouter)',
       aiSectionDescription:
         'Modèles gratuits OpenRouter uniquement (ids « :free »). L’IA explique les étapes de preuve ; elle ne vérifie jamais rien — Lean 4 reste la seule autorité formelle.',
@@ -1054,6 +1066,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         "Adresse du bridge local (127.0.0.1 uniquement). Le bridge relaie l'interface vers le serveur Lean.",
       stSecurity:
         "Le bridge n'écoute que sur la boucle locale, avec un jeton de session éphémère : aucune exposition réseau.",
+      stSystem:
+        "Diagnostic des outils Lean installés (elan, lean, lake) et garanties techniques de l'application. En cas d'outil manquant, suivez les instructions de la section.",
       stAiSection:
         "Configuration de l'assistant pédagogique : clé API OpenRouter et modèle gratuit.",
       stAiKey:
@@ -1136,6 +1150,10 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Technical feasibility spike for goal extraction via $/lean/plainGoal and Lean RPC.',
       ],
       startButton: 'Open Workbench',
+      environmentIssueTitle: 'Lean is not yet operational on this computer',
+      environmentIssueBody:
+        'A required tool (elan, lean, or lake) could not be found. Open Settings (button in the top right): the "System status" section details what is missing and how to install it. Once installed, click "Check environment" in that section.',
+      environmentIssueAction: 'Open settings',
     },
     panels: {
       projectAndFiles: 'Project & Files',
@@ -1243,6 +1261,9 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       bridgeUrlLabel: 'Local Lean Bridge endpoint',
       securityNote:
         'The Lean Bridge service accepts only authenticated local requests using an in-memory ephemeral session token and rejects external origins.',
+      systemSectionTitle: 'System status',
+      systemSectionDescription:
+        'Lean tools detected on this computer and technical guarantees of the application. If a tool is missing, install elan (the official Lean 4 manager, see lean-lang.org), restart the application, then click "Check environment" below.',
       aiSectionTitle: 'Pedagogical assistant (OpenRouter AI)',
       aiSectionDescription:
         'OpenRouter free models only (":free" ids). The AI explains proof steps; it never verifies anything — Lean 4 remains the sole formal authority.',
@@ -1763,6 +1784,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Local bridge address (127.0.0.1 only). The bridge relays the UI to the Lean server.',
       stSecurity:
         'The bridge listens on the loopback interface only, with an ephemeral session token: no network exposure.',
+      stSystem:
+        "Diagnoses the installed Lean tools (elan, lean, lake) and the application's technical guarantees. If a tool is missing, follow the section's instructions.",
       stAiSection: 'Pedagogical assistant configuration: OpenRouter API key and free model.',
       stAiKey:
         'Your personal OpenRouter key (sk-or-…). It stays in bridge memory, never written to disk nor returned by the API.',

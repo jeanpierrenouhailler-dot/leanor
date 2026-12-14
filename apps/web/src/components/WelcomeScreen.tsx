@@ -1,13 +1,13 @@
 import React from 'react';
-import { ArrowRight, BookOpen, RefreshCw, ShieldCheck, Terminal } from 'lucide-react';
+import { AlertTriangle, ArrowRight, BookOpen } from 'lucide-react';
 import type { TranslationDictionary } from '@lvl/i18n';
 import type { LeanEnvironment } from '@lvl/proof-model';
-import { Button, InfoTip, StatusLabel } from '@lvl/ui';
+import { Button, InfoTip } from '@lvl/ui';
 
 export interface WelcomeScreenProps {
   environment: LeanEnvironment | null;
   checkingEnvironment: boolean;
-  onRefreshEnvironment: () => void;
+  onOpenSettings: () => void;
   onOpenWorkbench: () => void;
   onOpenDemoAndWorkbench: () => void;
   onOpenDocs: () => void;
@@ -16,13 +16,20 @@ export interface WelcomeScreenProps {
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   environment,
-  checkingEnvironment,
-  onRefreshEnvironment,
+  onOpenSettings,
   onOpenWorkbench,
   onOpenDemoAndWorkbench,
   onOpenDocs,
   t,
 }) => {
+  // The detailed diagnosis lives in Settings ("État du système"); the home
+  // page only surfaces a notice when something prevents the app from working.
+  const environmentIssue =
+    !environment ||
+    !environment.elan.installed ||
+    !environment.lean.installed ||
+    !environment.lake.installed;
+
   return (
     <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
       <section className="space-y-4 border-b border-slate-200 dark:border-slate-800 pb-8">
@@ -60,108 +67,23 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         </div>
       </section>
 
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-col justify-between space-y-5">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                {t.welcome.environmentSummaryTitle}
-              </h2>
-              <span className="inline-flex items-center gap-2">
-                <InfoTip text={t.tooltips.welcomeEnv} side="bottom" />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={checkingEnvironment}
-                  onClick={onRefreshEnvironment}
-                >
-                  <RefreshCw
-                    className={`w-3.5 h-3.5 ${checkingEnvironment ? 'animate-spin' : ''}`}
-                    aria-hidden="true"
-                  />
-                  <span>{t.actions.recheckEnvironment}</span>
-                </Button>
-              </span>
-            </div>
-
-            {environment ? (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
-                {(['elan', 'lean', 'lake'] as const).map((tool) => {
-                  const status = environment[tool];
-                  return (
-                    <div
-                      key={tool}
-                      className="py-3 flex items-center justify-between gap-4 text-xs"
-                    >
-                      <div className="flex items-center gap-2 font-mono font-medium text-slate-800 dark:text-slate-200">
-                        <Terminal className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-                        <span>{tool}</span>
-                        <InfoTip
-                          text={
-                            tool === 'elan'
-                              ? t.tooltips.welcomeElan
-                              : tool === 'lean'
-                                ? t.tooltips.welcomeLean
-                                : t.tooltips.welcomeLake
-                          }
-                        />
-                      </div>
-                      <StatusLabel
-                        tone={status.installed ? 'success' : 'warning'}
-                        label={status.installed ? (status.version ?? 'installed') : 'not found'}
-                      />
-                    </div>
-                  );
-                })}
-                <div className="py-3 flex items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
-                  <span>OS</span>
-                  <span className="font-mono tabular-nums">
-                    {environment.osPlatform} · {environment.osRelease}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {checkingEnvironment ? t.connectionStates.starting : t.connectionStates.unavailable}
-              </p>
-            )}
+      {environmentIssue ? (
+        <section
+          className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 p-5 space-y-2"
+          role="status"
+        >
+          <div className="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t.welcome.environmentIssueTitle}</span>
           </div>
-
-          <div className="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
-              <ShieldCheck
-                className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0"
-                aria-hidden="true"
-              />
-              <span>{t.welcome.authorityRuleTitle}</span>
-              <InfoTip text={t.tooltips.welcomeAuthority} className="ml-auto" />
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              {t.welcome.authorityRuleBody}
-            </p>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100">
-            {t.welcome.capabilitiesTitle}
-            <InfoTip text={t.tooltips.welcomeCapabilities} className="ml-auto" />
-          </h2>
-          <ul className="space-y-3 border-t border-slate-100 dark:border-slate-800 pt-4">
-            {t.welcome.capabilityItems.map((item, idx) => (
-              <li
-                key={idx}
-                className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300 leading-relaxed"
-              >
-                <span className="font-mono tabular-nums text-xs font-semibold text-blue-600 dark:text-blue-400 mt-1 shrink-0">
-                  0{idx + 1}.
-                </span>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+          <p className="text-xs text-amber-900/80 dark:text-amber-200/80 leading-relaxed">
+            {t.welcome.environmentIssueBody}
+          </p>
+          <Button variant="secondary" size="sm" onClick={onOpenSettings}>
+            {t.welcome.environmentIssueAction}
+          </Button>
+        </section>
+      ) : null}
     </main>
   );
 };

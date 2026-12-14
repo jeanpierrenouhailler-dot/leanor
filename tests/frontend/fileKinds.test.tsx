@@ -157,7 +157,7 @@ describe('welcome documentation link', () => {
       <WelcomeScreen
         environment={environment}
         checkingEnvironment={false}
-        onRefreshEnvironment={vi.fn()}
+        onOpenSettings={vi.fn()}
         onOpenWorkbench={vi.fn()}
         onOpenDemoAndWorkbench={vi.fn()}
         onOpenDocs={onOpenDocs}
