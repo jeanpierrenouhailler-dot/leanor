@@ -5,6 +5,7 @@ import type {
   LeanSession,
   Project,
   ProofSnapshot,
+  ProofTimeline,
   VerificationResult,
 } from '@lvl/proof-model';
 
@@ -25,6 +26,44 @@ export interface DocumentSyncResponse {
 export interface ProofStateResponse {
   snapshot: ProofSnapshot;
   verification: VerificationResult;
+}
+
+export interface ProofTimelineResponse {
+  timeline: ProofTimeline;
+  verification: VerificationResult;
+}
+
+export interface FileProgressEventPayload {
+  sessionId: string;
+  progress: {
+    textDocument: { uri: string; version?: number };
+    processing: Array<{
+      range: {
+        start: { line: number; character: number };
+        end: { line: number; character: number };
+      };
+      kind?: 1 | 2;
+    }>;
+  };
+}
+
+export interface BridgeStreamHandlers {
+  onDiagnostics?: (payload: { sessionId: string; uri: string; diagnostics: Diagnostic[] }) => void;
+  onFileProgress?: (payload: FileProgressEventPayload) => void;
+  onLog?: (entry: BridgeLogRecord) => void;
+  onSessionChanged?: (session: LeanSession) => void;
+}
+
+export class BridgeHttpError extends Error {
+  public readonly statusCode: number;
+  public readonly code: string;
+
+  public constructor(message: string, statusCode: number, code: string) {
+    super(message);
+    this.name = 'BridgeHttpError';
+    this.statusCode = statusCode;
+    this.code = code;
+  }
 }
 
 /**
@@ -59,7 +98,11 @@ export class LeanBridgeClient {
     }
     const res = await fetch(`${this.baseUrl}/bootstrap`, { method: 'GET' });
     if (!res.ok) {
-      throw new Error(`Bridge bootstrap failed (${res.status}).`);
+      throw new BridgeHttpError(
+        `Bridge bootstrap failed (${res.status}).`,
+        res.status,
+        'BOOTSTRAP_FAILED',
+      );
     }
     const data = (await res.json()) as { token: string; expiresAt: string };
     this.memoryToken = data.token;
@@ -80,15 +123,19 @@ export class LeanBridgeClient {
 
     if (!res.ok) {
       let message = `Bridge HTTP ${res.status}`;
+      let code = 'BRIDGE_HTTP_ERROR';
       try {
-        const body = (await res.json()) as { message?: string };
+        const body = (await res.json()) as { error?: string; message?: string };
         if (body.message) {
           message = body.message;
+        }
+        if (body.error) {
+          code = body.error;
         }
       } catch {
         // Keep HTTP fallback message
       }
-      throw new Error(message);
+      throw new BridgeHttpError(message, res.status, code);
     }
 
     return (await res.json()) as T;
@@ -106,6 +153,22 @@ export class LeanBridgeClient {
       method: 'GET',
     });
     return res.projects;
+  }
+
+  public async inspectProject(projectPath: string): Promise<Project> {
+    const res = await this.request<{ project: Project }>('/projects/inspect', {
+      method: 'POST',
+      body: JSON.stringify({ projectPath }),
+    });
+    return res.project;
+  }
+
+  public async trustProject(projectPath: string): Promise<Project> {
+    const res = await this.request<{ project: Project }>('/projects/trust', {
+      method: 'POST',
+      body: JSON.stringify({ projectPath, confirmed: true }),
+    });
+    return res.project;
   }
 
   public async readProjectFile(projectPath: string, relativePath: string): Promise<Document> {
@@ -166,10 +229,61 @@ export class LeanBridgeClient {
     });
   }
 
+  public async getProofTimeline(
+    sessionId: string,
+    relativePath: string,
+    positions: Array<{ line: number; character: number; label?: string }>,
+  ): Promise<ProofTimelineResponse> {
+    return this.request<ProofTimelineResponse>('/proof-timeline', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, relativePath, positions }),
+    });
+  }
+
   public async getLogs(): Promise<BridgeLogRecord[]> {
     const res = await this.request<{ logs: BridgeLogRecord[] }>('/logs', {
       method: 'GET',
     });
     return res.logs;
+  }
+
+  /**
+   * Opens a WebSocket stream to receive live diagnostics, session transitions, and logs.
+   */
+  public async connectEventStream(handlers: BridgeStreamHandlers): Promise<() => void> {
+    if (typeof window === 'undefined' || typeof WebSocket === 'undefined') {
+      return () => {};
+    }
+    const token = await this.ensureToken();
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsBase = this.baseUrl.startsWith('http')
+      ? this.baseUrl.replace(/^http/i, 'ws')
+      : `${wsProtocol}//${window.location.host}${this.baseUrl}`;
+    const socket = new WebSocket(`${wsBase}/ws?token=${encodeURIComponent(token)}`);
+
+    socket.addEventListener('message', (event) => {
+      try {
+        const msg = JSON.parse(String(event.data)) as { event?: string; payload?: unknown };
+        if (msg.event === 'diagnostics' && handlers.onDiagnostics) {
+          handlers.onDiagnostics(
+            msg.payload as { sessionId: string; uri: string; diagnostics: Diagnostic[] },
+          );
+        } else if (msg.event === 'fileProgress' && handlers.onFileProgress) {
+          handlers.onFileProgress(msg.payload as FileProgressEventPayload);
+        } else if (msg.event === 'log' && handlers.onLog) {
+          handlers.onLog(msg.payload as BridgeLogRecord);
+        } else if (msg.event === 'sessionChanged' && handlers.onSessionChanged) {
+          handlers.onSessionChanged(msg.payload as LeanSession);
+        }
+      } catch {
+        // Ignore malformed frame
+      }
+    });
+
+    return () => {
+      if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
+        socket.close();
+      }
+    };
   }
 }

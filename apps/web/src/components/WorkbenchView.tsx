@@ -8,6 +8,8 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
   Square,
   XCircle,
 } from 'lucide-react';
@@ -22,10 +24,11 @@ import {
   type LeanEnvironment,
   type Project,
   type ProofSnapshot,
+  type ProofTimeline,
   type VerificationResult,
 } from '@lvl/proof-model';
 import { Button, EmptyState, PanelHeader, StaticExampleNotice, StatusLabel } from '@lvl/ui';
-import { ProofStateView } from '@lvl/visualizations';
+import { ProofFlowVisualizer, ProofStateView } from '@lvl/visualizations';
 import type { BridgeLogRecord } from '../bridgeClient';
 
 export interface WorkbenchViewProps {
@@ -38,11 +41,15 @@ export interface WorkbenchViewProps {
   cursorPos: DocumentPosition;
   diagnostics: Diagnostic[];
   proofSnapshot: ProofSnapshot | null;
+  proofTimeline: ProofTimeline | null;
+  isFileProcessing?: boolean;
   verification: VerificationResult | null;
   logs: BridgeLogRecord[];
   locale: SupportedLocale;
   t: TranslationDictionary;
   onOpenDemoProject: () => void;
+  onInspectExternalProject: (projectPath: string) => void;
+  onRequestTrustApproval: () => void;
   onCloseProject: () => void;
   onSelectFile: (relativePath: string) => void;
   onChangeEditorContent: (value: string) => void;
@@ -53,9 +60,11 @@ export interface WorkbenchViewProps {
   onDisconnectLean: () => void;
   onRefreshEnvironment: () => void;
   onQueryProofState: () => void;
+  onQueryTimeline: () => void;
 }
 
 type BottomTab = 'diagnostics' | 'verification' | 'logs';
+type RightTab = 'state' | 'flow';
 
 export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   connectionState,
@@ -67,11 +76,15 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   cursorPos,
   diagnostics,
   proofSnapshot,
+  proofTimeline,
+  isFileProcessing = false,
   verification,
   logs,
   locale,
   t,
   onOpenDemoProject,
+  onInspectExternalProject,
+  onRequestTrustApproval,
   onCloseProject,
   onSelectFile,
   onChangeEditorContent,
@@ -82,9 +95,12 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   onDisconnectLean,
   onRefreshEnvironment,
   onQueryProofState,
+  onQueryTimeline,
 }) => {
   const [bottomTab, setBottomTab] = useState<BottomTab>('diagnostics');
+  const [rightTab, setRightTab] = useState<RightTab>('state');
   const [editorMode, setEditorMode] = useState<'edit' | 'formatted'>('edit');
+  const [externalPathInput, setExternalPathInput] = useState('');
   const isLeanConnected = connectionState === 'connected';
   const isBusy = connectionState === 'connecting' || connectionState === 'disconnecting';
 
@@ -104,8 +120,8 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           : `Static note for ${activeDocument.relativePath}`,
       body:
         locale === 'fr'
-          ? 'Exemple statique : ce fichier appartient au projet isolé de phase 0. Pour observer les diagnostics et buts réels, un moteur Lean 4 local doit être connecté.'
-          : 'Static example: this file belongs to the isolated Phase 0 project. To inspect real diagnostics and proof goals, a local Lean 4 engine must be connected.',
+          ? 'Exemple statique : ce fichier appartient au projet isolé. Pour observer les diagnostics et buts réels, un moteur Lean 4 local doit être connecté.'
+          : 'Static example: this file belongs to the workspace project. To inspect real diagnostics and proof goals, a local Lean 4 engine must be connected.',
     });
   }, [activeDocument, locale]);
 
@@ -116,6 +132,14 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
     const line = Math.max(0, lines.length - 1);
     const character = lines[lines.length - 1]?.length ?? 0;
     onCursorChange({ line, character });
+  };
+
+  const handleExternalSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = externalPathInput.trim();
+    if (trimmed) {
+      onInspectExternalProject(trimmed);
+    }
   };
 
   return (
@@ -157,6 +181,36 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                   <div className="font-medium text-slate-800 dark:text-slate-200">
                     {project.isIsolatedDemo ? t.project.isolatedDemoBadge : project.name}
                   </div>
+                  <div className="flex items-center gap-1.5 text-xs">
+                    {project.trustStatus === 'untrusted' ? (
+                      <>
+                        <ShieldAlert
+                          className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="text-amber-800 dark:text-amber-300 font-medium">
+                          {t.workspaceTrust.untrustedBadge}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck
+                          className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="text-emerald-700 dark:text-emerald-300 font-medium">
+                          {project.trustStatus === 'trusted-demo'
+                            ? t.workspaceTrust.trustedBadgeDemo
+                            : t.workspaceTrust.trustedBadgeUser}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  {project.trustStatus === 'untrusted' ? (
+                    <Button variant="secondary" size="sm" onClick={onRequestTrustApproval}>
+                      <span>{t.workspaceTrust.approveButton}</span>
+                    </Button>
+                  ) : null}
                   <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
                     <span>{t.project.toolchainLabel}</span>
                     <span className="font-mono tabular-nums">{project.leanToolchain ?? '—'}</span>
@@ -207,6 +261,37 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 </div>
               </>
             )}
+
+            {/* Read-only external workspace inspection form */}
+            <form
+              onSubmit={handleExternalSubmit}
+              className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2"
+            >
+              <label
+                htmlFor="external-project-path"
+                className="block text-[11px] font-medium text-slate-500 dark:text-slate-400"
+              >
+                {t.workspaceTrust.inspectExternalButton}
+              </label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  id="external-project-path"
+                  type="text"
+                  value={externalPathInput}
+                  onChange={(e) => setExternalPathInput(e.target.value)}
+                  placeholder={t.workspaceTrust.externalPathPlaceholder}
+                  className="min-w-0 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!externalPathInput.trim()}
+                >
+                  <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                </Button>
+              </div>
+            </form>
           </div>
         </section>
 
@@ -334,7 +419,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           </div>
         </section>
 
-        {/* RIGHT COLUMN: Lean Engine Connection & Proof State */}
+        {/* RIGHT COLUMN: Lean Engine Connection & Proof State / Interactive Flow */}
         <section
           aria-label={t.panels.proofInformation}
           className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
@@ -343,14 +428,25 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
             title={t.panels.proofInformation}
             subtitle={t.panels.engineConnection}
             actions={
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!isLeanConnected || !activeDocument}
-                onClick={onQueryProofState}
-              >
-                <span>{t.actions.queryProofState}</span>
-              </Button>
+              rightTab === 'flow' ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={!isLeanConnected || !activeDocument}
+                  onClick={onQueryTimeline}
+                >
+                  <span>{t.visualizer.extractTimeline}</span>
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={!isLeanConnected || !activeDocument}
+                  onClick={onQueryProofState}
+                >
+                  <span>{t.actions.queryProofState}</span>
+                </Button>
+              )
             }
           />
 
@@ -362,7 +458,9 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                   {t.panels.engineConnection}
                 </span>
                 <span className="text-xs text-slate-600 dark:text-slate-300">
-                  {t.connectionStates[connectionState]}
+                  {isFileProcessing && isLeanConnected
+                    ? t.verification.checking
+                    : t.connectionStates[connectionState]}
                 </span>
               </div>
 
@@ -410,13 +508,57 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
               </div>
             </div>
 
-            {/* Proof State View */}
-            <ProofStateView
-              snapshot={proofSnapshot}
-              leanConnected={isLeanConnected}
-              staticExplanation={staticExplanation}
-              t={t}
-            />
+            {/* Proof State vs Interactive Flow Switcher */}
+            <div
+              role="tablist"
+              aria-label={t.panels.proofInformation}
+              className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={rightTab === 'state'}
+                onClick={() => setRightTab('state')}
+                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  rightTab === 'state'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                {t.visualizer.stateTabLabel}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={rightTab === 'flow'}
+                onClick={() => setRightTab('flow')}
+                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  rightTab === 'flow'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                {t.visualizer.tabLabel}
+              </button>
+            </div>
+
+            {rightTab === 'state' ? (
+              <ProofStateView
+                snapshot={proofSnapshot}
+                leanConnected={isLeanConnected}
+                staticExplanation={staticExplanation}
+                t={t}
+              />
+            ) : (
+              <ProofFlowVisualizer
+                timeline={proofTimeline}
+                leanConnected={isLeanConnected}
+                locale={locale}
+                onSelectStepLine={(line) => onCursorChange({ line, character: 0 })}
+                onQueryTimeline={onQueryTimeline}
+                t={t}
+              />
+            )}
           </div>
         </section>
       </div>

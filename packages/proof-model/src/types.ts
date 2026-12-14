@@ -33,12 +33,15 @@ export interface ProjectFileEntry {
   sizeBytes: number;
 }
 
+export type ProjectTrustStatus = 'trusted-demo' | 'trusted-user' | 'untrusted';
+
 export interface Project {
   id: string;
   name: string;
   rootPath: string;
   isIsolatedDemo: boolean;
   readOnly: boolean;
+  trustStatus: ProjectTrustStatus;
   leanToolchain: string | null;
   lakefileKind: 'toml' | 'lean' | 'none';
   hasMathlib: boolean;
@@ -170,6 +173,24 @@ export interface Dependency {
   range: DocumentRange | null;
   availability: AvailabilityStatus;
   origin: DataOrigin;
+}
+
+export interface ProofTimelineStep {
+  step: ProofStep;
+  snapshot: ProofSnapshot;
+  pedagogicalNote?: Explanation | null;
+}
+
+export interface ProofTimeline {
+  id: string;
+  documentUri: string;
+  documentVersion: number;
+  theoremName: string | null;
+  steps: ProofTimelineStep[];
+  dependencies: Dependency[];
+  availability: AvailabilityStatus;
+  origin: DataOrigin;
+  capturedAt: string;
 }
 
 export type VerificationStatus =

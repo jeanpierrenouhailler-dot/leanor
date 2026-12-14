@@ -30,9 +30,15 @@ describe('Lean Bridge security controls', () => {
     allowedRoot = path.join(tmpDir, 'allowed');
     outsideRoot = path.join(tmpDir, 'outside');
     const demoDir = path.join(allowedRoot, 'phase0-demo');
+    const externalUntrustedDir = path.join(allowedRoot, 'external-untrusted');
     fs.mkdirSync(demoDir, { recursive: true });
+    fs.mkdirSync(externalUntrustedDir, { recursive: true });
     fs.mkdirSync(outsideRoot, { recursive: true });
     fs.writeFileSync(path.join(demoDir, 'lean-toolchain'), 'leanprover/lean4:v4.14.0\n');
+    fs.writeFileSync(
+      path.join(externalUntrustedDir, 'lean-toolchain'),
+      'leanprover/lean4:v4.14.0\n',
+    );
     fs.writeFileSync(path.join(outsideRoot, 'secret.txt'), 'secret');
 
     // Create symlink escape test inside allowedRoot pointing outside
@@ -136,7 +142,73 @@ describe('Lean Bridge security controls', () => {
     expect(res.status).toBe(403);
   });
 
-  it('rejects invalid request payloads with 400', async () => {
+  it('enforces Workspace Trust before launching Lean on external projects', async () => {
+    const { token } = tokenManager.issueToken();
+    const externalDir = path.join(allowedRoot, 'external-untrusted');
+
+    const inspectRes = await fetch(`${baseUrl}/projects/inspect`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ projectPath: externalDir }),
+    });
+    expect(inspectRes.status).toBe(200);
+    const inspected = (await inspectRes.json()) as { project: { trustStatus: string } };
+    expect(inspected.project.trustStatus).toBe('untrusted');
+
+    const blockedStart = await fetch(`${baseUrl}/sessions/start`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ projectPath: externalDir }),
+    });
+    expect(blockedStart.status).toBe(403);
+    const blockedBody = (await blockedStart.json()) as { error: string };
+    expect(blockedBody.error).toBe('PROJECT_NOT_TRUSTED');
+
+    const unconfirmedTrust = await fetch(`${baseUrl}/projects/trust`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ projectPath: externalDir, confirmed: false }),
+    });
+    expect(unconfirmedTrust.status).toBe(400);
+
+    const trustRes = await fetch(`${baseUrl}/projects/trust`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ projectPath: externalDir, confirmed: true }),
+    });
+    expect(trustRes.status).toBe(200);
+    const trusted = (await trustRes.json()) as { project: { trustStatus: string } };
+    expect(trusted.project.trustStatus).toBe('trusted-user');
+
+    // Now startSession clears the trust gate (fails only due to mocked stalled LSP transport)
+    await expect(service.startSession(externalDir)).rejects.toThrow(/timed out/);
+
+    const revokeRes = await fetch(`${baseUrl}/projects/revoke-trust`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ projectPath: externalDir }),
+    });
+    expect(revokeRes.status).toBe(200);
+    const revoked = (await revokeRes.json()) as { project: { trustStatus: string } };
+    expect(revoked.project.trustStatus).toBe('untrusted');
+  });
+
+  it('rejects invalid request payloads for proof-state and proof-timeline with 400', async () => {
     const { token } = tokenManager.issueToken();
     const res = await fetch(`${baseUrl}/proof-state`, {
       method: 'POST',
@@ -147,6 +219,20 @@ describe('Lean Bridge security controls', () => {
       body: JSON.stringify({ sessionId: 's1', relativePath: 'a.lean', line: -1, character: 0 }),
     });
     expect(res.status).toBe(400);
+
+    const timelineRes = await fetch(`${baseUrl}/proof-timeline`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        sessionId: 's1',
+        relativePath: 'a.lean',
+        positions: [{ line: -2, character: 0 }],
+      }),
+    });
+    expect(timelineRes.status).toBe(400);
   });
 
   it('rejects unsafe process arguments and non-loopback host bindings', () => {

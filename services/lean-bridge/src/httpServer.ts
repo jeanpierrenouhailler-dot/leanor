@@ -51,7 +51,7 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
 
   // Public health endpoint (no sensitive state)
   router.get('/health', (_req: Request, res: Response) => {
-    res.json({ status: 'ok', service: 'lean-bridge', phase: 0 });
+    res.json({ status: 'ok', service: 'lean-bridge', phase: 1 });
   });
 
   // Ephemeral session token bootstrap (for same-origin browser/Tauri memory storage only)
@@ -114,6 +114,36 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
         throw new BridgeSecurityError('projectPath string is required.', 'INVALID_INPUT', 400);
       }
       const project = await service.inspectProject(projectPath);
+      res.json({ project });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/projects/trust', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { projectPath, confirmed } = req.body ?? {};
+      if (typeof projectPath !== 'string' || !projectPath.trim() || confirmed !== true) {
+        throw new BridgeSecurityError(
+          'Explicit confirmation (confirmed: true) and projectPath are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      const project = await service.trustProject(projectPath);
+      res.json({ project });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/projects/revoke-trust', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const projectPath = req.body?.projectPath;
+      if (typeof projectPath !== 'string' || !projectPath.trim()) {
+        throw new BridgeSecurityError('projectPath string is required.', 'INVALID_INPUT', 400);
+      }
+      const project = await service.revokeProjectTrust(projectPath);
       res.json({ project });
     } catch (err) {
       next(err);
@@ -262,6 +292,43 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
     }
   });
 
+  router.post('/proof-timeline', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { sessionId, relativePath, positions } = req.body ?? {};
+      if (
+        typeof sessionId !== 'string' ||
+        typeof relativePath !== 'string' ||
+        !Array.isArray(positions)
+      ) {
+        throw new BridgeSecurityError(
+          'sessionId, relativePath, and positions array are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      const validPositions = positions.every(
+        (p) =>
+          p &&
+          typeof p === 'object' &&
+          typeof (p as { line?: unknown }).line === 'number' &&
+          typeof (p as { character?: unknown }).character === 'number' &&
+          (p as { line: number }).line >= 0 &&
+          (p as { character: number }).character >= 0,
+      );
+      if (!validPositions) {
+        throw new BridgeSecurityError(
+          'Each timeline position must include non-negative numeric line and character.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      const result = await service.getProofTimeline(sessionId, relativePath, positions);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get('/logs', (_req: Request, res: Response) => {
     res.json({ logs: service.getLogs(100) });
   });
@@ -329,6 +396,7 @@ export function attachLeanBridgeWebSocket(params: {
   };
 
   params.service.on('diagnostics', (data) => broadcast('diagnostics', data));
+  params.service.on('fileProgress', (data) => broadcast('fileProgress', data));
   params.service.on('sessionChanged', (data) => broadcast('sessionChanged', data));
   params.service.on('log', (data) => broadcast('log', data));
 

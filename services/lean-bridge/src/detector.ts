@@ -187,6 +187,7 @@ export function inspectLeanProject(
     rootPath: safeRoot,
     isIsolatedDemo,
     readOnly: !isIsolatedDemo,
+    trustStatus: isIsolatedDemo ? 'trusted-demo' : 'untrusted',
     leanToolchain,
     lakefileKind,
     hasMathlib,

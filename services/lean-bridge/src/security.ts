@@ -215,3 +215,45 @@ export function sanitizeLogMessage(input: string): string {
   }
   return output.slice(0, 800);
 }
+
+/**
+ * Tracks projects explicitly trusted by the user for Lean LSP execution.
+ * Isolated demonstration projects are pre-trusted; external projects require explicit approval.
+ */
+export class WorkspaceTrustRegistry {
+  private readonly demoPaths = new Set<string>();
+  private readonly userTrustedPaths = new Set<string>();
+
+  public constructor(demoProjectPath?: string) {
+    if (demoProjectPath) {
+      const abs = path.resolve(demoProjectPath);
+      this.demoPaths.add(fs.existsSync(abs) ? fs.realpathSync(abs) : abs);
+    }
+  }
+
+  public isTrusted(resolvedProjectPath: string): boolean {
+    return (
+      this.demoPaths.has(resolvedProjectPath) || this.userTrustedPaths.has(resolvedProjectPath)
+    );
+  }
+
+  public getTrustStatus(
+    resolvedProjectPath: string,
+  ): 'trusted-demo' | 'trusted-user' | 'untrusted' {
+    if (this.demoPaths.has(resolvedProjectPath)) {
+      return 'trusted-demo';
+    }
+    if (this.userTrustedPaths.has(resolvedProjectPath)) {
+      return 'trusted-user';
+    }
+    return 'untrusted';
+  }
+
+  public trustProject(resolvedProjectPath: string): void {
+    this.userTrustedPaths.add(resolvedProjectPath);
+  }
+
+  public revokeTrust(resolvedProjectPath: string): void {
+    this.userTrustedPaths.delete(resolvedProjectPath);
+  }
+}

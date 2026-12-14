@@ -141,12 +141,47 @@ export interface TranslationDictionary {
     recommendationTitle: string;
     recommendationBody: string;
   };
+  visualizer: {
+    tabLabel: string;
+    stateTabLabel: string;
+    title: string;
+    extractTimeline: string;
+    showStaticShowcase: string;
+    hideStaticShowcase: string;
+    staticShowcaseTitle: string;
+    staticShowcaseNotice: string;
+    stepLabel: string;
+    prevStep: string;
+    nextStep: string;
+    play: string;
+    pause: string;
+    reset: string;
+    goalsBefore: string;
+    goalsAfter: string;
+    hypothesisFlow: string;
+    noHypotheses: string;
+    unavailableTitle: string;
+    unavailableBody: string;
+  };
+  workspaceTrust: {
+    modalTitle: string;
+    modalDescription: string;
+    projectPathLabel: string;
+    warningTitle: string;
+    warningBody: string;
+    approveButton: string;
+    trustedBadgeDemo: string;
+    trustedBadgeUser: string;
+    untrustedBadge: string;
+    inspectExternalButton: string;
+    externalPathPlaceholder: string;
+  };
 }
 
 export const translations: Record<SupportedLocale, TranslationDictionary> = {
   fr: {
     appName: 'Lean Visual Lab',
-    phaseLabel: 'Phase 0 · Fondation technique',
+    phaseLabel: 'Phase 1 · Visualisation interactive & Confiance',
     nav: {
       welcome: 'Accueil',
       workbench: 'Espace de travail',
@@ -301,10 +336,49 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       recommendationBody:
         'Utiliser $/lean/rpc/call (Lean.Widget.getInteractiveGoals) comme source structurée principale avec repli explicite sur $/lean/plainGoal, sans jamais parser le code Lean côté client pour deviner l’état des tactiques.',
     },
+    visualizer: {
+      tabLabel: 'Graphe de preuve',
+      stateTabLabel: 'État courant',
+      title: 'Explorateur interactif des étapes de preuve',
+      extractTimeline: 'Analyser la chronologie (Lean)',
+      showStaticShowcase: 'Explorer l’exemple statique (implication_demo)',
+      hideStaticShowcase: 'Masquer l’exemple statique',
+      staticShowcaseTitle: 'Exemple statique — Parcours pédagogique interactif',
+      staticShowcaseNotice:
+        'Illustration statique non exécutée par Lean 4. Permet d’explorer la progression des tactiques hors connexion sans jamais constituer une preuve formelle.',
+      stepLabel: 'Étape',
+      prevStep: 'Précédent',
+      nextStep: 'Suivant',
+      play: 'Lecture',
+      pause: 'Pause',
+      reset: 'Début',
+      goalsBefore: 'Buts avant',
+      goalsAfter: 'Buts après',
+      hypothesisFlow: 'Flux hypothèses → but',
+      noHypotheses: 'Aucune hypothèse locale à cette étape.',
+      unavailableTitle: 'Chronologie de preuve non disponible',
+      unavailableBody:
+        'Connectez un moteur Lean 4 pour interroger les états réels ligne par ligne via Lean RPC, ou ouvrez l’illustration statique ci-dessous.',
+    },
+    workspaceTrust: {
+      modalTitle: 'Approbation de confiance du projet (Workspace Trust)',
+      modalDescription:
+        'L’ouverture d’un projet Lean externe avec Lake/Lean peut exécuter des macros et du code d’élaboration défini dans lakefile.lean ou les sources.',
+      projectPathLabel: 'Chemin du projet inspecté',
+      warningTitle: 'Vérifiez la provenance du projet avant l’exécution Lean',
+      warningBody:
+        'Approuvez uniquement les dossiers dont vous maîtrisez l’origine. En l’absence d’approbation, le projet reste en lecture seule et le serveur Lean ne sera pas lancé.',
+      approveButton: 'Approuver et autoriser Lean',
+      trustedBadgeDemo: 'Démonstration isolée approuvée',
+      trustedBadgeUser: 'Projet approuvé par l’utilisateur',
+      untrustedBadge: 'Non approuvé (lecture seule)',
+      inspectExternalButton: 'Inspecter un dossier autorisé',
+      externalPathPlaceholder: 'Chemin dans LEAN_WORKSPACE_ROOT',
+    },
   },
   en: {
     appName: 'Lean Visual Lab',
-    phaseLabel: 'Phase 0 · Technical Foundation',
+    phaseLabel: 'Phase 1 · Interactive Visualization & Workspace Trust',
     nav: {
       welcome: 'Welcome',
       workbench: 'Workbench',
@@ -458,6 +532,45 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       recommendationTitle: 'Phase 1 Recommendation',
       recommendationBody:
         'Adopt $/lean/rpc/call (Lean.Widget.getInteractiveGoals) as the primary structured source with explicit fallback to $/lean/plainGoal, never parsing Lean source code on the client to guess tactic states.',
+    },
+    visualizer: {
+      tabLabel: 'Proof Flow',
+      stateTabLabel: 'Current Goal',
+      title: 'Interactive Proof Step Explorer',
+      extractTimeline: 'Query timeline (Lean)',
+      showStaticShowcase: 'Explore static example (implication_demo)',
+      hideStaticShowcase: 'Hide static example',
+      staticShowcaseTitle: 'Static example — Interactive pedagogical walkthrough',
+      staticShowcaseNotice:
+        'Static illustration not executed by Lean 4. Lets you step through tactic progression offline without claiming formal verification.',
+      stepLabel: 'Step',
+      prevStep: 'Previous',
+      nextStep: 'Next',
+      play: 'Play',
+      pause: 'Pause',
+      reset: 'Reset',
+      goalsBefore: 'Goals before',
+      goalsAfter: 'Goals after',
+      hypothesisFlow: 'Hypotheses → Goal flow',
+      noHypotheses: 'No local hypotheses at this step.',
+      unavailableTitle: 'Proof timeline unavailable',
+      unavailableBody:
+        'Connect a Lean 4 engine to inspect real line-by-line proof states via Lean RPC, or open the static example walkthrough below.',
+    },
+    workspaceTrust: {
+      modalTitle: 'Workspace Trust Approval',
+      modalDescription:
+        'Launching Lean/Lake on an external project may execute macros and elaboration code defined in lakefile.lean or source files.',
+      projectPathLabel: 'Inspected project path',
+      warningTitle: 'Verify project provenance before starting Lean',
+      warningBody:
+        'Only approve directories you trust. Until approved, the project remains read-only and Lean LSP will not be started.',
+      approveButton: 'Trust & Allow Lean',
+      trustedBadgeDemo: 'Isolated demo trusted',
+      trustedBadgeUser: 'Trusted by user',
+      untrustedBadge: 'Untrusted (read-only)',
+      inspectExternalButton: 'Inspect allowed folder',
+      externalPathPlaceholder: 'Path inside LEAN_WORKSPACE_ROOT',
     },
   },
 };

@@ -168,6 +168,38 @@ export interface LeanRpcInteractiveGoalsResult {
   goals: LeanRpcInteractiveGoal[];
 }
 
+export interface LeanRpcKeepAliveParams {
+  uri: string;
+  sessionId: string;
+}
+
+export interface LeanRpcReleaseParams {
+  uri: string;
+  sessionId: string;
+  refs: Array<{ p: number }>;
+}
+
+export interface LeanWidgetInfo {
+  id: string;
+  javascriptHash: string;
+  props: unknown;
+  range?: LspRange;
+}
+
+export interface LeanWidgetsResult {
+  widgets: LeanWidgetInfo[];
+}
+
+export interface FileProgressProcessingInfo {
+  range: LspRange;
+  kind?: 1 | 2;
+}
+
+export interface FileProgressParams {
+  textDocument: VersionedTextDocumentIdentifier;
+  processing: FileProgressProcessingInfo[];
+}
+
 export function isJsonRpcResponse(msg: JsonRpcMessage): msg is JsonRpcResponse {
   return 'id' in msg && !('method' in msg);
 }

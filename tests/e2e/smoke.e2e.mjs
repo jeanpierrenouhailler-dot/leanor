@@ -14,6 +14,8 @@ async function main() {
 
   const healthRes = await fetch(`${BASE_URL}/api/bridge/health`);
   assert.equal(healthRes.status, 200, 'Lean Bridge health endpoint should return 200');
+  const health = await healthRes.json();
+  assert.equal(health.phase, 1, 'Lean Bridge should report phase 1');
 
   const bootRes = await fetch(`${BASE_URL}/api/bridge/bootstrap`);
   assert.equal(bootRes.status, 200, 'Bridge bootstrap should issue ephemeral token');
@@ -31,6 +33,17 @@ async function main() {
   assert.equal(projRes.status, 200, 'Projects list should succeed');
   const { projects } = await projRes.json();
   assert.ok(Array.isArray(projects) && projects.length >= 1, 'Demo project should be listed');
+  assert.equal(projects[0].trustStatus, 'trusted-demo', 'Demo project should be trusted-demo');
+
+  const badTimelineRes = await fetch(`${BASE_URL}/api/bridge/proof-timeline`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ sessionId: 's0', relativePath: 'Basic.lean', positions: 'invalid' }),
+  });
+  assert.equal(badTimelineRes.status, 400, 'Malformed /proof-timeline payload should return 400');
 
   console.log('E2E smoke check passed against', BASE_URL);
 }

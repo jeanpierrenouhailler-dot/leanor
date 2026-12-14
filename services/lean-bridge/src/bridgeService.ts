@@ -9,10 +9,12 @@ import type {
   LeanSession,
   Project,
   ProofSnapshot,
+  ProofTimeline,
   VerificationResult,
 } from '@lvl/proof-model';
 import {
   createUnavailableProofSnapshot,
+  createUnavailableProofTimeline,
   deriveVerificationResultFromDiagnostics,
 } from '@lvl/proof-model';
 import { detectLeanEnvironment, inspectLeanProject } from './detector';
@@ -22,6 +24,7 @@ import {
   resolveSafePath,
   resolveSafeRelativePath,
   sanitizeLogMessage,
+  WorkspaceTrustRegistry,
 } from './security';
 import type {
   BridgeConfig,
@@ -30,6 +33,8 @@ import type {
   LeanBridgeService,
   LeanInstallationInfo,
   ProofInfoResponse,
+  ProofTimelineResponse,
+  TimelineQueryPosition,
 } from './types';
 
 interface ActiveSessionRecord {
@@ -51,6 +56,7 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
   private readonly customTransportFactory?: (project: Project) => LspTransport;
   private readonly sessions = new Map<string, ActiveSessionRecord>();
   private readonly logs: BridgeLogEntry[] = [];
+  private readonly trustRegistry: WorkspaceTrustRegistry;
   private cachedEnvironment: LeanEnvironment | null = null;
 
   public constructor(options: LocalLeanBridgeOptions) {
@@ -58,6 +64,7 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     this.config = options.config;
     this.demoProjectPath = path.resolve(options.demoProjectPath);
     this.customTransportFactory = options.customTransportFactory;
+    this.trustRegistry = new WorkspaceTrustRegistry(this.demoProjectPath);
   }
 
   public async getEnvironmentStatus(): Promise<LeanEnvironment> {
@@ -89,8 +96,37 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
 
   public async inspectProject(projectPath: string): Promise<Project> {
     const resolved = resolveSafePath(projectPath, this.config.allowedRoots);
-    const isDemo = resolved === this.demoProjectPath;
-    return inspectLeanProject(resolved, this.config.allowedRoots, isDemo);
+    const demoReal = fs.existsSync(this.demoProjectPath)
+      ? fs.realpathSync(this.demoProjectPath)
+      : this.demoProjectPath;
+    const isDemo = resolved === demoReal;
+    const project = inspectLeanProject(resolved, this.config.allowedRoots, isDemo);
+    return {
+      ...project,
+      trustStatus: this.trustRegistry.getTrustStatus(project.rootPath),
+    };
+  }
+
+  public async trustProject(projectPath: string): Promise<Project> {
+    const project = await this.inspectProject(projectPath);
+    if (!project.isIsolatedDemo) {
+      this.trustRegistry.trustProject(project.rootPath);
+      this.appendLog('info', 'security', `Workspace trust granted for project '${project.name}'.`);
+    }
+    return {
+      ...project,
+      trustStatus: this.trustRegistry.getTrustStatus(project.rootPath),
+    };
+  }
+
+  public async revokeProjectTrust(projectPath: string): Promise<Project> {
+    const project = await this.inspectProject(projectPath);
+    this.trustRegistry.revokeTrust(project.rootPath);
+    this.appendLog('info', 'security', `Workspace trust revoked for project '${project.name}'.`);
+    return {
+      ...project,
+      trustStatus: this.trustRegistry.getTrustStatus(project.rootPath),
+    };
   }
 
   public async readProjectFile(projectPath: string, relativePath: string): Promise<Document> {
@@ -126,6 +162,19 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     }
 
     const project = await this.inspectProject(projectPath);
+    if (!this.trustRegistry.isTrusted(project.rootPath)) {
+      this.appendLog(
+        'warn',
+        'security',
+        `Blocked Lean LSP start for untrusted project '${project.name}'.`,
+      );
+      throw new BridgeSecurityError(
+        'Workspace trust approval is required before launching Lean on an external project.',
+        'PROJECT_NOT_TRUSTED',
+        403,
+      );
+    }
+
     const { environment: env } = await this.detectLeanInstallation(false);
 
     if (!env.lean.installed && !this.customTransportFactory) {
@@ -153,6 +202,10 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
 
     client.on('diagnostics', (uri: string, diagnostics: Diagnostic[]) => {
       this.emit('diagnostics', { sessionId, uri, diagnostics });
+    });
+
+    client.on('fileProgress', (progress: unknown) => {
+      this.emit('fileProgress', { sessionId, progress });
     });
 
     client.on('stderr', (text: string) => {
@@ -353,6 +406,47 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       hasReceivedLspDiagnostics: rec.client.hasReceivedDiagnosticsFor(doc.uri),
     });
     return { snapshot, verification };
+  }
+
+  public async getProofTimeline(
+    sessionId: string,
+    relativePath: string,
+    positions: TimelineQueryPosition[],
+  ): Promise<ProofTimelineResponse> {
+    const rec = this.requireSession(sessionId);
+    const doc = rec.documents.get(relativePath);
+    if (!doc) {
+      const safeFile = resolveSafeRelativePath(rec.project.rootPath, relativePath);
+      const uri = pathToFileURL(safeFile).toString();
+      const timeline: ProofTimeline = createUnavailableProofTimeline({
+        documentUri: uri,
+        documentVersion: 0,
+      });
+      const verification = deriveVerificationResultFromDiagnostics({
+        documentUri: uri,
+        documentVersion: 0,
+        diagnostics: [],
+        leanConnected: true,
+        hasReceivedLspDiagnostics: false,
+      });
+      return { timeline, verification };
+    }
+
+    const timeline = await rec.client.getProofTimeline(
+      doc.uri,
+      doc.version,
+      positions,
+      doc.content,
+    );
+    const diagnostics = rec.client.getDiagnostics(doc.uri);
+    const verification = deriveVerificationResultFromDiagnostics({
+      documentUri: doc.uri,
+      documentVersion: doc.version,
+      diagnostics,
+      leanConnected: true,
+      hasReceivedLspDiagnostics: rec.client.hasReceivedDiagnosticsFor(doc.uri),
+    });
+    return { timeline, verification };
   }
 
   public getLogs(limit = 100): BridgeLogEntry[] {

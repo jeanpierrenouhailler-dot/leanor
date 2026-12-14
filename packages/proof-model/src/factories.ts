@@ -4,6 +4,7 @@ import type {
   DocumentPosition,
   Explanation,
   ProofSnapshot,
+  ProofTimeline,
   VerificationResult,
 } from './types';
 
@@ -129,5 +130,284 @@ export function createStaticPedagogicalExplanation(params: {
     confidence: 'unverified',
     origin: 'static-example',
     createdAt: new Date().toISOString(),
+  };
+}
+
+export function createUnavailableProofTimeline(params: {
+  documentUri: string;
+  documentVersion: number;
+  theoremName?: string | null;
+}): ProofTimeline {
+  return {
+    id: `timeline-unavail-${params.documentVersion}-${Date.now()}`,
+    documentUri: params.documentUri,
+    documentVersion: params.documentVersion,
+    theoremName: params.theoremName ?? null,
+    steps: [],
+    dependencies: [],
+    availability: 'unavailable',
+    origin: 'app-derived',
+    capturedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Provides an explicitly marked static pedagogical showcase of the Phase 0 `implication_demo`
+ * theorem for visual exploration when Lean 4 is offline. Never marks anything as verified.
+ */
+export function createStaticShowcaseProofTimeline(language: 'fr' | 'en'): ProofTimeline {
+  const now = new Date().toISOString();
+  const uri = 'static://phase0-demo/Phase0Demo/Basic.lean#implication_demo';
+  const makeNote = (id: string, title: string, body: string): Explanation =>
+    createStaticPedagogicalExplanation({
+      id,
+      targetId: uri,
+      language,
+      title,
+      body,
+    });
+
+  return {
+    id: 'static-showcase-implication-demo',
+    documentUri: uri,
+    documentVersion: 1,
+    theoremName: 'Phase0Demo.implication_demo',
+    availability: 'available',
+    origin: 'static-example',
+    capturedAt: now,
+    dependencies: [
+      {
+        id: 'static-dep-prop',
+        name: 'Prop',
+        kind: 'unknown',
+        moduleName: 'Init.Core',
+        range: null,
+        availability: 'partial',
+        origin: 'static-example',
+      },
+    ],
+    steps: [
+      {
+        step: {
+          id: 'static-step-0',
+          index: 0,
+          range: { start: { line: 9, character: 18 }, end: { line: 9, character: 20 } },
+          tacticSource: 'by (initial goal)',
+          goalsBeforeCount: 1,
+          goalsAfterCount: 1,
+          availability: 'available',
+          origin: 'static-example',
+        },
+        snapshot: {
+          id: 'static-snap-0',
+          documentUri: uri,
+          documentVersion: 1,
+          position: { line: 9, character: 18 },
+          availability: 'available',
+          goals: [
+            {
+              id: 'static-g0',
+              mvarId: null,
+              userName: null,
+              hypotheses: [
+                {
+                  id: 'static-h-pq',
+                  fvarId: null,
+                  names: ['P', 'Q'],
+                  typeText: 'Prop',
+                  valueText: null,
+                  isInstance: false,
+                  isHidden: false,
+                  origin: 'static-example',
+                },
+              ],
+              targetTypeText: 'P → Q → P',
+              rawPrettyText: 'P Q : Prop\n⊢ P → Q → P',
+              origin: 'static-example',
+            },
+          ],
+          termGoalText: null,
+          rawPlainGoal: 'P Q : Prop\n⊢ P → Q → P',
+          errorMessage: null,
+          origin: 'static-example',
+          capturedAt: now,
+        },
+        pedagogicalNote: makeNote(
+          'note-0',
+          language === 'fr' ? 'État initial' : 'Initial goal',
+          language === 'fr'
+            ? 'Exemple statique : nous devons prouver une implication imbriquée P → Q → P.'
+            : 'Static example: we need to prove a nested implication P → Q → P.',
+        ),
+      },
+      {
+        step: {
+          id: 'static-step-1',
+          index: 1,
+          range: { start: { line: 10, character: 2 }, end: { line: 10, character: 10 } },
+          tacticSource: 'intro hP',
+          goalsBeforeCount: 1,
+          goalsAfterCount: 1,
+          availability: 'available',
+          origin: 'static-example',
+        },
+        snapshot: {
+          id: 'static-snap-1',
+          documentUri: uri,
+          documentVersion: 1,
+          position: { line: 10, character: 10 },
+          availability: 'available',
+          goals: [
+            {
+              id: 'static-g1',
+              mvarId: null,
+              userName: null,
+              hypotheses: [
+                {
+                  id: 'static-h-pq-1',
+                  fvarId: null,
+                  names: ['P', 'Q'],
+                  typeText: 'Prop',
+                  valueText: null,
+                  isInstance: false,
+                  isHidden: false,
+                  origin: 'static-example',
+                },
+                {
+                  id: 'static-h-p-1',
+                  fvarId: null,
+                  names: ['hP'],
+                  typeText: 'P',
+                  valueText: null,
+                  isInstance: false,
+                  isHidden: false,
+                  origin: 'static-example',
+                },
+              ],
+              targetTypeText: 'Q → P',
+              rawPrettyText: 'P Q : Prop\nhP : P\n⊢ Q → P',
+              origin: 'static-example',
+            },
+          ],
+          termGoalText: null,
+          rawPlainGoal: 'P Q : Prop\nhP : P\n⊢ Q → P',
+          errorMessage: null,
+          origin: 'static-example',
+          capturedAt: now,
+        },
+        pedagogicalNote: makeNote(
+          'note-1',
+          language === 'fr' ? 'Introduction de hP' : 'Introduce hP',
+          language === 'fr'
+            ? 'Exemple statique : intro hP déplace l’antécédent P dans les hypothèses.'
+            : 'Static example: intro hP moves the antecedent P into the local context.',
+        ),
+      },
+      {
+        step: {
+          id: 'static-step-2',
+          index: 2,
+          range: { start: { line: 11, character: 2 }, end: { line: 11, character: 10 } },
+          tacticSource: 'intro hQ',
+          goalsBeforeCount: 1,
+          goalsAfterCount: 1,
+          availability: 'available',
+          origin: 'static-example',
+        },
+        snapshot: {
+          id: 'static-snap-2',
+          documentUri: uri,
+          documentVersion: 1,
+          position: { line: 11, character: 10 },
+          availability: 'available',
+          goals: [
+            {
+              id: 'static-g2',
+              mvarId: null,
+              userName: null,
+              hypotheses: [
+                {
+                  id: 'static-h-pq-2',
+                  fvarId: null,
+                  names: ['P', 'Q'],
+                  typeText: 'Prop',
+                  valueText: null,
+                  isInstance: false,
+                  isHidden: false,
+                  origin: 'static-example',
+                },
+                {
+                  id: 'static-h-p-2',
+                  fvarId: null,
+                  names: ['hP'],
+                  typeText: 'P',
+                  valueText: null,
+                  isInstance: false,
+                  isHidden: false,
+                  origin: 'static-example',
+                },
+                {
+                  id: 'static-h-q-2',
+                  fvarId: null,
+                  names: ['hQ'],
+                  typeText: 'Q',
+                  valueText: null,
+                  isInstance: false,
+                  isHidden: false,
+                  origin: 'static-example',
+                },
+              ],
+              targetTypeText: 'P',
+              rawPrettyText: 'P Q : Prop\nhP : P\nhQ : Q\n⊢ P',
+              origin: 'static-example',
+            },
+          ],
+          termGoalText: null,
+          rawPlainGoal: 'P Q : Prop\nhP : P\nhQ : Q\n⊢ P',
+          errorMessage: null,
+          origin: 'static-example',
+          capturedAt: now,
+        },
+        pedagogicalNote: makeNote(
+          'note-2',
+          language === 'fr' ? 'Introduction de hQ' : 'Introduce hQ',
+          language === 'fr'
+            ? 'Exemple statique : hQ : Q est ajoutée au contexte ; le but se réduit à P.'
+            : 'Static example: hQ : Q joins the context; the target reduces to P.',
+        ),
+      },
+      {
+        step: {
+          id: 'static-step-3',
+          index: 3,
+          range: { start: { line: 12, character: 2 }, end: { line: 12, character: 10 } },
+          tacticSource: 'exact hP',
+          goalsBeforeCount: 1,
+          goalsAfterCount: 0,
+          availability: 'available',
+          origin: 'static-example',
+        },
+        snapshot: {
+          id: 'static-snap-3',
+          documentUri: uri,
+          documentVersion: 1,
+          position: { line: 12, character: 10 },
+          availability: 'available',
+          goals: [],
+          termGoalText: null,
+          rawPlainGoal: 'no goals',
+          errorMessage: null,
+          origin: 'static-example',
+          capturedAt: now,
+        },
+        pedagogicalNote: makeNote(
+          'note-3',
+          language === 'fr' ? 'Clôture par exact hP' : 'Closed via exact hP',
+          language === 'fr'
+            ? 'Exemple statique : l’hypothèse hP correspond exactement au but P (0 but restant dans l’illustration).'
+            : 'Static example: hypothesis hP matches goal P directly (0 goals left in this illustration).',
+        ),
+      },
+    ],
   };
 }

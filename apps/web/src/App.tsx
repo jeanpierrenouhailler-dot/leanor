@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getDictionary, type SupportedLocale } from '@lvl/i18n';
 import {
   createUnavailableProofSnapshot,
+  createUnavailableProofTimeline,
   deriveVerificationResultFromDiagnostics,
   type Diagnostic,
   type Document,
@@ -11,18 +12,42 @@ import {
   type LeanSession,
   type Project,
   type ProofSnapshot,
+  type ProofTimeline,
   type VerificationResult,
 } from '@lvl/proof-model';
-import { LeanBridgeClient, type BridgeLogRecord } from './bridgeClient';
+import { BridgeHttpError, LeanBridgeClient, type BridgeLogRecord } from './bridgeClient';
 import { FeasibilityView } from './components/FeasibilityView';
 import { SettingsModal } from './components/SettingsModal';
 import { TopHeader, type ActivePage } from './components/TopHeader';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { WorkbenchView } from './components/WorkbenchView';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
+import { WorkspaceTrustModal } from './components/WorkspaceTrustModal';
 
 const STORAGE_LOCALE_KEY = 'lvl.locale';
 const STORAGE_THEME_KEY = 'lvl.theme';
+
+function collectTimelinePositions(content: string, fallbackPos: DocumentPosition) {
+  const lines = content.split('\n');
+  const positions: Array<{ line: number; character: number }> = [];
+  for (let idx = 0; idx < lines.length && positions.length < 25; idx += 1) {
+    const raw = lines[idx] ?? '';
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.startsWith('--') || trimmed.startsWith('/-')) {
+      continue;
+    }
+    if (
+      trimmed.startsWith('import ') ||
+      trimmed.startsWith('namespace ') ||
+      trimmed.startsWith('end ') ||
+      trimmed.startsWith('section ')
+    ) {
+      continue;
+    }
+    positions.push({ line: idx, character: raw.length });
+  }
+  return positions.length > 0 ? positions : [fallbackPos];
+}
 
 export function App() {
   const [locale, setLocale] = useState<SupportedLocale>(() => {
@@ -49,6 +74,7 @@ export function App() {
   const bridge = useMemo(() => new LeanBridgeClient('/api/bridge'), []);
   const t = useMemo(() => getDictionary(locale), [locale]);
 
+  const [bridgeAvailable, setBridgeAvailable] = useState(false);
   const [environment, setEnvironment] = useState<LeanEnvironment | null>(null);
   const [checkingEnv, setCheckingEnv] = useState(false);
   const [connectionState, setConnectionState] = useState<EngineConnectionState>('unavailable');
@@ -61,8 +87,20 @@ export function App() {
   const [cursorPos, setCursorPos] = useState<DocumentPosition>({ line: 0, character: 0 });
   const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
   const [proofSnapshot, setProofSnapshot] = useState<ProofSnapshot | null>(null);
+  const [proofTimeline, setProofTimeline] = useState<ProofTimeline | null>(null);
+  const [isFileProcessing, setIsFileProcessing] = useState(false);
   const [verification, setVerification] = useState<VerificationResult | null>(null);
   const [logs, setLogs] = useState<BridgeLogRecord[]>([]);
+
+  const [trustModalOpen, setTrustModalOpen] = useState(false);
+  const [pendingTrustProject, setPendingTrustProject] = useState<Project | null>(null);
+
+  const activeDocumentRef = useRef<Document | null>(null);
+  activeDocumentRef.current = activeDocument;
+  const sessionRef = useRef<LeanSession | null>(null);
+  sessionRef.current = session;
+  const environmentRef = useRef<LeanEnvironment | null>(null);
+  environmentRef.current = environment;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -100,6 +138,7 @@ export function App() {
     setConnectionError(null);
     try {
       const healthy = await bridge.checkHealth();
+      setBridgeAvailable(healthy);
       if (!healthy) {
         setConnectionState('unavailable');
         setEnvironment(null);
@@ -107,24 +146,102 @@ export function App() {
       }
       const env = await bridge.getEnvironment();
       setEnvironment(env);
-      if (!session) {
+      if (!sessionRef.current) {
         setConnectionState(env.lean.installed ? 'unavailable' : 'not_installed');
       }
       await refreshLogs();
     } catch (err) {
+      setBridgeAvailable(false);
       setConnectionState('error');
       setConnectionError(err instanceof Error ? err.message : 'Environment check failed');
     } finally {
       setCheckingEnv(false);
     }
-  }, [bridge, refreshLogs, session]);
+  }, [bridge, refreshLogs]);
 
   useEffect(() => {
     void refreshEnvironment();
   }, [refreshEnvironment]);
 
+  // Real-time WebSocket stream for diagnostics, fileProgress, session updates, and sanitized logs
+  useEffect(() => {
+    if (!bridgeAvailable) {
+      return;
+    }
+    let cancelled = false;
+    let disconnect: (() => void) | null = null;
+
+    void bridge
+      .connectEventStream({
+        onDiagnostics: (payload) => {
+          const currentDoc = activeDocumentRef.current;
+          if (!currentDoc || payload.uri !== currentDoc.uri) {
+            return;
+          }
+          setDiagnostics(payload.diagnostics);
+          setIsFileProcessing(false);
+          setVerification(
+            deriveVerificationResultFromDiagnostics({
+              documentUri: currentDoc.uri,
+              documentVersion: currentDoc.version,
+              diagnostics: payload.diagnostics,
+              leanConnected: Boolean(sessionRef.current),
+              hasReceivedLspDiagnostics: true,
+            }),
+          );
+        },
+        onFileProgress: (payload) => {
+          const currentDoc = activeDocumentRef.current;
+          if (!currentDoc || payload.progress.textDocument.uri !== currentDoc.uri) {
+            return;
+          }
+          setIsFileProcessing(payload.progress.processing.length > 0);
+        },
+        onLog: (entry) => {
+          setLogs((prev) => {
+            if (prev.some((item) => item.id === entry.id)) {
+              return prev;
+            }
+            return [...prev.slice(-199), entry];
+          });
+        },
+        onSessionChanged: (updatedSession) => {
+          const current = sessionRef.current;
+          if (!current || updatedSession.id !== current.id) {
+            return;
+          }
+          if (updatedSession.state === 'stopped' || updatedSession.state === 'error') {
+            setSession(null);
+            setIsFileProcessing(false);
+            setConnectionState(
+              environmentRef.current?.lean.installed ? 'unavailable' : 'not_installed',
+            );
+          } else {
+            setSession(updatedSession);
+          }
+        },
+      })
+      .then((fn) => {
+        if (cancelled) {
+          fn();
+        } else {
+          disconnect = fn;
+        }
+      })
+      .catch(() => {
+        // Bridge WebSocket unavailable in isolated/test environments
+      });
+
+    return () => {
+      cancelled = true;
+      disconnect?.();
+    };
+  }, [bridge, bridgeAvailable]);
+
   const selectFile = useCallback(
     async (proj: Project, relativePath: string, activeSession: LeanSession | null) => {
+      setProofTimeline(null);
+      setIsFileProcessing(false);
       try {
         if (activeSession) {
           const res = await bridge.openDocument(activeSession.id, relativePath);
@@ -145,6 +262,12 @@ export function App() {
               documentUri: doc.uri,
               documentVersion: doc.version,
               position: { line: 0, character: 0 },
+            }),
+          );
+          setProofTimeline(
+            createUnavailableProofTimeline({
+              documentUri: doc.uri,
+              documentVersion: doc.version,
             }),
           );
           setVerification(
@@ -187,6 +310,63 @@ export function App() {
     }
   }, [bridge, refreshLogs, selectFile, session]);
 
+  const handleInspectExternalProject = useCallback(
+    async (projectPath: string) => {
+      setConnectionError(null);
+      try {
+        if (session) {
+          setConnectionState('disconnecting');
+          try {
+            await bridge.stopSession(session.id);
+          } catch {
+            // Ignore stop error before switching workspace
+          }
+          setSession(null);
+          setConnectionState(environment?.lean.installed ? 'unavailable' : 'not_installed');
+        }
+
+        const inspected = await bridge.inspectProject(projectPath);
+        setProject(inspected);
+        const firstLean = inspected.files.find((f) => f.extension === '.lean');
+        if (firstLean) {
+          await selectFile(inspected, firstLean.relativePath, null);
+        } else {
+          setActiveDocument(null);
+          setEditorContent('');
+          setDiagnostics([]);
+          setProofSnapshot(null);
+          setProofTimeline(null);
+          setVerification(null);
+        }
+        if (inspected.trustStatus === 'untrusted') {
+          setPendingTrustProject(inspected);
+          setTrustModalOpen(true);
+        }
+        await refreshLogs();
+      } catch (err) {
+        setConnectionError(err instanceof Error ? err.message : 'Unable to inspect project path');
+      }
+    },
+    [bridge, environment, refreshLogs, selectFile, session],
+  );
+
+  const handleApproveTrust = useCallback(async () => {
+    if (!pendingTrustProject) {
+      return;
+    }
+    try {
+      const trusted = await bridge.trustProject(pendingTrustProject.rootPath);
+      setProject((prev) => (prev && prev.rootPath === trusted.rootPath ? trusted : prev));
+      setTrustModalOpen(false);
+      setPendingTrustProject(null);
+      setConnectionError(null);
+      await refreshLogs();
+    } catch (err) {
+      setTrustModalOpen(false);
+      setConnectionError(err instanceof Error ? err.message : 'Unable to approve workspace trust');
+    }
+  }, [bridge, pendingTrustProject, refreshLogs]);
+
   const handleCloseProject = useCallback(async () => {
     if (session) {
       setConnectionState('disconnecting');
@@ -203,17 +383,13 @@ export function App() {
     setEditorContent('');
     setDiagnostics([]);
     setProofSnapshot(null);
+    setProofTimeline(null);
+    setIsFileProcessing(false);
     setVerification(null);
   }, [bridge, environment, session]);
 
   const handleConnectLean = useCallback(async () => {
     setConnectionError(null);
-    if (!environment?.lean.installed) {
-      setConnectionState('not_installed');
-      setConnectionError(t.connectionStates.not_installed);
-      return;
-    }
-
     let targetProject = project;
     if (!targetProject) {
       const projects = await bridge.listProjects();
@@ -225,6 +401,18 @@ export function App() {
     if (!targetProject) {
       setConnectionState('error');
       setConnectionError('No authorized project selected.');
+      return;
+    }
+
+    if (targetProject.trustStatus === 'untrusted') {
+      setPendingTrustProject(targetProject);
+      setTrustModalOpen(true);
+      return;
+    }
+
+    if (!environment?.lean.installed) {
+      setConnectionState('not_installed');
+      setConnectionError(t.connectionStates.not_installed);
       return;
     }
 
@@ -242,8 +430,14 @@ export function App() {
       await refreshLogs();
     } catch (err) {
       setSession(null);
-      setConnectionState('error');
-      setConnectionError(err instanceof Error ? err.message : 'Failed to connect Lean LSP');
+      if (err instanceof BridgeHttpError && err.code === 'PROJECT_NOT_TRUSTED') {
+        setConnectionState(environment?.lean.installed ? 'unavailable' : 'not_installed');
+        setPendingTrustProject(targetProject);
+        setTrustModalOpen(true);
+      } else {
+        setConnectionState('error');
+        setConnectionError(err instanceof Error ? err.message : 'Failed to connect Lean LSP');
+      }
       await refreshLogs();
     }
   }, [
@@ -265,6 +459,8 @@ export function App() {
       await bridge.stopSession(session.id);
     } finally {
       setSession(null);
+      setProofTimeline(null);
+      setIsFileProcessing(false);
       setConnectionState(environment?.lean.installed ? 'unavailable' : 'not_installed');
       if (activeDocument) {
         setVerification(
@@ -335,6 +531,21 @@ export function App() {
     }
   }, [activeDocument, bridge, cursorPos, refreshLogs, session]);
 
+  const handleQueryTimeline = useCallback(async () => {
+    if (!session || !activeDocument) {
+      return;
+    }
+    try {
+      const positions = collectTimelinePositions(editorContent, cursorPos);
+      const res = await bridge.getProofTimeline(session.id, activeDocument.relativePath, positions);
+      setProofTimeline(res.timeline);
+      setVerification(res.verification);
+      await refreshLogs();
+    } catch (err) {
+      setConnectionError(err instanceof Error ? err.message : 'Failed to query proof timeline');
+    }
+  }, [activeDocument, bridge, cursorPos, editorContent, refreshLogs, session]);
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <TopHeader
@@ -385,11 +596,20 @@ export function App() {
             cursorPos={cursorPos}
             diagnostics={diagnostics}
             proofSnapshot={proofSnapshot}
+            proofTimeline={proofTimeline}
+            isFileProcessing={isFileProcessing}
             verification={verification}
             logs={logs}
             locale={locale}
             t={t}
             onOpenDemoProject={() => void handleOpenDemoProject()}
+            onInspectExternalProject={(p) => void handleInspectExternalProject(p)}
+            onRequestTrustApproval={() => {
+              if (project) {
+                setPendingTrustProject(project);
+                setTrustModalOpen(true);
+              }
+            }}
             onCloseProject={() => void handleCloseProject()}
             onSelectFile={(rel) => {
               if (project) {
@@ -407,6 +627,7 @@ export function App() {
             onDisconnectLean={() => void handleDisconnectLean()}
             onRefreshEnvironment={() => void refreshEnvironment()}
             onQueryProofState={() => void handleQueryProofState()}
+            onQueryTimeline={() => void handleQueryTimeline()}
           />
         ) : null}
 
@@ -421,6 +642,17 @@ export function App() {
         theme={theme}
         onChangeTheme={setTheme}
         bridgeEndpoint={bridge.endpoint}
+        t={t}
+      />
+
+      <WorkspaceTrustModal
+        project={pendingTrustProject}
+        open={trustModalOpen}
+        onApprove={() => void handleApproveTrust()}
+        onCancel={() => {
+          setTrustModalOpen(false);
+          setPendingTrustProject(null);
+        }}
         t={t}
       />
     </div>

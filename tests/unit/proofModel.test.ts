@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   createStaticPedagogicalExplanation,
+  createStaticShowcaseProofTimeline,
   createUnavailableProofSnapshot,
+  createUnavailableProofTimeline,
   deriveVerificationResultFromDiagnostics,
   isAuthoritativeLeanOrigin,
   type Diagnostic,
@@ -89,5 +91,27 @@ describe('@lvl/proof-model authority & contracts', () => {
     });
     expect(explanation.isFormalProof).toBe(false);
     expect(explanation.origin).toBe('static-example');
+  });
+
+  it('marks Phase 1 static showcase timeline as non-formal and supports unavailable timeline', () => {
+    const unavailable = createUnavailableProofTimeline({
+      documentUri: 'file:///demo/Basic.lean',
+      documentVersion: 1,
+    });
+    expect(unavailable.availability).toBe('unavailable');
+    expect(unavailable.steps).toHaveLength(0);
+    expect(unavailable.origin).toBe('app-derived');
+
+    const showcaseFr = createStaticShowcaseProofTimeline('fr');
+    expect(showcaseFr.origin).toBe('static-example');
+    expect(showcaseFr.steps).toHaveLength(4);
+    expect(showcaseFr.steps[3]?.step.goalsAfterCount).toBe(0);
+    for (const item of showcaseFr.steps) {
+      expect(item.snapshot.origin).toBe('static-example');
+      expect(item.pedagogicalNote?.isFormalProof).toBe(false);
+    }
+
+    const showcaseEn = createStaticShowcaseProofTimeline('en');
+    expect(showcaseEn.steps[0]?.pedagogicalNote?.language).toBe('en');
   });
 });

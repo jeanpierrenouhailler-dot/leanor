@@ -9,6 +9,7 @@ import {
   isJsonRpcRequest,
   isJsonRpcResponse,
   LspMessageParser,
+  type FileProgressParams,
   type InitializeParams,
   type InitializeResult,
   type JsonRpcMessage,
@@ -28,8 +29,10 @@ import type {
   Goal,
   Hypothesis,
   ProofSnapshot,
+  ProofTimeline,
+  ProofTimelineStep,
 } from '@lvl/proof-model';
-import { createUnavailableProofSnapshot } from '@lvl/proof-model';
+import { createUnavailableProofSnapshot, createUnavailableProofTimeline } from '@lvl/proof-model';
 import { assertSafeProcessArgs } from './security';
 
 export interface LspTransport {
@@ -79,6 +82,7 @@ export class LeanLspClient extends EventEmitter {
   private readonly diagnosticsByUri = new Map<string, Diagnostic[]>();
   private readonly diagnosticVersionsByUri = new Map<string, number | null>();
   private readonly rpcSessionByUri = new Map<string, string>();
+  private readonly rpcKeepAliveTimers = new Map<string, NodeJS.Timeout>();
   private transport: LspTransport | null = null;
   private nextRequestId = 1;
   private capabilities: Record<string, unknown> | null = null;
@@ -208,12 +212,46 @@ export class LeanLspClient extends EventEmitter {
   }
 
   public closeDocument(uri: string): void {
-    this.rpcSessionByUri.delete(uri);
+    this.releaseRpcSession(uri);
     this.diagnosticsByUri.delete(uri);
     this.diagnosticVersionsByUri.delete(uri);
     this.sendNotification('textDocument/didClose', {
       textDocument: { uri },
     });
+  }
+
+  public getRpcSessionId(uri: string): string | null {
+    return this.rpcSessionByUri.get(uri) ?? null;
+  }
+
+  private startRpcKeepAlive(uri: string, sessionId: string): void {
+    this.stopRpcKeepAlive(uri);
+    const timer = setInterval(() => {
+      if (!this.closed && this.rpcSessionByUri.get(uri) === sessionId) {
+        this.sendNotification('$/lean/rpc/keepAlive', { uri, sessionId });
+      } else {
+        this.stopRpcKeepAlive(uri);
+      }
+    }, 15_000);
+    timer.unref?.();
+    this.rpcKeepAliveTimers.set(uri, timer);
+  }
+
+  private stopRpcKeepAlive(uri: string): void {
+    const existing = this.rpcKeepAliveTimers.get(uri);
+    if (existing) {
+      clearInterval(existing);
+      this.rpcKeepAliveTimers.delete(uri);
+    }
+  }
+
+  private releaseRpcSession(uri: string): void {
+    const sessionId = this.rpcSessionByUri.get(uri);
+    this.stopRpcKeepAlive(uri);
+    this.rpcSessionByUri.delete(uri);
+    if (sessionId && !this.closed) {
+      this.sendNotification('$/lean/rpc/release', { uri, sessionId, refs: [] });
+    }
   }
 
   public getDiagnostics(uri?: string): Diagnostic[] {
@@ -271,6 +309,7 @@ export class LeanLspClient extends EventEmitter {
         if (conn?.sessionId) {
           rpcSessionId = conn.sessionId;
           this.rpcSessionByUri.set(uri, rpcSessionId);
+          this.startRpcKeepAlive(uri, rpcSessionId);
         }
       }
 
@@ -391,9 +430,82 @@ export class LeanLspClient extends EventEmitter {
     });
   }
 
+  public async getProofTimeline(
+    uri: string,
+    version: number,
+    positions: Array<{ line: number; character: number; label?: string }>,
+    documentContent: string,
+  ): Promise<ProofTimeline> {
+    const capped = positions.slice(0, 25);
+    if (capped.length === 0) {
+      return createUnavailableProofTimeline({ documentUri: uri, documentVersion: version });
+    }
+
+    const lines = documentContent.split('\n');
+    const steps: ProofTimelineStep[] = [];
+    let previousGoalCount: number | null = null;
+    let authoritativeAvailableCount = 0;
+
+    for (let idx = 0; idx < capped.length; idx += 1) {
+      const pos = capped[idx]!;
+      const snapshot = await this.getProofSnapshot(uri, version, pos.line, pos.character);
+      const lineText = (lines[pos.line] ?? '').trim();
+      const tacticSource = pos.label ?? (lineText || `L${pos.line + 1}`);
+      const goalsAfter = snapshot.availability === 'available' ? snapshot.goals.length : null;
+      if (snapshot.availability === 'available') {
+        authoritativeAvailableCount += 1;
+      }
+
+      steps.push({
+        step: {
+          id: `step-${version}-${idx}`,
+          index: idx,
+          range: {
+            start: { line: pos.line, character: 0 },
+            end: { line: pos.line, character: (lines[pos.line] ?? '').length },
+          },
+          tacticSource,
+          goalsBeforeCount: previousGoalCount,
+          goalsAfterCount: goalsAfter,
+          availability: snapshot.availability,
+          origin: snapshot.origin,
+        },
+        snapshot,
+      });
+
+      previousGoalCount = goalsAfter;
+    }
+
+    const origin =
+      steps.find((s) => s.snapshot.origin === 'lean-rpc')?.snapshot.origin ??
+      steps.find((s) => s.snapshot.origin === 'lean-lsp')?.snapshot.origin ??
+      'app-derived';
+
+    return {
+      id: `timeline-${version}-${Date.now()}`,
+      documentUri: uri,
+      documentVersion: version,
+      theoremName: null,
+      steps,
+      dependencies: [],
+      availability:
+        authoritativeAvailableCount === steps.length
+          ? 'available'
+          : authoritativeAvailableCount > 0
+            ? 'partial'
+            : 'unavailable',
+      origin,
+      capturedAt: new Date().toISOString(),
+    };
+  }
+
   public async shutdown(): Promise<void> {
     if (!this.transport || this.closed) {
       return;
+    }
+
+    for (const uri of Array.from(this.rpcSessionByUri.keys())) {
+      this.releaseRpcSession(uri);
     }
 
     try {
@@ -552,6 +664,14 @@ export class LeanLspClient extends EventEmitter {
       this.diagnosticsByUri.set(params.uri, mapped);
       this.diagnosticVersionsByUri.set(params.uri, params.version ?? null);
       this.emit('diagnostics', params.uri, mapped);
+      return;
+    }
+
+    if (msg.method === '$/lean/fileProgress') {
+      const params = msg.params as FileProgressParams | undefined;
+      if (params?.textDocument?.uri) {
+        this.emit('fileProgress', params);
+      }
     }
   }
 }

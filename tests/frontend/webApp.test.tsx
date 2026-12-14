@@ -3,9 +3,10 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../apps/web/src/App';
+import { WorkspaceTrustModal } from '../../apps/web/src/components/WorkspaceTrustModal';
 import { getDictionary } from '@lvl/i18n';
-import { ProofStateView } from '@lvl/visualizations';
-import type { ProofSnapshot } from '@lvl/proof-model';
+import { ProofFlowVisualizer, ProofStateView } from '@lvl/visualizations';
+import type { Project, ProofSnapshot } from '@lvl/proof-model';
 
 describe('Lean Visual Lab Web Frontend', () => {
   beforeEach(() => {
@@ -23,7 +24,7 @@ describe('Lean Visual Lab Web Frontend', () => {
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url.endsWith('/health')) {
-          return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+          return new Response(JSON.stringify({ status: 'ok', phase: 1 }), { status: 200 });
         }
         if (url.endsWith('/bootstrap')) {
           return new Response(
@@ -135,5 +136,60 @@ describe('Lean Visual Lab Web Frontend', () => {
     );
     expect(screen.getByText('Source formelle : réponse directe du serveur Lean 4')).toBeInTheDocument();
     expect(screen.getByText('P Q')).toBeInTheDocument();
+  });
+
+  it('steps through ProofFlowVisualizer static showcase offline with explicit non-formal notice', () => {
+    const t = getDictionary('fr');
+    render(<ProofFlowVisualizer timeline={null} leanConnected={false} locale="fr" t={t} />);
+
+    expect(screen.getByText('Chronologie de preuve non disponible')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Explorer l’exemple statique (implication_demo)' }),
+    );
+
+    expect(
+      screen.getByText('Exemple statique — Parcours pédagogique interactif'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Étape 1/4')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Suivant' }));
+    expect(screen.getByText('Étape 2/4')).toBeInTheDocument();
+    expect(screen.getByText('intro hP')).toBeInTheDocument();
+  });
+
+  it('renders WorkspaceTrustModal for untrusted projects and requires explicit approval action', () => {
+    const t = getDictionary('fr');
+    const onApprove = vi.fn();
+    const onCancel = vi.fn();
+    const untrustedProject: Project = {
+      id: 'proj-ext',
+      name: 'external-lean-repo',
+      rootPath: '/tmp/external-lean-repo',
+      isIsolatedDemo: false,
+      readOnly: true,
+      trustStatus: 'untrusted',
+      leanToolchain: 'leanprover/lean4:v4.14.0',
+      lakefileKind: 'lean',
+      hasMathlib: true,
+      mathlibVersion: 'v4.14.0',
+      files: [],
+      status: 'open',
+      origin: 'app-derived',
+      inspectedAt: new Date().toISOString(),
+    };
+
+    render(
+      <WorkspaceTrustModal
+        project={untrustedProject}
+        open={true}
+        onApprove={onApprove}
+        onCancel={onCancel}
+        t={t}
+      />,
+    );
+
+    expect(screen.getByText('/tmp/external-lean-repo')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Approuver et autoriser Lean' }));
+    expect(onApprove).toHaveBeenCalledTimes(1);
   });
 });

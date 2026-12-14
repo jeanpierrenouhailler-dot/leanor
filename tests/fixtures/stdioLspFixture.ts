@@ -7,12 +7,17 @@ import {
 } from '@lvl/lean-protocol';
 import type { LspTransport } from '../../services/lean-bridge/src/lspClient';
 
+export interface ProtocolFixtureTracker {
+  keepAliveCount: number;
+  releasedUris: string[];
+}
+
 /**
  * In-memory stdio LSP fixture used exclusively to test Content-Length framing,
  * lifecycle transitions, and reconnection mechanics of LeanLspClient.
  * NEVER used to claim formal Lean proof verification.
  */
-export function createProtocolTestLspTransport(): LspTransport {
+export function createProtocolTestLspTransport(tracker?: ProtocolFixtureTracker): LspTransport {
   const clientToServer = new PassThrough();
   const serverToClient = new PassThrough();
   const parser = new LspMessageParser();
@@ -51,19 +56,23 @@ export function createProtocolTestLspTransport(): LspTransport {
             }),
           );
         } else if (msg.method === '$/lean/rpc/call') {
-          serverToClient.write(
-            encodeLspMessage({
-              jsonrpc: '2.0',
-              id: msg.id,
-              result: {
-                goals: [
+          const params = msg.params as { position?: { line?: number } } | undefined;
+          const line = params?.position?.line ?? 0;
+          const goals =
+            line >= 6
+              ? []
+              : [
                   {
                     mvarId: 'mvar-1',
                     hyps: [{ names: ['n'], type: { text: 'Nat' } }],
                     type: { text: 'n + 0 = n' },
                   },
-                ],
-              },
+                ];
+          serverToClient.write(
+            encodeLspMessage({
+              jsonrpc: '2.0',
+              id: msg.id,
+              result: { goals },
             }),
           );
         } else if (msg.method === 'shutdown') {
@@ -89,6 +98,16 @@ export function createProtocolTestLspTransport(): LspTransport {
           serverToClient.write(
             encodeLspMessage({
               jsonrpc: '2.0',
+              method: '$/lean/fileProgress',
+              params: {
+                textDocument: { uri, version },
+                processing: [],
+              },
+            }),
+          );
+          serverToClient.write(
+            encodeLspMessage({
+              jsonrpc: '2.0',
               method: 'textDocument/publishDiagnostics',
               params: {
                 uri,
@@ -106,6 +125,15 @@ export function createProtocolTestLspTransport(): LspTransport {
               },
             }),
           );
+        } else if (msg.method === '$/lean/rpc/keepAlive') {
+          if (tracker) {
+            tracker.keepAliveCount += 1;
+          }
+        } else if (msg.method === '$/lean/rpc/release') {
+          const params = msg.params as { uri?: string } | undefined;
+          if (tracker && params?.uri) {
+            tracker.releasedUris.push(params.uri);
+          }
         } else if (msg.method === 'exit') {
           emitExit(0, null);
         }

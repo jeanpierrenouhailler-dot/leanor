@@ -1,0 +1,278 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react';
+import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
+import { MathExpression } from '@lvl/math-renderer';
+import { createStaticShowcaseProofTimeline, type ProofTimeline } from '@lvl/proof-model';
+import { Button, StaticExampleNotice, StatusLabel } from '@lvl/ui';
+
+export interface ProofFlowVisualizerProps {
+  timeline: ProofTimeline | null;
+  leanConnected: boolean;
+  locale: SupportedLocale;
+  onSelectStepLine?: (line: number) => void;
+  onQueryTimeline?: () => void;
+  t: TranslationDictionary;
+}
+
+export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
+  timeline,
+  leanConnected,
+  locale,
+  onSelectStepLine,
+  onQueryTimeline,
+  t,
+}) => {
+  const [showStaticShowcase, setShowStaticShowcase] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const hasRealTimeline =
+    leanConnected &&
+    timeline !== null &&
+    timeline.availability !== 'unavailable' &&
+    timeline.steps.length > 0;
+
+  const activeTimeline: ProofTimeline | null = hasRealTimeline
+    ? timeline
+    : showStaticShowcase
+      ? createStaticShowcaseProofTimeline(locale)
+      : null;
+
+  const steps = activeTimeline?.steps ?? [];
+  const safeIndex = steps.length > 0 ? Math.min(activeIndex, steps.length - 1) : 0;
+  const currentEntry = steps[safeIndex] ?? null;
+
+  useEffect(() => {
+    setActiveIndex(0);
+    setIsPlaying(false);
+  }, [activeTimeline?.id]);
+
+  useEffect(() => {
+    if (!isPlaying || steps.length <= 1) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => {
+        if (prev + 1 >= steps.length) {
+          setIsPlaying(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 1200);
+    return () => window.clearInterval(timer);
+  }, [isPlaying, steps.length]);
+
+  const handleStepSelect = (idx: number) => {
+    setActiveIndex(idx);
+    setIsPlaying(false);
+    const chosen = steps[idx];
+    if (chosen && onSelectStepLine) {
+      onSelectStepLine(chosen.step.range.start.line);
+    }
+  };
+
+  if (!activeTimeline) {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 p-4 space-y-3">
+          <StatusLabel tone="neutral" label={t.visualizer.unavailableTitle} />
+          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            {t.visualizer.unavailableBody}
+          </p>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {leanConnected && onQueryTimeline ? (
+              <Button variant="primary" size="sm" onClick={onQueryTimeline}>
+                <span>{t.visualizer.extractTimeline}</span>
+              </Button>
+            ) : null}
+            <Button variant="secondary" size="sm" onClick={() => setShowStaticShowcase(true)}>
+              <span>{t.visualizer.showStaticShowcase}</span>
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isStatic = activeTimeline.origin === 'static-example';
+  const currentGoals = currentEntry?.snapshot.goals ?? [];
+  const primaryGoal = currentGoals[0] ?? null;
+
+  return (
+    <div className="space-y-4">
+      {isStatic ? (
+        <div className="space-y-2">
+          <StaticExampleNotice
+            title={t.visualizer.staticShowcaseTitle}
+            body={t.visualizer.staticShowcaseNotice}
+          />
+          {!hasRealTimeline ? (
+            <div className="flex justify-end">
+              <Button variant="ghost" size="sm" onClick={() => setShowStaticShowcase(false)}>
+                <span>{t.visualizer.hideStaticShowcase}</span>
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800 text-xs">
+          <StatusLabel tone="success" label={t.proof.authorityBannerLean} />
+          <span className="font-mono text-slate-500 dark:text-slate-400">
+            {t.proof.originLabel}: {t.proof.originValues[activeTimeline.origin]}
+          </span>
+        </div>
+      )}
+
+      {/* Step Playback Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 px-3 py-2">
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={safeIndex <= 0}
+            onClick={() => handleStepSelect(Math.max(0, safeIndex - 1))}
+            aria-label={t.visualizer.prevStep}
+          >
+            <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={steps.length <= 1}
+            onClick={() => setIsPlaying((prev) => !prev)}
+            aria-label={isPlaying ? t.visualizer.pause : t.visualizer.play}
+          >
+            {isPlaying ? (
+              <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <Play className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={safeIndex >= steps.length - 1}
+            onClick={() => handleStepSelect(Math.min(steps.length - 1, safeIndex + 1))}
+            aria-label={t.visualizer.nextStep}
+          >
+            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => handleStepSelect(0)}
+            aria-label={t.visualizer.reset}
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          </Button>
+        </div>
+
+        <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+          {t.visualizer.stepLabel} {safeIndex + 1}/{steps.length}
+        </span>
+      </div>
+
+      {/* Interactive Tactic Step Chain */}
+      <div className="space-y-1.5" role="list" aria-label={t.visualizer.title}>
+        {steps.map((entry, idx) => {
+          const active = idx === safeIndex;
+          return (
+            <button
+              key={entry.step.id}
+              type="button"
+              onClick={() => handleStepSelect(idx)}
+              className={`w-full text-left rounded-lg border px-3 py-2 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                active
+                  ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/50 text-slate-900 dark:text-slate-100'
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="font-mono tabular-nums text-[11px] font-semibold text-blue-600 dark:text-blue-400 shrink-0">
+                  0{idx + 1}
+                </span>
+                <code className="font-mono text-xs truncate">{entry.step.tacticSource}</code>
+              </div>
+              <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                {entry.step.goalsAfterCount === null
+                  ? '—'
+                  : `${entry.step.goalsAfterCount} goal(s)`}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Goal & Hypothesis Visual Flow Stage */}
+      {currentEntry ? (
+        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span className="font-medium text-slate-800 dark:text-slate-200">
+              {t.visualizer.hypothesisFlow}
+            </span>
+            <span className="font-mono tabular-nums">
+              L{currentEntry.step.range.start.line + 1}
+            </span>
+          </div>
+
+          {primaryGoal ? (
+            <div className="grid grid-cols-1 gap-3">
+              {/* Hypotheses Input Box */}
+              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3 space-y-1.5">
+                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  {t.proof.hypothesesHeading} ({primaryGoal.hypotheses.length})
+                </div>
+                {primaryGoal.hypotheses.length === 0 ? (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {t.visualizer.noHypotheses}
+                  </p>
+                ) : (
+                  <div className="space-y-1">
+                    {primaryGoal.hypotheses.map((hyp) => (
+                      <div key={hyp.id} className="text-xs flex flex-wrap items-baseline gap-1.5">
+                        <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                          {hyp.names.join(' ')}
+                        </span>
+                        <span className="text-slate-400">:</span>
+                        <MathExpression expression={hyp.typeText} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Directional Connector */}
+              <div className="flex items-center justify-center text-slate-400 dark:text-slate-500 py-0.5">
+                <ArrowRight className="w-4 h-4 rotate-90" aria-hidden="true" />
+              </div>
+
+              {/* Target Goal Output Box */}
+              <div className="rounded-lg border border-blue-200 dark:border-blue-900/70 bg-blue-50/40 dark:bg-blue-950/20 p-3 space-y-1">
+                <div className="text-[11px] font-medium text-blue-700 dark:text-blue-300">
+                  {t.proof.targetHeading}
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">
+                    ⊢
+                  </span>
+                  <MathExpression expression={primaryGoal.targetTypeText} />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-3 text-xs text-emerald-800 dark:text-emerald-200">
+              {t.proof.noGoalsRemaining}
+            </div>
+          )}
+
+          {currentEntry.pedagogicalNote ? (
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed pt-2 border-t border-slate-100 dark:border-slate-800">
+              {currentEntry.pedagogicalNote.body}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+};

@@ -5,6 +5,7 @@ import type {
   LeanSession,
   Project,
   ProofSnapshot,
+  ProofTimeline,
   VerificationResult,
 } from '@lvl/proof-model';
 
@@ -36,6 +37,17 @@ export interface ProofInfoResponse {
   verification: VerificationResult;
 }
 
+export interface TimelineQueryPosition {
+  line: number;
+  character: number;
+  label?: string;
+}
+
+export interface ProofTimelineResponse {
+  timeline: ProofTimeline;
+  verification: VerificationResult;
+}
+
 export interface DocumentOperationResult {
   document: Document;
   diagnostics: Diagnostic[];
@@ -47,6 +59,8 @@ export interface LeanBridgeService {
   detectLeanInstallation(forceRefresh?: boolean): Promise<LeanInstallationInfo>;
   listAvailableProjects(): Promise<Project[]>;
   inspectProject(projectPath: string): Promise<Project>;
+  trustProject(projectPath: string): Promise<Project>;
+  revokeProjectTrust(projectPath: string): Promise<Project>;
   readProjectFile(projectPath: string, relativePath: string): Promise<Document>;
   startSession(projectPath: string): Promise<LeanSession>;
   stopSession(sessionId: string): Promise<void>;
@@ -69,6 +83,11 @@ export interface LeanBridgeService {
     line: number,
     character: number,
   ): Promise<ProofInfoResponse>;
+  getProofTimeline(
+    sessionId: string,
+    relativePath: string,
+    positions: TimelineQueryPosition[],
+  ): Promise<ProofTimelineResponse>;
   getLogs(limit?: number): BridgeLogEntry[];
   shutdownAll(): Promise<void>;
 }
