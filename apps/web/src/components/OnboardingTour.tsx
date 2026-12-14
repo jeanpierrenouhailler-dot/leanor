@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Compass } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Compass, MousePointerClick, Square } from 'lucide-react';
 import type { TranslationDictionary } from '@lvl/i18n';
 import { Button } from '@lvl/ui';
 
@@ -22,6 +22,61 @@ interface TourStep {
   title: string;
   body: string;
   target?: string;
+}
+
+interface AutoAction {
+  selectors: string[];
+  waitFor?: (ctx: OnboardingContext) => boolean;
+  timeoutMs: number;
+}
+
+function getAutoAction(stepId: string, context: OnboardingContext): AutoAction | null {
+  switch (stepId) {
+    case 'connect':
+      if (context.hasSession) {
+        return null;
+      }
+      return {
+        selectors: ['[data-tour="connect-lean"] button'],
+        waitFor: (c) => c.hasSession,
+        timeoutMs: 60_000,
+      };
+    case 'demo':
+      if (context.hasProject && context.hasDocument) {
+        return null;
+      }
+      if (context.hasProject) {
+        // Project open but no document selected yet: pick the first file.
+        return {
+          selectors: ['[data-tour="project-panel"] ul button'],
+          waitFor: (c) => c.hasDocument,
+          timeoutMs: 30_000,
+        };
+      }
+      return {
+        selectors: [
+          '[data-tour="open-demo"] button',
+          '[data-tour="project-panel"] ul button',
+          '[data-tour="project-panel"] button',
+        ],
+        waitFor: (c) => c.hasProject && c.hasDocument,
+        timeoutMs: 90_000,
+      };
+    case 'declarations':
+      return { selectors: ['[data-tour="declarations"] ul button'], timeoutMs: 8_000 };
+    case 'subexpr':
+      return {
+        selectors: ['[data-tour="proof-state"] [role="button"]'],
+        timeoutMs: 8_000,
+      };
+    case 'graph':
+      return {
+        selectors: ['[data-tour="proof-graph"] [role="tab"]:nth-of-type(2)'],
+        timeoutMs: 8_000,
+      };
+    default:
+      return null;
+  }
 }
 
 function buildSteps(context: OnboardingContext, t: TranslationDictionary): TourStep[] {
@@ -85,11 +140,24 @@ interface HighlightRect {
   height: number;
 }
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t, onClose }) => {
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<HighlightRect | null>(null);
+  const [auto, setAuto] = useState(false);
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
+  const [cursorVisible, setCursorVisible] = useState(false);
+  const [clickPulse, setClickPulse] = useState(0);
 
-  const steps = React.useMemo(() => buildSteps(context, t), [context, t]);
+  const contextRef = useRef(context);
+  contextRef.current = context;
+  const stepsRef = useRef<TourStep[]>([]);
+  stepsRef.current = buildSteps(context, t);
+  const stepIndexRef = useRef(stepIndex);
+  stepIndexRef.current = stepIndex;
+
+  const steps = stepsRef.current;
   const step = steps[Math.min(stepIndex, steps.length - 1)];
 
   const measure = useCallback(() => {
@@ -119,8 +187,111 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
   useEffect(() => {
     if (open) {
       setStepIndex(0);
+      setAuto(false);
+      setCursor(null);
+      setCursorVisible(false);
     }
   }, [open]);
+
+  const stopAuto = useCallback(() => {
+    setAuto(false);
+    setCursorVisible(false);
+  }, []);
+
+  // Auto demo runner: performs the real UI actions at a slow pace with an
+  // enlarged cursor, one step at a time. Keyed on stepIndex so live context
+  // updates (connection established, document opened...) never restart it.
+  useEffect(() => {
+    if (!open || !auto) {
+      return;
+    }
+    let cancelled = false;
+
+    const advance = () => {
+      const last = stepsRef.current.length - 1;
+      if (stepIndexRef.current >= last) {
+        setAuto(false);
+        setCursorVisible(false);
+      } else {
+        setStepIndex((i) => Math.min(i + 1, last));
+      }
+    };
+
+    const run = async () => {
+      await sleep(400);
+      if (cancelled) {
+        return;
+      }
+      const currentStep = stepsRef.current[stepIndexRef.current];
+      if (!currentStep) {
+        stopAuto();
+        return;
+      }
+      const action = getAutoAction(currentStep.id, contextRef.current);
+
+      if (!action) {
+        await sleep(3_000);
+        if (!cancelled) {
+          advance();
+        }
+        return;
+      }
+
+      // Locate the element, retrying while the UI renders (page switch...).
+      let el: HTMLElement | null = null;
+      for (let attempt = 0; attempt < 24 && !cancelled; attempt++) {
+        for (const selector of action.selectors) {
+          el = document.querySelector<HTMLElement>(selector);
+          if (el) {
+            break;
+          }
+        }
+        if (el || attempt > 8) {
+          break;
+        }
+        await sleep(500);
+      }
+      if (cancelled) {
+        return;
+      }
+
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        await sleep(600);
+        if (cancelled) {
+          return;
+        }
+        const box = el.getBoundingClientRect();
+        setCursor({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+        setCursorVisible(true);
+        await sleep(1_200);
+        if (cancelled) {
+          return;
+        }
+        setClickPulse((p) => p + 1);
+        const clickTarget = el.closest<HTMLButtonElement>('button') ?? el;
+        clickTarget.click();
+      }
+
+      // Wait for the expected state change, then linger so the result is visible.
+      const deadline = Date.now() + action.timeoutMs;
+      while (!cancelled && action.waitFor && Date.now() < deadline) {
+        if (action.waitFor(contextRef.current)) {
+          break;
+        }
+        await sleep(300);
+      }
+      await sleep(2_500);
+      if (!cancelled) {
+        advance();
+      }
+    };
+
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, auto, stepIndex, stopAuto]);
 
   if (!open) {
     return null;
@@ -150,6 +321,43 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
         <div className="fixed inset-0 z-40 bg-slate-950/55 pointer-events-none" />
       )}
 
+      {auto && cursor ? (
+        <div
+          className="fixed z-[70] pointer-events-none"
+          style={{
+            left: cursor.x,
+            top: cursor.y,
+            opacity: cursorVisible ? 1 : 0,
+            transition:
+              'left 900ms cubic-bezier(0.4, 0, 0.2, 1), top 900ms cubic-bezier(0.4, 0, 0.2, 1), opacity 300ms',
+          }}
+        >
+          <div className="relative -translate-x-1 -translate-y-1">
+            {clickPulse > 0 ? (
+              <span
+                key={clickPulse}
+                className="absolute -left-4 -top-4 h-9 w-9 rounded-full bg-blue-500/40 animate-ping"
+              />
+            ) : null}
+            <svg
+              width="36"
+              height="36"
+              viewBox="0 0 24 24"
+              className="drop-shadow-[0_2px_5px_rgba(0,0,0,0.5)]"
+              aria-hidden="true"
+            >
+              <path
+                d="m4 4 7.07 17 2.51-7.39L21 11.07z"
+                fill="#1d4ed8"
+                stroke="#ffffff"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+        </div>
+      ) : null}
+
       <div
         className="fixed z-50 w-[380px] max-w-[calc(100vw-24px)] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-4"
         style={{
@@ -164,7 +372,10 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
           </span>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              stopAuto();
+              onClose();
+            }}
             className="ml-auto text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
           >
             {t.onboarding.skip}
@@ -185,20 +396,48 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
               }`}
             />
           ))}
-          <div className="ml-auto flex items-center gap-2">
-            {!isFirst ? (
-              <Button variant="ghost" size="sm" onClick={() => setStepIndex((i) => i - 1)}>
-                {t.onboarding.previous}
+        </div>
+
+        <div className="mt-3 flex items-center gap-2">
+          {auto ? (
+            <>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                {t.onboarding.autoDemoHint}
+              </span>
+              <Button variant="secondary" size="sm" className="ml-auto shrink-0" onClick={stopAuto}>
+                <Square className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.onboarding.autoDemoStop}</span>
               </Button>
-            ) : null}
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => (isLast ? onClose() : setStepIndex((i) => i + 1))}
-            >
-              {isLast ? t.onboarding.finish : t.onboarding.next}
-            </Button>
-          </div>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setStepIndex(0);
+                  setAuto(true);
+                }}
+              >
+                <MousePointerClick className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.onboarding.autoDemo}</span>
+              </Button>
+              <div className="ml-auto flex items-center gap-2">
+                {!isFirst ? (
+                  <Button variant="ghost" size="sm" onClick={() => setStepIndex((i) => i - 1)}>
+                    {t.onboarding.previous}
+                  </Button>
+                ) : null}
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => (isLast ? onClose() : setStepIndex((i) => i + 1))}
+                >
+                  {isLast ? t.onboarding.finish : t.onboarding.next}
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

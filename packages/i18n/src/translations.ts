@@ -225,6 +225,9 @@ export interface TranslationDictionary {
     positionTipBody: string;
     doneTitle: string;
     doneBody: string;
+    autoDemo: string;
+    autoDemoStop: string;
+    autoDemoHint: string;
   };
 }
 
@@ -486,6 +489,10 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       doneTitle: 'Vous savez tout',
       doneBody:
         'Bonus : passez en mode Edit, introduisez une faute et synchronisez — les diagnostics réels remontent en direct. Le rapport complet est dans docs/reports/.',
+      autoDemo: 'Démo automatique',
+      autoDemoStop: 'Arrêter la démo',
+      autoDemoHint:
+        "L'application effectue elle-même chaque action à un rythme lent — suivez le curseur agrandi.",
     },
   },
   en: {
@@ -744,6 +751,10 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       doneTitle: 'You know everything',
       doneBody:
         'Bonus: switch to Edit mode, introduce a mistake and sync — real diagnostics stream back live. The full report lives in docs/reports/.',
+      autoDemo: 'Auto demo',
+      autoDemoStop: 'Stop demo',
+      autoDemoHint:
+        'The app performs each action itself at a slow pace — follow the enlarged cursor.',
     },
   },
 };
