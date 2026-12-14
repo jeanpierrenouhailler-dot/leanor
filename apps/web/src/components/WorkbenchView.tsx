@@ -514,6 +514,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                   size="sm"
                   disabled={!isLeanConnected || !activeDocument}
                   onClick={onQueryProofState}
+                  data-tour="query-proof-state"
                 >
                   <span>{t.actions.queryProofState}</span>
                 </Button>

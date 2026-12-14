@@ -9,6 +9,7 @@ export interface OnboardingContext {
   hasDocument: boolean;
   hasSession: boolean;
   hasDeclarations: boolean;
+  hasInteractiveProof: boolean;
 }
 
 export interface OnboardingTourProps {
@@ -82,9 +83,16 @@ function getAutoAction(stepId: string, context: OnboardingContext): AutoAction |
         timeoutMs: 90_000,
       };
     case 'subexpr':
+      if (context.hasInteractiveProof) {
+        return { selectors: ['[data-tour="proof-state"] [role="button"]'], timeoutMs: 15_000 };
+      }
+      // No goal is displayed at the current position (e.g. the selected
+      // declaration starts before any tactic): query the proof state at the
+      // cursor first, then the follow-up action clicks an underlined term.
       return {
-        selectors: ['[data-tour="proof-state"] [role="button"]'],
-        timeoutMs: 15_000,
+        selectors: ['[data-tour="query-proof-state"]'],
+        waitFor: (c) => c.hasInteractiveProof,
+        timeoutMs: 30_000,
       };
     case 'graph':
       return {

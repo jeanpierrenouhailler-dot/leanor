@@ -752,6 +752,10 @@ export function App() {
           hasDocument: activeDocument !== null,
           hasSession: session !== null,
           hasDeclarations: declarations.length > 0,
+          hasInteractiveProof:
+            proofSnapshot?.goals.some(
+              (g) => Boolean(g.targetTypeNodes) || g.hypotheses.some((h) => Boolean(h.typeNodes)),
+            ) ?? false,
         }}
         t={t}
       />

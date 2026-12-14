@@ -26,6 +26,7 @@ const AutoDemoHarness: React.FC<{
     hasProject: false,
     hasDocument: false,
     hasDeclarations: false,
+    hasInteractiveProof: false,
     ...initial,
   });
   const [rightTab, setRightTab] = useState<'state' | 'flow'>('state');
@@ -110,11 +111,23 @@ const AutoDemoHarness: React.FC<{
 
       <div data-tour="proof-state">
         {ctx.hasSession && ctx.hasDocument ? (
-          <span role="button" onClick={click('subexpr-term', () => undefined)}>
-            hP
-          </span>
+          ctx.hasInteractiveProof ? (
+            <span role="button" onClick={click('subexpr-term', () => undefined)}>
+              hP
+            </span>
+          ) : null
         ) : null}
       </div>
+
+      <button
+        data-tour="query-proof-state"
+        onClick={click('query-proof-state', () => {
+          // Querying at the cursor returns a goal with interactive terms.
+          setTimeout(() => setCtx((c) => ({ ...c, hasInteractiveProof: true })), 600);
+        })}
+      >
+        Interroger état de preuve
+      </button>
 
       <div data-tour="proof-graph">
         <button
@@ -196,6 +209,8 @@ describe('OnboardingTour auto demo', () => {
     // The entry file has no symbols: the declarations step opens Basic.lean.
     expect(clicks).toContain('file-basic');
     expect(clicks).toContain('decl-1');
+    // No goal displayed after the selection: query state, then click a term.
+    expect(clicks).toContain('query-proof-state');
     expect(clicks).toContain('subexpr-term');
     expect(clicks).toContain('graph-tab');
     expect(clicks).not.toContain('open-demo');
@@ -217,6 +232,7 @@ describe('OnboardingTour auto demo', () => {
     expect(clicks).not.toContain('connect');
     expect(clicks).toContain('file-basic');
     expect(clicks).toContain('decl-1');
+    expect(clicks).toContain('subexpr-term');
     expect(clicks).toContain('graph-tab');
   });
 
@@ -229,6 +245,7 @@ describe('OnboardingTour auto demo', () => {
           hasProject: true,
           hasDocument: true,
           hasDeclarations: true,
+          hasInteractiveProof: true,
           connectionState: 'connected',
         }}
         onClicked={(id) => clicks.push(id)}
@@ -241,6 +258,8 @@ describe('OnboardingTour auto demo', () => {
     expect(clicks).not.toContain('connect');
     expect(clicks).not.toContain('open-demo');
     expect(clicks).not.toContain('file-basic');
+    expect(clicks).not.toContain('query-proof-state');
+    expect(clicks).toContain('subexpr-term');
     expect(clicks).toContain('decl-1');
     expect(screen.getByText(t.onboarding.doneTitle)).toBeInTheDocument();
   });
