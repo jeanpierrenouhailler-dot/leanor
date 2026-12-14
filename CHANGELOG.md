@@ -3,9 +3,21 @@
 Toutes les évolutions notables de Lean Visual Lab sont documentées ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le projet n'a pas encore de versionnement sémantique publié (développement continu sur `main`, phases de spécification `docs/specifications/`).
 
+## [Non publié] — Bibliothèque Mathlib (catalogue + projet à la demande)
+
+### Ajouté
+
+- **Page « Bibliothèque »** (nouvelle entrée de navigation, FR/EN) : catalogue curaté de théorèmes Mathlib réels, classés par domaine (algèbre, arithmétique, analyse, logique, ensembles, topologie) et présentés en **accordéon** — énoncé exact, exemple d'utilisation exécutable et description pédagogique bilingue pour chaque théorème.
+- **Projet Mathlib à la demande** (`services/lean-bridge/src/mathlib.ts`) : `MathlibProjectManager` crée un projet isolé `mathlib-demo` dans l'espace de travail utilisateur (`LEAN_WORKSPACE_ROOT`, résolu côté Tauri vers `~/.local/share/LeanVisualLab/workspace`, hors du dépôt) — épinglage de la toolchain Mathlib (fetch GitHub), `lake update`, `lake exe cache get`, `lake build` en tâche de fond avec progression dans les journaux ; garde stricte du chemin dans les racines autorisées (`MATHLIB_ROOT_NOT_ALLOWED`, 403), refus de job concurrent (409), erreur honnête sans racine configurée (400).
+- **Endpoints `/api/bridge/mathlib/*`** : `GET /mathlib/status` (état, chemin isolé, toolchain, progression, dernière erreur) et `POST /mathlib/setup` (202, derrière le jeton Bearer) ; correction d'un bug réel : `startSetup` étant asynchrone, les erreurs de validation étaient avalées en rejet non géré au lieu de renvoyer 400/403/409.
+- **Rapatriement vérifié** : bouton « Rapatrier dans l'éditeur » par théorème — bascule vers l'atelier, ouverture du projet `mathlib-demo` (flux de confiance existant si nécessaire), insertion du `#check` + exemple avec en-tête `import Mathlib` idempotent, puis synchronisation : le vrai Lean + Mathlib vérifie le code (diagnostics réels, aucune invention).
+- **Infobulles dédiées** sur tous les contrôles de la bibliothèque (aperçu, statut, chemin isolé, toolchain, accordéon, import) FR/EN.
+- **Tests** : frontend (contenu du catalogue, accordéon, désactivation sans Mathlib, appel d'import, erreurs) et bridge (401 sans jeton, statuts `not_created`/`ready`, 403 hors racines autorisées, 400 sans racine — sans lancer de téléchargement).
+
 ## [Non publié] — Assistant pédagogique IA (OpenRouter, modèles gratuits)
 
 ### Ajouté
+
 - **Client OpenRouter côté bridge** (`services/lean-bridge/src/openRouter.ts`) : liste dynamique des modèles gratuits (`GET /models` filtré sur prix d'entrée/sortie nuls, cache 10 min, repli hors-ligne sur liste statique), garde-fou `:free` (aucun modèle payant n'est jamais appelé), explication pédagogique via `chat/completions` avec prompt système imposant l'honnêteté (l'IA n'explique pas, ne vérifie jamais ; Lean 4 reste la seule autorité formelle).
 - **Endpoints `/api/bridge/ai/*`** : `GET /ai/status` (configuré, modèle, liste des modèles gratuits — ne renvoie jamais la clé), `POST /ai/config` (clé + modèle, validation stricte, mémoire du bridge uniquement — jamais écrit sur disque, clé masquée dans les journaux), `POST /ai/explain` (contexte de preuve borné : but, hypothèses, ligne de tactique, question ; retourne une `Explanation` d'origine `ai-proposal`, `isFormalProof: false`).
 - **UI Réglages** : section « Assistant pédagogique (IA OpenRouter) » — statut, champ clé (type password), sélecteur du modèle gratuit alimenté par la liste live, sauvegarde ; FR/EN.
@@ -20,6 +32,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le proj
 ## [Phase 3] — 2026-12-14
 
 ### Ajouté
+
 - **Résolution réelle des dépendances Lean** (`services/lean-bridge`) : les constantes et théorèmes référencés sur les lignes de tactique sont résolus via `textDocument/definition` + `textDocument/hover`, classés (`theorem`, `lemma`, `definition`, `axiom`) avec noms de modules Lean propres, marqués `origin: 'lean-lsp'` ; aucune entrée inventée quand le LSP ne renvoie rien. Affichage « Dépendances Lean résolues » dans le visualiseur.
 - **Arbre de buts par `mvarId`/case** (`packages/proof-model`) : `ProofGoalBranch` avec filiation parent-enfant (`parentGoalKey`), index de naissance/fermeture par étape (`bornAtStepIndex`, `closedAtStepIndex`), types d'arêtes typés (`linear`, `branch-spawn`, `branch-continue`, `branch-close`), repli `case:<userName>` et continuité linéaire pour les buts anonymes.
 - **Visualiseur d'arbre interactif** : affichage de l'arbre de sous-buts imbriqué dans `ProofTreeGraph` / `ProofFlowVisualizer`, clic sur une branche pour rejoindre son étape et inspecter le but correspondant.
@@ -31,12 +44,14 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le proj
 - **Onboarding** : l'étape « Graphe de preuve » clique désormais aussi une branche après la bascule vers l'arbre (démo automatique state-aware) ; textes FR/EN mis à jour.
 
 ### Validé (machine locale, Lean 4.36.0 + Rust/Tauri)
+
 - Typecheck, Prettier, 37 tests unitaires/sécurité/frontend, 3 tests d'intégration contre le vrai LSP (arbre ramifié fidèle : branches `left` fermée à l'étape 1, `right` à l'étape 2, `maxBranchWidth` 2).
 - `build:bridge` + build desktop Tauri (installateurs DEB/RPM/AppImage/pacman régénérés).
 
 ## [Phase 2] — 2026-12-14
 
 ### Ajouté
+
 - **Symboles de document autoritatifs** : `POST /api/bridge/document-symbols` via `textDocument/documentSymbol` (aucune devine syntaxique côté client) ; contour « Déclarations du fichier » dans l'atelier.
 - **Inspection de sous-expressions** : `POST /api/bridge/subexpr-info` via Lean RPC `infoToInteractive` (repli `textDocument/hover`) ; arbres `CodeWithInfos` préservés (`diffStatus`, `subexprPos`, `rpcInfo`) sur buts et hypothèses ; fiche au clic/survol d'un terme souligné.
 - **Diffs de contexte par étape** (`StepContextDiff`) : hypothèses ajoutées/supprimées et deltas de buts calculés uniquement depuis les instantanés Lean.
@@ -46,6 +61,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le proj
 - **Empaquetage Desktop Tauri 2** : bundle `dist-bridge/lean-bridge.cjs` + ressources `phase0-demo` embarqués, repli vers `resource_dir()` en mode packagé ; installateurs DEB / RPM / AppImage / pacman générés.
 
 ### Corrigé
+
 - Sélection d'un théorème : but réel affiché immédiatement (parcours des étapes de la chronologie jusqu'à un but disponible) et curseur positionné sur la première tactique.
 - Extraction des lignes de tactique : exclusion des signatures et des en-têtes `:= by` seuls.
 - Repeuplement des déclarations après indexation LSP (`selectFile` réessaie ~9 s).
@@ -54,6 +70,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le proj
 ## [Phase 1] — 2026-12-14
 
 ### Ajouté
+
 - **Chronologie de preuve interactive** (`ProofFlowVisualizer`) : étapes de tactiques avec contrôles de lecture et synchronisation du curseur, vue Hypothèses → But par étape ; mode hors-ligne honnête (exemple statique `implication_demo`, `isFormalProof: false`).
 - **Cycle de vie Lean RPC complet** : sessions `$/lean/rpc/connect` avec keep-alive (15 s) et libération explicite ; suivi `$/lean/fileProgress` diffusé en temps réel.
 - **Extraction multi-positions** `POST /api/bridge/proof-timeline` (25 positions max) produisant `ProofTimeline`.
@@ -62,11 +79,13 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le proj
 - **Shell Desktop Tauri 2** fonctionnel sur Linux (webview joignant le bridge local).
 
 ### Corrigé
+
 - Attente de stabilisation des diagnostics LSP avant résolution de `waitForDiagnostics`.
 
 ## [Phase 0] — 2026-12-13
 
 ### Ajouté
+
 - Initialisation du monorepo (Vite, React, TypeScript, Tailwind 4, Vitest) et de la fondation Lean Visual Lab.
 - **Lean Bridge** (`services/lean-bridge`) : serveur Express + WebSocket autonome (port `43120`), gestion des sessions LSP `lean --server`, API `/api/bridge/*` avec authentification Bearer, contrôle d'origine et confinement de chemins (`LEAN_WORKSPACE_ROOT`).
 - Modèle de données de preuve partagé (`packages/proof-model`) et règle d'autorité formelle Lean 4 tracée par origine.

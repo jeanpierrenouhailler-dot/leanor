@@ -25,11 +25,14 @@ import {
   LeanBridgeClient,
   type BridgeLogRecord,
   type AiStatusResponse,
+  type MathlibStatusResponse,
 } from './bridgeClient';
 import { FeasibilityView } from './components/FeasibilityView';
 import { SettingsModal } from './components/SettingsModal';
 import { OnboardingTour } from './components/OnboardingTour';
 import { DocsView } from './components/DocsView';
+import { MathlibLibraryView } from './components/MathlibLibraryView';
+import { type MathlibCatalogEntry } from './mathlibCatalog';
 import { TopHeader, type ActivePage } from './components/TopHeader';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { WorkbenchView } from './components/WorkbenchView';
@@ -156,6 +159,12 @@ export function App() {
   const [isInspectingSubexpr, setIsInspectingSubexpr] = useState(false);
   const [subexprUnavailable, setSubexprUnavailable] = useState(false);
   const [isFileProcessing, setIsFileProcessing] = useState(false);
+
+  const [mathlibStatus, setMathlibStatus] = useState<MathlibStatusResponse | null>(null);
+  const [importingId, setImportingId] = useState<string | null>(null);
+  const [pendingMathlibImport, setPendingMathlibImport] = useState<MathlibCatalogEntry | null>(
+    null,
+  );
   const [verification, setVerification] = useState<VerificationResult | null>(null);
   const [logs, setLogs] = useState<BridgeLogRecord[]>([]);
 
@@ -584,41 +593,132 @@ export function App() {
     }
   }, [activeDocument, bridge, environment, refreshLogs, session]);
 
+  const syncDocumentContent = useCallback(
+    async (content: string) => {
+      if (!session || !activeDocument) {
+        return;
+      }
+      const nextVersion = activeDocument.version + 1;
+      try {
+        const res = await bridge.updateDocument(
+          session.id,
+          activeDocument.relativePath,
+          content,
+          nextVersion,
+        );
+        setActiveDocument(res.document);
+        setDiagnostics(res.diagnostics);
+        setVerification(res.verification);
+        const proof = await bridge.getProofState(
+          session.id,
+          activeDocument.relativePath,
+          cursorPos.line,
+          cursorPos.character,
+        );
+        setProofSnapshot(proof.snapshot);
+        setInspectedSubexpr(null);
+        setSubexprUnavailable(false);
+        try {
+          const symbols = await bridge.getDocumentSymbols(session.id, activeDocument.relativePath);
+          setDeclarations(symbols);
+        } catch {
+          // Keep previous outline if file temporarily has syntax errors
+        }
+        await refreshLogs();
+      } catch (err) {
+        setConnectionError(err instanceof Error ? err.message : 'Failed to sync document');
+      }
+    },
+    [activeDocument, bridge, cursorPos, refreshLogs, session],
+  );
+
   const handleSyncDocument = useCallback(async () => {
-    if (!session || !activeDocument) {
+    await syncDocumentContent(editorContent);
+  }, [editorContent, syncDocumentContent]);
+
+  const refreshMathlibStatus = useCallback(async () => {
+    try {
+      setMathlibStatus(await bridge.getMathlibStatus());
+    } catch {
+      setMathlibStatus(null);
+    }
+  }, [bridge]);
+
+  useEffect(() => {
+    if (activePage !== 'library') {
       return;
     }
-    const nextVersion = activeDocument.version + 1;
+    void refreshMathlibStatus();
+    const timer = window.setInterval(() => void refreshMathlibStatus(), 3000);
+    return () => window.clearInterval(timer);
+  }, [activePage, refreshMathlibStatus]);
+
+  const handleInstallMathlib = useCallback(async () => {
     try {
-      const res = await bridge.updateDocument(
-        session.id,
-        activeDocument.relativePath,
-        editorContent,
-        nextVersion,
-      );
-      setActiveDocument(res.document);
-      setDiagnostics(res.diagnostics);
-      setVerification(res.verification);
-      const proof = await bridge.getProofState(
-        session.id,
-        activeDocument.relativePath,
-        cursorPos.line,
-        cursorPos.character,
-      );
-      setProofSnapshot(proof.snapshot);
-      setInspectedSubexpr(null);
-      setSubexprUnavailable(false);
-      try {
-        const symbols = await bridge.getDocumentSymbols(session.id, activeDocument.relativePath);
-        setDeclarations(symbols);
-      } catch {
-        // Keep previous outline if file temporarily has syntax errors
-      }
-      await refreshLogs();
+      const res = await bridge.startMathlibSetup();
+      setMathlibStatus(res);
     } catch (err) {
-      setConnectionError(err instanceof Error ? err.message : 'Failed to sync document');
+      setConnectionError(err instanceof Error ? err.message : 'Unable to start Mathlib setup');
     }
-  }, [activeDocument, bridge, cursorPos, editorContent, refreshLogs, session]);
+  }, [bridge]);
+
+  const insertMathlibSnippet = (content: string, entry: MathlibCatalogEntry) => {
+    const lines = content.split('\n');
+    if (!lines.some((l) => l.trim() === 'import Mathlib')) {
+      lines.unshift('import Mathlib');
+    }
+    return `${lines.join('\n')}\n-- Mathlib : ${entry.id}\n#check @${entry.id}\n${entry.example}\n`;
+  };
+
+  const handleImportMathlib = useCallback(
+    async (entry: MathlibCatalogEntry) => {
+      if (mathlibStatus?.state !== 'ready' || !mathlibStatus.projectPath) {
+        return;
+      }
+      setImportingId(entry.id);
+      try {
+        setActivePage('workbench');
+        if (project?.rootPath !== mathlibStatus.projectPath) {
+          setPendingMathlibImport(entry);
+          await handleInspectExternalProject(mathlibStatus.projectPath);
+        } else if (activeDocument) {
+          const next = insertMathlibSnippet(editorContent, entry);
+          setEditorContent(next);
+          setActiveDocument((prev) => (prev ? { ...prev, isDirty: true } : prev));
+          await syncDocumentContent(next);
+        }
+      } finally {
+        setImportingId(null);
+      }
+    },
+    [
+      activeDocument,
+      editorContent,
+      handleInspectExternalProject,
+      mathlibStatus,
+      project,
+      syncDocumentContent,
+    ],
+  );
+
+  // Once the mathlib-demo project has been inspected (including the trust
+  // flow) and a document is open, insert the pending theorem and verify it.
+  useEffect(() => {
+    if (!pendingMathlibImport || !activeDocument || !project || !mathlibStatus) {
+      return;
+    }
+    if (project.rootPath !== mathlibStatus.projectPath) {
+      return;
+    }
+    const entry = pendingMathlibImport;
+    setPendingMathlibImport(null);
+    setImportingId(entry.id);
+    const next = insertMathlibSnippet(editorContent, entry);
+    setEditorContent(next);
+    setActiveDocument((prev) => (prev ? { ...prev, isDirty: true } : prev));
+    void syncDocumentContent(next).finally(() => setImportingId(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingMathlibImport, activeDocument, project, mathlibStatus]);
 
   const handleResetDocument = useCallback(async () => {
     if (!project || !activeDocument) {
@@ -973,6 +1073,17 @@ export function App() {
         {activePage === 'architecture' ? <FeasibilityView t={t} /> : null}
 
         {activePage === 'docs' ? <DocsView t={t} /> : null}
+
+        {activePage === 'library' ? (
+          <MathlibLibraryView
+            status={mathlibStatus}
+            importingId={importingId}
+            onInstall={() => void handleInstallMathlib()}
+            onImport={(entry) => void handleImportMathlib(entry)}
+            t={t}
+            locale={locale}
+          />
+        ) : null}
       </div>
 
       <SettingsModal

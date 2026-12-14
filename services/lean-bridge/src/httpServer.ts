@@ -3,6 +3,7 @@ import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { BridgeSecurityError, isOriginAllowed, SessionTokenManager } from './security';
 import { isOpenRouterFreeModelId, OpenRouterClient, OpenRouterError } from './openRouter';
+import { MathlibProjectManager, MathlibSetupError } from './mathlib';
 import type { LocalLeanBridgeService } from './bridgeService';
 import type { BridgeConfig } from './types';
 
@@ -10,6 +11,8 @@ export interface CreateBridgeServerOptions {
   service: LocalLeanBridgeService;
   config: BridgeConfig;
   tokenManager?: SessionTokenManager;
+  /** User workspace root for on-demand Mathlib projects (LEAN_WORKSPACE_ROOT). */
+  mathlibWorkspaceRoot?: string | null;
 }
 
 export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
@@ -23,6 +26,11 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
     apiKey: config.openRouterApiKey ?? null,
     model: config.openRouterModel ?? null,
   });
+  const mathlibManager = new MathlibProjectManager(
+    options.mathlibWorkspaceRoot ?? null,
+    config.allowedRoots,
+    (level, message) => service.appendLog(level, 'process', message),
+  );
 
   router.use(express.json({ limit: '1mb' }));
 
@@ -419,6 +427,29 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
 
   router.get('/logs', (_req: Request, res: Response) => {
     res.json({ logs: service.getLogs(100) });
+  });
+
+  // ── Mathlib library (on-demand isolated project in the user workspace) ───
+  router.get('/mathlib/status', (_req: Request, res: Response) => {
+    res.json(mathlibManager.getStatus());
+  });
+
+  router.post('/mathlib/setup', (_req: Request, res: Response, next: NextFunction) => {
+    // startSetup validates synchronously-then schedules the background job;
+    // rejection must map to an HTTP error, never an unhandled rejection.
+    mathlibManager
+      .startSetup()
+      .then(() => {
+        // The job runs in the background: progress goes to /logs and /mathlib/status.
+        res.status(202).json({ started: true, status: mathlibManager.getStatus() });
+      })
+      .catch((err: unknown) => {
+        if (err instanceof MathlibSetupError) {
+          res.status(err.httpStatus).json({ error: err.code, message: err.message });
+          return;
+        }
+        next(err);
+      });
   });
 
   // ── Pedagogical AI assistant (OpenRouter, free models only) ──────────────

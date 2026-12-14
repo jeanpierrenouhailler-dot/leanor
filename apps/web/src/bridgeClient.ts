@@ -31,6 +31,18 @@ export interface AiStatusResponse {
   models: AiFreeModel[];
 }
 
+export interface MathlibStatusResponse {
+  workspaceRoot: string | null;
+  projectPath: string | null;
+  exists: boolean;
+  hasMathlibDep: boolean;
+  toolchain: string | null;
+  state: 'not_created' | 'ready' | 'error';
+  busy: boolean;
+  step: string | null;
+  lastError: string | null;
+}
+
 export interface AiExplainRequest {
   language: 'fr' | 'en';
   theoremName: string | null;
@@ -300,6 +312,18 @@ export class LeanBridgeClient {
 
   public async getAiStatus(): Promise<AiStatusResponse> {
     return this.request<AiStatusResponse>('/ai/status', { method: 'GET' });
+  }
+
+  public async getMathlibStatus(): Promise<MathlibStatusResponse> {
+    return this.request<MathlibStatusResponse>('/mathlib/status', { method: 'GET' });
+  }
+
+  public async startMathlibSetup(): Promise<MathlibStatusResponse> {
+    const res = await this.request<{ started: boolean; status: MathlibStatusResponse }>(
+      '/mathlib/setup',
+      { method: 'POST' },
+    );
+    return res.status;
   }
 
   public async configureAi(apiKey: string | null, model: string | null): Promise<void> {

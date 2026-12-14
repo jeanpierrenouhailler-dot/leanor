@@ -32,6 +32,18 @@ fn get_bridge_status(state: tauri::State<'_, BridgeProcessState>) -> DesktopBrid
 
 const BRIDGE_RELATIVE_ENTRY: &str = "services/lean-bridge/src/cli.ts";
 
+/// Per-user directory allowed as an additional bridge root (LEAN_WORKSPACE_ROOT).
+/// Mathlib projects installed on demand live there, outside the repository.
+fn resolve_user_workspace_root() -> Option<PathBuf> {
+    if let Some(explicit) = std::env::var_os("LEAN_VISUAL_LAB_WORKSPACE") {
+        return Some(PathBuf::from(explicit));
+    }
+    let home = std::env::var_os("HOME")?;
+    let mut dir = PathBuf::from(home);
+    dir.push(".local/share/LeanVisualLab/workspace");
+    Some(dir)
+}
+
 fn find_project_root_from(start: &Path) -> Option<PathBuf> {
     start
         .ancestors()
@@ -63,6 +75,10 @@ fn resolve_project_root() -> Option<PathBuf> {
 }
 
 fn spawn_local_bridge(port: u16, resource_dir: Option<&Path>) -> Option<Child> {
+    let user_workspace = resolve_user_workspace_root();
+    if let Some(dir) = &user_workspace {
+        let _ = std::fs::create_dir_all(dir);
+    }
     if let Some(project_root) = resolve_project_root() {
         let bridge_entry = project_root.join(BRIDGE_RELATIVE_ENTRY);
 
@@ -73,8 +89,6 @@ fn spawn_local_bridge(port: u16, resource_dir: Option<&Path>) -> Option<Child> {
             .current_dir(&project_root)
             .env("LEAN_BRIDGE_HOST", "127.0.0.1")
             .env("LEAN_BRIDGE_PORT", port.to_string())
-            // The desktop webview origin is not a loopback host: allow the Tauri
-            // origin variants so its fetch/WebSocket calls pass the CORS check.
             .env(
                 "LEAN_BRIDGE_ALLOWED_ORIGINS",
                 "http://tauri.localhost,https://tauri.localhost,tauri://localhost",
@@ -82,6 +96,9 @@ fn spawn_local_bridge(port: u16, resource_dir: Option<&Path>) -> Option<Child> {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
+        if let Some(dir) = &user_workspace {
+            cmd.env("LEAN_WORKSPACE_ROOT", dir);
+        }
 
         return cmd.spawn().ok();
     }
@@ -104,6 +121,9 @@ fn spawn_local_bridge(port: u16, resource_dir: Option<&Path>) -> Option<Child> {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
+        if let Some(dir) = &user_workspace {
+            cmd.env("LEAN_WORKSPACE_ROOT", dir);
+        }
 
         return cmd.spawn().ok();
     }

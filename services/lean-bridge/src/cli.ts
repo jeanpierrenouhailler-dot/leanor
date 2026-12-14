@@ -41,6 +41,7 @@ function loadCliConfig(): BridgeConfig {
     tokenTtlMs: 30 * 60 * 1000,
     openRouterApiKey: process.env.OPENROUTER_API_KEY?.trim() || null,
     openRouterModel: process.env.OPENROUTER_MODEL?.trim() || null,
+    mathlibWorkspaceRoot: workspaceRoot ? path.resolve(workspaceRoot) : null,
   };
 }
 
@@ -49,7 +50,12 @@ async function main() {
   const demoProjectPath = path.resolve(resolveDemoRoot(), 'phase0-demo');
   const service = new LocalLeanBridgeService({ config, demoProjectPath });
   const tokenManager = new SessionTokenManager(config.tokenTtlMs);
-  const { router } = createLeanBridgeRouter({ service, config, tokenManager });
+  const { router } = createLeanBridgeRouter({
+    service,
+    config,
+    tokenManager,
+    mathlibWorkspaceRoot: config.mathlibWorkspaceRoot ?? null,
+  });
 
   const app = express();
   app.use('/api/bridge', router);

@@ -1,6 +1,6 @@
 # CONTEXT — Lean Visual Lab
 
-Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : 2026-12-14, état **Phase 3 terminée**.
+Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : 2026-12-14, état **Phase 3 terminée + bibliothèque Mathlib**.
 
 ## 1. Qu'est-ce que ce projet ?
 
@@ -27,14 +27,14 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 
 ## 3. État d'avancement
 
-| Phase | Périmètre | État |
-| --- | --- | --- |
-| 0 | Fondation technique, Lean Bridge, validation LSP | ✅ Terminée |
-| 1 | Visualisation interactive, cycle RPC, workspace trust, WebSocket temps réel | ✅ Terminée |
-| 2 | Symboles de document, inspection de sous-expressions, diffs d'étapes, arbre de preuve ramifié, onboarding | ✅ Terminée |
-| 3 | Résolution réelle des dépendances Lean, arbre de buts par `mvarId`/case, branches interactives | ✅ Terminée |
+| Phase | Périmètre                                                                                                 | État        |
+| ----- | --------------------------------------------------------------------------------------------------------- | ----------- |
+| 0     | Fondation technique, Lean Bridge, validation LSP                                                          | ✅ Terminée |
+| 1     | Visualisation interactive, cycle RPC, workspace trust, WebSocket temps réel                               | ✅ Terminée |
+| 2     | Symboles de document, inspection de sous-expressions, diffs d'étapes, arbre de preuve ramifié, onboarding | ✅ Terminée |
+| 3     | Résolution réelle des dépendances Lean, arbre de buts par `mvarId`/case, branches interactives            | ✅ Terminée |
 
-Au-delà : aucune spécification PHASE_4+ n'existe encore. L'**assistant pédagogique IA (OpenRouter, modèles gratuits `:free` uniquement)** est intégré (bridge `/ai/*`, réglages, panneau atelier) sous la règle d'autorité : sortie toujours `origin: 'ai-proposal'`, `isFormalProof: false`, clé API en mémoire du bridge uniquement. Chantier reporté restant : intégration dédiée des widgets `ProofWidgets4`.
+Au-delà : aucune spécification PHASE_4+ n'existe encore. L'**assistant pédagogique IA (OpenRouter, modèles gratuits `:free` uniquement)** est intégré (bridge `/ai/*`, réglages, panneau atelier) sous la règle d'autorité : sortie toujours `origin: 'ai-proposal'`, `isFormalProof: false`, clé API en mémoire du bridge uniquement. La **bibliothèque Mathlib** est intégrée : page « Bibliothèque » avec catalogue curaté en accordéon, projet isolé `mathlib-demo` créé à la demande dans `LEAN_WORKSPACE_ROOT` (`~/.local/share/LeanVisualLab/workspace`, ~2 Go, hors dépôt) via `/mathlib/status` + `/mathlib/setup`, rapatriement d'un théorème dans l'éditeur suivi d'une vérification réelle par Lean + Mathlib. Chantier reporté restant : intégration dédiée des widgets `ProofWidgets4`.
 
 ## 4. Workflow de développement (agent cloud + machine locale)
 

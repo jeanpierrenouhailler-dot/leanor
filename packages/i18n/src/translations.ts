@@ -21,6 +21,7 @@ export interface TranslationDictionary {
     workbench: string;
     architecture: string;
     documentation: string;
+    library: string;
     settings: string;
   };
   actions: {
@@ -301,6 +302,25 @@ export interface TranslationDictionary {
   };
   glossary: GlossaryEntry[];
   encyclopedia: EncyclopediaSection[];
+  library: {
+    title: string;
+    subtitle: string;
+    statusTitle: string;
+    stateReady: string;
+    stateBusy: string;
+    stateError: string;
+    stateNotCreated: string;
+    stateUnknown: string;
+    installButton: string;
+    installHint: string;
+    errorPrefix: string;
+    pathLabel: string;
+    toolchainLabel: string;
+    needMathlib: string;
+    domainsLabel: string;
+    theoremsLabel: string;
+    importButton: string;
+  };
   tooltips: { [key: string]: string };
 }
 
@@ -313,6 +333,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       workbench: 'Espace de travail',
       architecture: 'Faisabilité & Protocole',
       documentation: 'Documentation',
+      library: 'Bibliothèque',
       settings: 'Paramètres',
     },
     actions: {
@@ -822,7 +843,39 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         ],
       },
     ],
+    library: {
+      title: 'Bibliothèque Mathlib',
+      subtitle:
+        'Mathlib est la grande bibliothèque mathématique communautaire de Lean : des milliers de théorèmes vérifiés. Parcourez le catalogue par domaine, puis rapatriez un théorème dans le projet isolé mathlib-demo : le vrai moteur Lean, avec Mathlib, le vérifie réellement.',
+      statusTitle: 'Projet Mathlib (mathlib-demo)',
+      stateReady: 'Mathlib prêt',
+      stateBusy: 'Installation en cours',
+      stateError: "Échec de l'installation",
+      stateNotCreated: 'Mathlib non installé',
+      stateUnknown: 'État inconnu (bridge injoignable)',
+      installButton: 'Installer Mathlib (~2 Go, une seule fois)',
+      installHint:
+        "Téléchargement en cours (jusqu'à ~2 Go, une seule fois). La progression détaillée s'affiche dans l'onglet « Journaux techniques » de l'atelier.",
+      errorPrefix: 'Échec',
+      pathLabel: 'Projet isolé',
+      toolchainLabel: 'Toolchain',
+      needMathlib:
+        "Sans Mathlib installé, les théorèmes ci-dessous s'affichent, mais Lean ne peut pas encore les vérifier : installez la bibliothèque (une seule fois) pour rendre le rapatriement vérifiable.",
+      domainsLabel: 'domaines',
+      theoremsLabel: 'théorèmes',
+      importButton: "Rapatrier dans l'éditeur",
+    },
     tooltips: {
+      libOverview:
+        'Catalogue curaté de théorèmes Mathlib réels, classés par domaine. Chaque théorème peut être rapatrié dans le projet mathlib-demo.',
+      libStatus:
+        "État du projet mathlib-demo dans votre espace de travail personnel. L'installation télécharge Mathlib une seule fois (~2 Go).",
+      libPath:
+        'Emplacement du projet isolé, en dehors du dépôt : vos fichiers personnels ne sont jamais touchés.',
+      libToolchain: "Version exacte de Lean exigée par Mathlib ; elan l'installe automatiquement.",
+      libImport:
+        "Insère l'énoncé et un exemple d'utilisation du théorème dans l'éditeur du projet mathlib-demo, puis lance la synchronisation : Lean vérifie réellement le code.",
+      libAccordion: 'Ouvre ou referme ce domaine du catalogue.',
       welcomeEnv:
         'Outils détectés sur votre machine par le vrai bridge : elan (versions de Lean), lean (le compilateur), lake (le gestionnaire de projet).',
       welcomeRefresh:
@@ -926,6 +979,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       tbTour: 'Rejoue la visite guidée : parcours commenté, avec démo automatique des actions.',
       tbSettings: 'Ouvre les paramètres : langue, thème, bridge, assistant IA.',
       tbLocale: 'Bascule de langue FR/EN.',
+      navLibrary:
+        'Bibliothèque Mathlib : catalogue de théorèmes réels à rapatrier et vérifier par Lean.',
     },
   },
   en: {
@@ -936,6 +991,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       workbench: 'Workbench',
       architecture: 'Feasibility & Protocol',
       documentation: 'Documentation',
+      library: 'Library',
       settings: 'Settings',
     },
     actions: {
@@ -1444,7 +1500,39 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         ],
       },
     ],
+    library: {
+      title: 'Mathlib library',
+      subtitle:
+        "Mathlib is Lean's large community mathematical library: thousands of verified theorems. Browse the catalog by domain, then import a theorem into the isolated mathlib-demo project: the real Lean engine, with Mathlib, actually verifies it.",
+      statusTitle: 'Mathlib project (mathlib-demo)',
+      stateReady: 'Mathlib ready',
+      stateBusy: 'Installation in progress',
+      stateError: 'Installation failed',
+      stateNotCreated: 'Mathlib not installed',
+      stateUnknown: 'Unknown state (bridge unreachable)',
+      installButton: 'Install Mathlib (~2 GB, once)',
+      installHint:
+        'Download in progress (up to ~2 GB, once). Detailed progress appears in the workbench\'s "Technical logs" tab.',
+      errorPrefix: 'Failure',
+      pathLabel: 'Isolated project',
+      toolchainLabel: 'Toolchain',
+      needMathlib:
+        'Without Mathlib installed, the theorems below are displayed but Lean cannot verify them yet: install the library (once) to make imports verifiable.',
+      domainsLabel: 'domains',
+      theoremsLabel: 'theorems',
+      importButton: 'Import into the editor',
+    },
     tooltips: {
+      libOverview:
+        'Curated catalog of real Mathlib theorems, grouped by domain. Each theorem can be imported into the mathlib-demo project.',
+      libStatus:
+        'State of the mathlib-demo project in your personal workspace. Installation downloads Mathlib once (~2 GB).',
+      libPath:
+        'Location of the isolated project, outside the repository: your personal files are never touched.',
+      libToolchain: 'The exact Lean version required by Mathlib; elan installs it automatically.',
+      libImport:
+        'Inserts the theorem statement and a usage example into the mathlib-demo editor, then syncs: Lean actually verifies the code.',
+      libAccordion: 'Opens or closes this catalog domain.',
       welcomeEnv:
         'Tools detected on your machine by the real bridge: elan (Lean versions), lean (the compiler), lake (the project manager).',
       welcomeRefresh: 'Re-runs real binary detection and shows installed versions.',
@@ -1540,6 +1628,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       tbTour: 'Replays the guided tour: commented walkthrough with automatic demo of the actions.',
       tbSettings: 'Opens settings: language, theme, bridge, AI assistant.',
       tbLocale: 'FR/EN language switch.',
+      navLibrary: 'Mathlib library: catalog of real theorems to import and verify with Lean.',
     },
   },
 };
