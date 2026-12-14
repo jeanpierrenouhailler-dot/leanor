@@ -45,7 +45,8 @@ function getAutoAction(stepId: string, context: OnboardingContext): AutoAction |
     case 'demo':
       if (context.hasProject && context.hasDocument) {
         // Connecting already opened the demo project: just bring the workbench up.
-        return { selectors: ['[data-tour="nav-workbench"] button'], timeoutMs: 8_000 };
+        // The anchor sits directly on the nav button.
+        return { selectors: ['[data-tour="nav-workbench"]'], timeoutMs: 8_000 };
       }
       if (context.hasProject) {
         // Project open but no document selected yet: pick the first file.
@@ -284,7 +285,8 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
           return;
         }
         setClickPulse((p) => p + 1);
-        const clickTarget = el.closest<HTMLButtonElement>('button') ?? el;
+        // The anchor may be the interactive element itself or a wrapper around it.
+        const clickTarget = el.closest<HTMLElement>('button, [role="button"]') ?? el;
         clickTarget.click();
 
         // Wait for the expected state change, then linger so the result is visible.

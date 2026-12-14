@@ -56,9 +56,9 @@ const AutoDemoHarness: React.FC<{
         </button>
       </div>
 
-      <div data-tour="nav-workbench">
-        <button onClick={click('nav-workbench', () => undefined)}>Espace de travail</button>
-      </div>
+      <button data-tour="nav-workbench" onClick={click('nav-workbench', () => undefined)}>
+        Espace de travail
+      </button>
 
       {ctx.hasProject ? (
         <div data-tour="project-panel">
