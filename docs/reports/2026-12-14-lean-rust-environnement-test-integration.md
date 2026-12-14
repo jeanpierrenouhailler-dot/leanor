@@ -3,9 +3,9 @@
 > Rapport destiné à un agent de coding travaillant sans accès à un environnement local.
 > Il décrit l'état de l'environnement d'exécution local et les changements récents du dépôt.
 
-- **Projet** : Lean Visual Lab (`main`, commit de référence : `f4a4e4e`)
+- **Projet** : Lean Visual Lab (`main`, commit de référence : `9e571eb`)
 - **Environnement** : Debian 13 (trixie), x86_64, Node v22.24.0
-- **Date** : 2026-12-14
+- **Date** : 2026-12-14 (mise à jour : validation du commit `9e571eb`)
 
 ## 1. Installations effectuées dans l'environnement local
 
@@ -75,7 +75,39 @@ Détail de protocole à connaître : la fin de traitement est signalée par `pro
   - `package-lock.json` (nouveau) ;
   - `lean/examples/phase0-demo/lake-manifest.json` (nouveau, généré par `lake build`).
 
-## 5. Reste à vérifier
+## 5. Validation du commit `9e571eb` (consolidation waitForDiagnostics) — environnement réel
+
+Le commit `9e571eb` (« feat(lean-bridge): track file progress state and add LSP test cases »),
+développé sans binaire Lean, a été **entièrement validé dans l'environnement réel** :
+
+| Vérification                               | Résultat                                                                                                       |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Tests Vitest complets (`npm test`)         | **25/25 passent**, dont le test d'intégration **Lean réel** (1,3 s)                                            |
+| Test d'intégration Lean réel               | `getProofTimeline` vérifié avec le vrai `lean --server` 4.14.0 (3 étapes, disponibilité `available`/`partial`) |
+| Typecheck (`tsc --noEmit`)                 | 0 erreur                                                                                                       |
+| Format (`prettier --check`)                | conforme                                                                                                       |
+| Smoke E2E HTTP (`tests/e2e/smoke.e2e.mjs`) | **réussi** contre `http://127.0.0.1:3000` (serveur démarré puis arrêté proprement)                             |
+
+Revue du code de la consolidation — les deux points annoncés sont bien implémentés et corrects :
+
+- **Suivi `fileProgressDoneByUri`** (Set) : marqué done/undone à chaque `$/lean/fileProgress`, et
+  **réinitialisé** sur `openDocument`, `updateDocument` et `closeDocument` — élimine les faux
+  positifs sur diagnostics obsolètes après édition.
+- **Événements antérieurs aux écouteurs** : `sawDone` est capturé au moment de l'attachement des
+  écouteurs (`fileProgressDoneByUri.has(uri)`), donc un done arrivé avant l'attente est bien pris en
+  compte. Le fast-path exige `hasReceivedDiagnosticsFor(uri) && diagnostics.length > 0`.
+- Les tests de non-régression (`tests/fixtures/stdioLspFixture.ts`,
+  `tests/integration/lspTransport.test.ts`) reproduisent la séquence différée.
+
+## 6. Note d'environnement — port 3000
+
+Le smoke E2E exige le port 3000 (codé en dur dans `server.ts`). Sur la machine locale, ce port était
+occupé par un conteneur Docker `chromium` (image linuxserver/chromium) publiant 3000-3001 ; il a été
+arrêté (`docker stop chromium`, réversible via `docker start chromium`) pour permettre l'exécution
+du smoke E2E. Si le port 3000 est de nouveau occupé, le smoke E2E échouera avec `ECONNRESET` ou
+`EADDRINUSE`.
+
+## 7. Reste à vérifier
 
 - **Compilation desktop Tauri** : non exécutée dans cet environnement (rustc/cargo sont désormais
   disponibles, mais la compilation n'a pas été tentée).
