@@ -3,6 +3,16 @@
 Toutes les évolutions notables de Lean Visual Lab sont documentées ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le projet n'a pas encore de versionnement sémantique publié (développement continu sur `main`, phases de spécification `docs/specifications/`).
 
+## [Non publié] — Assistant pédagogique IA (OpenRouter, modèles gratuits)
+
+### Ajouté
+- **Client OpenRouter côté bridge** (`services/lean-bridge/src/openRouter.ts`) : liste dynamique des modèles gratuits (`GET /models` filtré sur prix d'entrée/sortie nuls, cache 10 min, repli hors-ligne sur liste statique), garde-fou `:free` (aucun modèle payant n'est jamais appelé), explication pédagogique via `chat/completions` avec prompt système imposant l'honnêteté (l'IA n'explique pas, ne vérifie jamais ; Lean 4 reste la seule autorité formelle).
+- **Endpoints `/api/bridge/ai/*`** : `GET /ai/status` (configuré, modèle, liste des modèles gratuits — ne renvoie jamais la clé), `POST /ai/config` (clé + modèle, validation stricte, mémoire du bridge uniquement — jamais écrit sur disque, clé masquée dans les journaux), `POST /ai/explain` (contexte de preuve borné : but, hypothèses, ligne de tactique, question ; retourne une `Explanation` d'origine `ai-proposal`, `isFormalProof: false`).
+- **UI Réglages** : section « Assistant pédagogique (IA OpenRouter) » — statut, champ clé (type password), sélecteur du modèle gratuit alimenté par la liste live, sauvegarde ; FR/EN.
+- **UI Atelier** : panneau « Assistant pédagogique (IA) » sous l'état de preuve — bouton « Expliquer avec l'IA » (désactivé tant que non configuré), affichage de l'explication toujours accompagné de l'avertissement explicite « Proposition IA — jamais une confirmation formelle ».
+- **Variable d'environnement** : `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` (`.env.example`) pour préconfigurer le bridge au lancement.
+- **Tests** : unitaires (filtre des modèles gratuits, extraction des complétions, messages bilingues, règle `isFormalProof: false`), sécurité (401 sans jeton, validation 400, clé jamais renvoyée) et frontend (panneau honnête, réglages).
+
 ## [Phase 3] — 2026-12-14
 
 ### Ajouté

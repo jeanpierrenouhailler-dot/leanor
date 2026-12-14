@@ -23,6 +23,7 @@ import {
   type DocumentPosition,
   type DocumentRange,
   type EngineConnectionState,
+  type Explanation,
   type LeanEnvironment,
   type Project,
   type ProofSnapshot,
@@ -33,6 +34,7 @@ import {
 } from '@lvl/proof-model';
 import { Button, EmptyState, PanelHeader, StaticExampleNotice, StatusLabel } from '@lvl/ui';
 import { ProofFlowVisualizer, ProofStateView } from '@lvl/visualizations';
+import { AiAssistantCard } from './AiAssistantCard';
 import type { BridgeLogRecord } from '../bridgeClient';
 
 export interface WorkbenchViewProps {
@@ -73,6 +75,11 @@ export interface WorkbenchViewProps {
   onQueryTimeline: () => void;
   onInspectSubexpr?: (node: TaggedTextNode, exprText: string) => void;
   onClearSubexpr?: () => void;
+  aiExplanation?: Explanation | null;
+  aiBusy?: boolean;
+  aiError?: string | null;
+  aiConfigured?: boolean;
+  onExplainWithAi?: () => void;
 }
 
 type BottomTab = 'diagnostics' | 'verification' | 'logs';
@@ -116,6 +123,11 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   onQueryTimeline,
   onInspectSubexpr,
   onClearSubexpr,
+  aiExplanation = null,
+  aiBusy = false,
+  aiError = null,
+  aiConfigured = false,
+  onExplainWithAi,
 }) => {
   const [bottomTab, setBottomTab] = useState<BottomTab>('diagnostics');
   const [rightTab, setRightTab] = useState<RightTab>('state');
@@ -670,6 +682,17 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 t={t}
               />
             )}
+
+            {onExplainWithAi ? (
+              <AiAssistantCard
+                explanation={aiExplanation}
+                isBusy={aiBusy}
+                error={aiError}
+                configured={aiConfigured}
+                onExplain={onExplainWithAi}
+                t={t}
+              />
+            ) : null}
           </div>
         </section>
       </div>

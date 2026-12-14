@@ -44,6 +44,8 @@ async function startServer() {
     commandTimeoutMs: 5000,
     lspRequestTimeoutMs: 12000,
     tokenTtlMs: 30 * 60 * 1000,
+    openRouterApiKey: process.env.OPENROUTER_API_KEY?.trim() || null,
+    openRouterModel: process.env.OPENROUTER_MODEL?.trim() || null,
   };
 
   const bridgeService = new LocalLeanBridgeService({

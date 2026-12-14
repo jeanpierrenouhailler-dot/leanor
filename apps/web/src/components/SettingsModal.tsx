@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
+import type { AiFreeModel, AiStatusResponse } from '../bridgeClient';
 import { Button } from '@lvl/ui';
 
 export interface SettingsModalProps {
@@ -11,6 +12,8 @@ export interface SettingsModalProps {
   theme: 'light' | 'dark';
   onChangeTheme: (theme: 'light' | 'dark') => void;
   bridgeEndpoint: string;
+  aiStatus: AiStatusResponse | null;
+  onSaveAiConfig: (apiKey: string | null, model: string | null) => Promise<void>;
   t: TranslationDictionary;
 }
 
@@ -22,11 +25,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   theme,
   onChangeTheme,
   bridgeEndpoint,
+  aiStatus,
+  onSaveAiConfig,
   t,
 }) => {
+  const [aiKeyInput, setAiKeyInput] = useState('');
+  const [aiModelInput, setAiModelInput] = useState('');
+  const [aiSaving, setAiSaving] = useState(false);
+  const [aiSavedTick, setAiSavedTick] = useState(false);
+  const [aiSaveError, setAiSaveError] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setAiKeyInput('');
+      setAiModelInput(aiStatus?.model ?? '');
+      setAiSavedTick(false);
+      setAiSaveError(false);
+    }
+  }, [open, aiStatus?.model]);
+
   if (!open) {
     return null;
   }
+
+  const handleSaveAi = async () => {
+    setAiSaving(true);
+    setAiSavedTick(false);
+    setAiSaveError(false);
+    try {
+      await onSaveAiConfig(aiKeyInput.trim() || null, aiModelInput.trim() || null);
+      setAiKeyInput('');
+      setAiSavedTick(true);
+    } catch {
+      setAiSaveError(true);
+    } finally {
+      setAiSaving(false);
+    }
+  };
 
   return (
     <div
@@ -35,7 +70,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       aria-modal="true"
       aria-labelledby="settings-modal-title"
     >
-      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg max-h-[90vh] overflow-auto">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
           <div>
             <h2
@@ -107,6 +142,93 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
               {t.settings.securityNote}
+            </p>
+          </div>
+
+          <div className="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+              {t.settings.aiSectionTitle}
+            </span>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              {t.settings.aiSectionDescription}
+            </p>
+            <div className="flex items-center gap-2 text-[11px]">
+              <span className="text-slate-500 dark:text-slate-400">
+                {t.settings.aiStatusLabel} :
+              </span>
+              <span
+                className={`font-medium ${
+                  aiStatus?.configured
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+                data-testid="ai-config-status"
+              >
+                {aiStatus?.configured ? t.settings.aiConfigured : t.settings.aiNotConfigured}
+              </span>
+            </div>
+
+            <label
+              htmlFor="ai-api-key"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 pt-1"
+            >
+              {t.settings.aiKeyLabel}
+            </label>
+            <input
+              id="ai-api-key"
+              type="password"
+              value={aiKeyInput}
+              onChange={(e) => setAiKeyInput(e.target.value)}
+              placeholder={t.settings.aiKeyPlaceholder}
+              autoComplete="off"
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+
+            <label
+              htmlFor="ai-model"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 pt-1"
+            >
+              {t.settings.aiModelLabel}
+            </label>
+            <select
+              id="ai-model"
+              value={aiModelInput}
+              onChange={(e) => setAiModelInput(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">{t.settings.aiModelDefault}</option>
+              {(aiStatus?.models ?? []).map((m: AiFreeModel) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+              {aiModelInput && !(aiStatus?.models ?? []).some((m) => m.id === aiModelInput) ? (
+                <option value={aiModelInput}>{aiModelInput}</option>
+              ) : null}
+            </select>
+
+            <div className="flex items-center gap-2 pt-1">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => void handleSaveAi()}
+                disabled={aiSaving}
+              >
+                {t.settings.aiSave}
+              </Button>
+              {aiSavedTick ? (
+                <span className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                  {t.settings.aiSaved}
+                </span>
+              ) : null}
+              {aiSaveError ? (
+                <span className="text-[11px] text-red-700 dark:text-red-400" role="alert">
+                  {t.settings.aiSaveError}
+                </span>
+              ) : null}
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              {t.settings.aiKeyNote}
             </p>
           </div>
         </div>

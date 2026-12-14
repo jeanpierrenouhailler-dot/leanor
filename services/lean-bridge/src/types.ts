@@ -28,6 +28,9 @@ export interface BridgeConfig {
   commandTimeoutMs: number;
   lspRequestTimeoutMs: number;
   tokenTtlMs: number;
+  /** Optional OpenRouter pedagogical assistant seeding (in-memory only). */
+  openRouterApiKey?: string | null;
+  openRouterModel?: string | null;
 }
 
 export interface LeanInstallationInfo {

@@ -10,6 +10,7 @@ import {
   type DocumentPosition,
   type DocumentRange,
   type EngineConnectionState,
+  type Explanation,
   type LeanEnvironment,
   type LeanSession,
   type Project,
@@ -19,7 +20,12 @@ import {
   type TaggedTextNode,
   type VerificationResult,
 } from '@lvl/proof-model';
-import { BridgeHttpError, LeanBridgeClient, type BridgeLogRecord } from './bridgeClient';
+import {
+  BridgeHttpError,
+  LeanBridgeClient,
+  type BridgeLogRecord,
+  type AiStatusResponse,
+} from './bridgeClient';
 import { FeasibilityView } from './components/FeasibilityView';
 import { SettingsModal } from './components/SettingsModal';
 import { OnboardingTour } from './components/OnboardingTour';
@@ -154,6 +160,11 @@ export function App() {
 
   const [trustModalOpen, setTrustModalOpen] = useState(false);
   const [pendingTrustProject, setPendingTrustProject] = useState<Project | null>(null);
+
+  const [aiStatus, setAiStatus] = useState<AiStatusResponse | null>(null);
+  const [aiExplanation, setAiExplanation] = useState<Explanation | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   const activeDocumentRef = useRef<Document | null>(null);
   activeDocumentRef.current = activeDocument;
@@ -770,6 +781,74 @@ export function App() {
     [activeDocument, bridge, cursorPos, session],
   );
 
+  const refreshAiStatus = useCallback(async () => {
+    try {
+      setAiStatus(await bridge.getAiStatus());
+    } catch {
+      // Bridge without AI support or temporarily unavailable
+    }
+  }, [bridge]);
+
+  useEffect(() => {
+    if (settingsOpen) {
+      void refreshAiStatus();
+    }
+  }, [settingsOpen, refreshAiStatus]);
+
+  const handleSaveAiConfig = useCallback(
+    async (apiKey: string | null, model: string | null) => {
+      await bridge.configureAi(apiKey, model);
+      await refreshAiStatus();
+    },
+    [bridge, refreshAiStatus],
+  );
+
+  const handleExplainWithAi = useCallback(async () => {
+    if (!proofSnapshot || aiBusy) {
+      return;
+    }
+    setAiBusy(true);
+    setAiError(null);
+    setAiExplanation(null);
+    try {
+      const goalText =
+        proofSnapshot.goals
+          .map((g) => g.targetTypeText)
+          .join(' ; ')
+          .slice(0, 1500) || null;
+      const hypotheses =
+        proofSnapshot.goals[0]?.hypotheses
+          .slice(0, 10)
+          .map((h) => `${h.names.join(' ')} : ${h.typeText}`.slice(0, 300)) ?? [];
+      const tacticSource =
+        (editorContent.split('\n')[cursorPos.line] ?? '').trim().slice(0, 300) || null;
+      const theoremName = declarations.find((d) => d.id === selectedDeclarationId)?.name ?? null;
+      const explanation = await bridge.explainWithAi({
+        language: locale,
+        theoremName,
+        tacticSource,
+        goalText,
+        hypotheses,
+        question: null,
+        targetId: proofSnapshot.id,
+      });
+      setAiExplanation(explanation);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'AI request failed');
+    } finally {
+      setAiBusy(false);
+    }
+  }, [
+    aiBusy,
+    bridge,
+    cursorPos.line,
+    declarations,
+    editorContent,
+    locale,
+    proofSnapshot,
+    selectedDeclarationId,
+  ]);
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <TopHeader
@@ -881,6 +960,11 @@ export function App() {
               setInspectedSubexpr(null);
               setSubexprUnavailable(false);
             }}
+            aiExplanation={aiExplanation}
+            aiBusy={aiBusy}
+            aiError={aiError}
+            aiConfigured={aiStatus?.configured ?? false}
+            onExplainWithAi={() => void handleExplainWithAi()}
           />
         ) : null}
 
@@ -895,6 +979,8 @@ export function App() {
         theme={theme}
         onChangeTheme={setTheme}
         bridgeEndpoint={bridge.endpoint}
+        aiStatus={aiStatus}
+        onSaveAiConfig={handleSaveAiConfig}
         t={t}
       />
 

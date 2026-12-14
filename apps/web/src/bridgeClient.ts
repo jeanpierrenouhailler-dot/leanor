@@ -2,6 +2,7 @@ import type {
   Diagnostic,
   Document,
   DocumentDeclaration,
+  Explanation,
   LeanEnvironment,
   LeanSession,
   Project,
@@ -17,6 +18,27 @@ export interface BridgeLogRecord {
   level: 'info' | 'warn' | 'error';
   category: 'bridge' | 'lsp' | 'security' | 'process';
   message: string;
+}
+
+export interface AiFreeModel {
+  id: string;
+  name: string;
+}
+
+export interface AiStatusResponse {
+  configured: boolean;
+  model: string | null;
+  models: AiFreeModel[];
+}
+
+export interface AiExplainRequest {
+  language: 'fr' | 'en';
+  theoremName: string | null;
+  tacticSource: string | null;
+  goalText: string | null;
+  hypotheses: string[];
+  question?: string | null;
+  targetId?: string | null;
 }
 
 export interface DocumentSyncResponse {
@@ -274,6 +296,25 @@ export class LeanBridgeClient {
       method: 'GET',
     });
     return res.logs;
+  }
+
+  public async getAiStatus(): Promise<AiStatusResponse> {
+    return this.request<AiStatusResponse>('/ai/status', { method: 'GET' });
+  }
+
+  public async configureAi(apiKey: string | null, model: string | null): Promise<void> {
+    await this.request<{ configured: boolean; model: string | null }>('/ai/config', {
+      method: 'POST',
+      body: JSON.stringify({ apiKey, model }),
+    });
+  }
+
+  public async explainWithAi(request: AiExplainRequest): Promise<Explanation> {
+    const res = await this.request<{ explanation: Explanation }>('/ai/explain', {
+      method: 'POST',
+      body: JSON.stringify(request),
+    });
+    return res.explanation;
   }
 
   /**

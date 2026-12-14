@@ -284,4 +284,78 @@ describe('Lean Bridge security controls', () => {
     await expect(service.startSession(demoDir)).rejects.toThrow(/timed out/);
     await expect(service.shutdownAll()).resolves.toBeUndefined();
   });
+
+  it('keeps the AI assistant locked down: auth, input validation, and no key leakage', async () => {
+    const unauth = await fetch(`${baseUrl}/ai/status`);
+    expect(unauth.status).toBe(401);
+
+    const { token } = tokenManager.issueToken();
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    };
+
+    const status = await fetch(`${baseUrl}/ai/status`, { headers: authHeaders });
+    expect(status.status).toBe(200);
+    const statusBody = (await status.json()) as {
+      configured: boolean;
+      model: string | null;
+      models: Array<{ id: string }>;
+    };
+    expect(statusBody.configured).toBe(false);
+    expect(Array.isArray(statusBody.models)).toBe(true);
+    expect(JSON.stringify(statusBody)).not.toContain('sk-or-');
+
+    const invalidModel = await fetch(`${baseUrl}/ai/config`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ apiKey: 'sk-or-test-1234567890', model: 'openai/gpt-4o' }),
+    });
+    expect(invalidModel.status).toBe(400);
+
+    const invalidKey = await fetch(`${baseUrl}/ai/config`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ apiKey: 'ab' }),
+    });
+    expect(invalidKey.status).toBe(400);
+
+    const config = await fetch(`${baseUrl}/ai/config`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        apiKey: 'sk-or-test-1234567890',
+        model: 'mistralai/mistral-small-3.2-24b-instruct:free',
+      }),
+    });
+    expect(config.status).toBe(200);
+    const configBody = (await config.json()) as { configured: boolean; model: string };
+    expect(configBody.configured).toBe(true);
+    expect(configBody.model).toBe('mistralai/mistral-small-3.2-24b-instruct:free');
+
+    const afterConfig = await fetch(`${baseUrl}/ai/status`, { headers: authHeaders });
+    const afterConfigBody = (await afterConfig.json()) as { configured: boolean };
+    expect(afterConfigBody.configured).toBe(true);
+
+    const invalidExplain = await fetch(`${baseUrl}/ai/explain`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ language: 'de' }),
+    });
+    expect(invalidExplain.status).toBe(400);
+
+    const oversizedExplain = await fetch(`${baseUrl}/ai/explain`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ language: 'fr', goalText: 'x'.repeat(2500) }),
+    });
+    expect(oversizedExplain.status).toBe(400);
+
+    // Reset config so other tests start from a clean state.
+    await fetch(`${baseUrl}/ai/config`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ apiKey: null, model: null }),
+    });
+  });
 });

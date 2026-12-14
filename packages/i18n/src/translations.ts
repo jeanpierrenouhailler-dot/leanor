@@ -144,6 +144,20 @@ export interface TranslationDictionary {
     themeDark: string;
     bridgeUrlLabel: string;
     securityNote: string;
+    aiSectionTitle: string;
+    aiSectionDescription: string;
+    aiStatusLabel: string;
+    aiConfigured: string;
+    aiNotConfigured: string;
+    aiKeyLabel: string;
+    aiKeyPlaceholder: string;
+    aiModelLabel: string;
+    aiModelDefault: string;
+    aiSave: string;
+    aiSaved: string;
+    aiSaveError: string;
+    aiKeyNote: string;
+    aiInvalidModel: string;
   };
   architecture: {
     title: string;
@@ -154,6 +168,18 @@ export interface TranslationDictionary {
     unavailableDataTitle: string;
     recommendationTitle: string;
     recommendationBody: string;
+  };
+  ai: {
+    panelTitle: string;
+    panelDescription: string;
+    explainButton: string;
+    busy: string;
+    notConfigured: string;
+    errorPrefix: string;
+    disclaimerTitle: string;
+    disclaimerBody: string;
+    empty: string;
+    modelLabel: string;
   };
   visualizer: {
     tabLabel: string;
@@ -408,6 +434,22 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       bridgeUrlLabel: 'Point d’accès local Lean Bridge',
       securityNote:
         'Le service Lean Bridge n’accepte que les requêtes locales authentifiées par jeton éphémère en mémoire et rejette toute origine externe.',
+      aiSectionTitle: 'Assistant pédagogique (IA OpenRouter)',
+      aiSectionDescription:
+        'Modèles gratuits OpenRouter uniquement (ids « :free »). L’IA explique les étapes de preuve ; elle ne vérifie jamais rien — Lean 4 reste la seule autorité formelle.',
+      aiStatusLabel: 'État',
+      aiConfigured: 'Configuré',
+      aiNotConfigured: 'Non configuré',
+      aiKeyLabel: 'Clé API OpenRouter',
+      aiKeyPlaceholder: 'sk-or-…',
+      aiModelLabel: 'Modèle gratuit',
+      aiModelDefault: '— Choisir un modèle gratuit —',
+      aiSave: 'Enregistrer la configuration IA',
+      aiSaved: 'Configuration IA enregistrée (mémoire du bridge uniquement).',
+      aiSaveError: 'Échec de l’enregistrement de la configuration IA.',
+      aiKeyNote:
+        'La clé reste en mémoire du bridge local et n’est jamais écrite sur disque ni renvoyée par l’API.',
+      aiInvalidModel: 'Sélectionnez un modèle gratuit valide.',
     },
     architecture: {
       title: 'Validation de faisabilité : états de preuve Lean 4',
@@ -421,6 +463,21 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       recommendationTitle: 'Recommandation retenue pour la phase 1',
       recommendationBody:
         'Utiliser $/lean/rpc/call (Lean.Widget.getInteractiveGoals) comme source structurée principale avec repli explicite sur $/lean/plainGoal, sans jamais parser le code Lean côté client pour deviner l’état des tactiques.',
+    },
+    ai: {
+      panelTitle: 'Assistant pédagogique (IA)',
+      panelDescription:
+        'Explication pédagogique générée par un modèle gratuit OpenRouter à partir des données Lean réellement renvoyées.',
+      explainButton: 'Expliquer avec l’IA',
+      busy: 'L’IA rédige son explication…',
+      notConfigured:
+        'Assistant IA non configuré : renseignez une clé API OpenRouter et un modèle gratuit dans les Paramètres.',
+      errorPrefix: 'Échec de la requête IA',
+      disclaimerTitle: 'Proposition IA — jamais une confirmation formelle',
+      disclaimerBody:
+        'Ce texte est généré par un modèle de langage (origine ai-proposal, isFormalProof: false). Seul le moteur Lean 4 confirme la validité d’une preuve.',
+      empty: 'Aucune explication IA demandée pour l’instant.',
+      modelLabel: 'Modèle',
     },
     visualizer: {
       tabLabel: 'Graphe de preuve',
@@ -688,6 +745,22 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       bridgeUrlLabel: 'Local Lean Bridge endpoint',
       securityNote:
         'The Lean Bridge service accepts only authenticated local requests using an in-memory ephemeral session token and rejects external origins.',
+      aiSectionTitle: 'Pedagogical assistant (OpenRouter AI)',
+      aiSectionDescription:
+        'OpenRouter free models only (":free" ids). The AI explains proof steps; it never verifies anything — Lean 4 remains the sole formal authority.',
+      aiStatusLabel: 'Status',
+      aiConfigured: 'Configured',
+      aiNotConfigured: 'Not configured',
+      aiKeyLabel: 'OpenRouter API key',
+      aiKeyPlaceholder: 'sk-or-…',
+      aiModelLabel: 'Free model',
+      aiModelDefault: '— Pick a free model —',
+      aiSave: 'Save AI configuration',
+      aiSaved: 'AI configuration saved (bridge memory only).',
+      aiSaveError: 'Failed to save the AI configuration.',
+      aiKeyNote:
+        'The key stays in local bridge memory and is never written to disk nor returned by the API.',
+      aiInvalidModel: 'Pick a valid free model.',
     },
     architecture: {
       title: 'Feasibility Validation: Lean 4 Proof States',
@@ -701,6 +774,21 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       recommendationTitle: 'Phase 1 Recommendation',
       recommendationBody:
         'Adopt $/lean/rpc/call (Lean.Widget.getInteractiveGoals) as the primary structured source with explicit fallback to $/lean/plainGoal, never parsing Lean source code on the client to guess tactic states.',
+    },
+    ai: {
+      panelTitle: 'Pedagogical assistant (AI)',
+      panelDescription:
+        'Pedagogical explanation generated by a free OpenRouter model from the data Lean actually returned.',
+      explainButton: 'Explain with AI',
+      busy: 'The AI is writing its explanation…',
+      notConfigured:
+        'AI assistant not configured: provide an OpenRouter API key and a free model in Settings.',
+      errorPrefix: 'AI request failed',
+      disclaimerTitle: 'AI proposal — never a formal confirmation',
+      disclaimerBody:
+        'This text is generated by a language model (origin ai-proposal, isFormalProof: false). Only the Lean 4 engine confirms proof validity.',
+      empty: 'No AI explanation requested yet.',
+      modelLabel: 'Model',
     },
     visualizer: {
       tabLabel: 'Proof Flow',

@@ -144,6 +144,32 @@ export function createStaticPedagogicalExplanation(params: {
   };
 }
 
+/**
+ * Wraps an AI-generated (OpenRouter) pedagogical explanation. By Rule 1 an AI
+ * proposal NEVER confers formal validity: `isFormalProof` stays false and the
+ * origin is always 'ai-proposal'.
+ */
+export function createAiSuggestionExplanation(params: {
+  id: string;
+  targetId: string;
+  language: 'fr' | 'en';
+  title: string;
+  body: string;
+}): Explanation {
+  return {
+    id: params.id,
+    targetId: params.targetId,
+    kind: 'ai-suggestion',
+    language: params.language,
+    title: params.title,
+    body: params.body,
+    isFormalProof: false,
+    confidence: 'unverified',
+    origin: 'ai-proposal',
+    createdAt: new Date().toISOString(),
+  };
+}
+
 export function createUnavailableProofTimeline(params: {
   documentUri: string;
   documentVersion: number;

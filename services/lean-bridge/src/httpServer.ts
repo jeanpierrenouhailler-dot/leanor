@@ -2,6 +2,7 @@ import express, { type NextFunction, type Request, type Response, type Router } 
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { BridgeSecurityError, isOriginAllowed, SessionTokenManager } from './security';
+import { isOpenRouterFreeModelId, OpenRouterClient, OpenRouterError } from './openRouter';
 import type { LocalLeanBridgeService } from './bridgeService';
 import type { BridgeConfig } from './types';
 
@@ -18,6 +19,10 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
   const { service, config } = options;
   const tokenManager = options.tokenManager ?? new SessionTokenManager(config.tokenTtlMs);
   const router = express.Router();
+  const openRouter = new OpenRouterClient({
+    apiKey: config.openRouterApiKey ?? null,
+    model: config.openRouterModel ?? null,
+  });
 
   router.use(express.json({ limit: '1mb' }));
 
@@ -414,6 +419,124 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
 
   router.get('/logs', (_req: Request, res: Response) => {
     res.json({ logs: service.getLogs(100) });
+  });
+
+  // ── Pedagogical AI assistant (OpenRouter, free models only) ──────────────
+
+  router.get('/ai/status', async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const models = await openRouter.listFreeModels();
+      res.json({
+        configured: openRouter.configured,
+        model: openRouter.selectedModel,
+        models,
+        // Deliberately never exposes the API key.
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/ai/config', (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { apiKey, model } = req.body ?? {};
+      if (apiKey !== undefined && apiKey !== null && typeof apiKey !== 'string') {
+        throw new BridgeSecurityError('apiKey must be a string or null.', 'INVALID_INPUT', 400);
+      }
+      if (apiKey !== undefined && apiKey !== null && (apiKey.length < 8 || apiKey.length > 300)) {
+        throw new BridgeSecurityError(
+          'apiKey must be between 8 and 300 characters.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      if (model !== undefined && model !== null) {
+        if (typeof model !== 'string' || !isOpenRouterFreeModelId(model)) {
+          throw new BridgeSecurityError(
+            'model must be an OpenRouter free model id (vendor/name:free).',
+            'INVALID_INPUT',
+            400,
+          );
+        }
+      }
+      openRouter.setConfig({
+        apiKey: apiKey === undefined ? undefined : (apiKey ?? null),
+        model: model === undefined ? undefined : (model ?? null),
+      });
+      service.appendLog(
+        'info',
+        'bridge',
+        `OpenRouter assistant configured (model: ${openRouter.selectedModel ?? 'none'}, key: ${openRouter.maskedKey() ?? 'none'}).`,
+      );
+      res.json({ configured: openRouter.configured, model: openRouter.selectedModel });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/ai/explain', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { language, theoremName, tacticSource, goalText, hypotheses, question, targetId } =
+        req.body ?? {};
+      if (language !== 'fr' && language !== 'en') {
+        throw new BridgeSecurityError("language must be 'fr' or 'en'.", 'INVALID_INPUT', 400);
+      }
+      for (const [field, value, maxLen] of [
+        ['theoremName', theoremName, 200],
+        ['tacticSource', tacticSource, 300],
+        ['goalText', goalText, 2000],
+        ['question', question, 1000],
+        ['targetId', targetId, 300],
+      ] as const) {
+        if (value !== undefined && value !== null && typeof value !== 'string') {
+          throw new BridgeSecurityError(`${field} must be a string or null.`, 'INVALID_INPUT', 400);
+        }
+        if (typeof value === 'string' && value.length > maxLen) {
+          throw new BridgeSecurityError(
+            `${field} must be at most ${maxLen} characters.`,
+            'INVALID_INPUT',
+            400,
+          );
+        }
+      }
+      if (
+        hypotheses !== undefined &&
+        (!Array.isArray(hypotheses) ||
+          hypotheses.length > 20 ||
+          hypotheses.some((h) => typeof h !== 'string' || h.length > 300))
+      ) {
+        throw new BridgeSecurityError(
+          'hypotheses must be an array of at most 20 strings of 300 characters.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      const explanation = await openRouter.explain({
+        request: {
+          language,
+          theoremName: theoremName ?? null,
+          tacticSource: tacticSource ?? null,
+          goalText: goalText ?? null,
+          hypotheses: Array.isArray(hypotheses) ? (hypotheses as string[]) : [],
+          question: question ?? null,
+        },
+        targetId: typeof targetId === 'string' && targetId ? targetId : 'ai-explain',
+        explanationId: `ai-explanation-${Date.now()}`,
+      });
+      service.appendLog(
+        'info',
+        'bridge',
+        `AI explanation generated (model: ${openRouter.selectedModel ?? 'unknown'}).`,
+      );
+      res.json({ explanation });
+    } catch (err) {
+      if (err instanceof OpenRouterError) {
+        service.appendLog('warn', 'bridge', `AI request failed: ${err.code}`);
+        res.status(err.statusCode).json({ error: err.code, message: err.message });
+        return;
+      }
+      next(err);
+    }
   });
 
   // Error handling middleware without leaking stack traces

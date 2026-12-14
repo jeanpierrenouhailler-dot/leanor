@@ -53,6 +53,13 @@ Variables disponibles dans `.env` :
 - `LEAN_BRIDGE_PORT` : port du démon autonome (`43120`).
 - `LEAN_WORKSPACE_ROOT` : répertoire autorisé supplémentaire pour l'inspection non destructive de projets Lean (par défaut seul `lean/examples` est accessible).
 - `LEAN_BRIDGE_ALLOWED_ORIGINS` : origines HTTP supplémentaires autorisées.
+- `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` : clés du **l'assistant pédagogique IA** (facultatif, modèles gratuits OpenRouter uniquement) ; configurable aussi dans les Paramètres de l'application (mémoire du bridge, jamais persistée).
+
+## Assistant pédagogique IA (OpenRouter, gratuit)
+
+L'application intègre un assistant IA **pédagogique et honnête** : il explique les buts, hypothèses et tactiques à partir des données réellement renvoyées par Lean 4, mais **ne vérifie jamais rien** — toute sortie IA est tracée `origin: 'ai-proposal'`, `isFormalProof: false` et affichée avec un avertissement explicite. Seuls les modèles gratuits OpenRouter (ids `:free`) peuvent être utilisés ; la liste est récupérée dynamiquement (prix d'entrée et de sortie nuls) et aucune clé n'est jamais écrite sur disque ni renvoyée par l'API.
+
+Configuration : Paramètres → « Assistant pédagogique (IA OpenRouter) » (clé + modèle), ou `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` dans `.env`.
 
 ## Lancement Web
 

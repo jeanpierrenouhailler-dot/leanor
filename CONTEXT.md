@@ -34,7 +34,7 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 | 2 | Symboles de document, inspection de sous-expressions, diffs d'étapes, arbre de preuve ramifié, onboarding | ✅ Terminée |
 | 3 | Résolution réelle des dépendances Lean, arbre de buts par `mvarId`/case, branches interactives | ✅ Terminée |
 
-Au-delà : aucune spécification PHASE_4+ n'existe encore ; chantiers reportés ouverts = assistant IA (jamais repris depuis la Phase 0, `@google/genai` présent mais inutilisé) et intégration dédiée des widgets `ProofWidgets4`.
+Au-delà : aucune spécification PHASE_4+ n'existe encore. L'**assistant pédagogique IA (OpenRouter, modèles gratuits `:free` uniquement)** est intégré (bridge `/ai/*`, réglages, panneau atelier) sous la règle d'autorité : sortie toujours `origin: 'ai-proposal'`, `isFormalProof: false`, clé API en mémoire du bridge uniquement. Chantier reporté restant : intégration dédiée des widgets `ProofWidgets4`.
 
 ## 4. Workflow de développement (agent cloud + machine locale)
 

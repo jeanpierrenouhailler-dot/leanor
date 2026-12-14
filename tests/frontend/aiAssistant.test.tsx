@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getDictionary } from '@lvl/i18n';
+import { createAiSuggestionExplanation, type Explanation } from '@lvl/proof-model';
+import { AiAssistantCard } from '../../apps/web/src/components/AiAssistantCard';
+import { SettingsModal } from '../../apps/web/src/components/SettingsModal';
+import type { AiStatusResponse } from '../../apps/web/src/bridgeClient';
+
+const t = getDictionary('fr');
+
+const explanation: Explanation = createAiSuggestionExplanation({
+  id: 'ai-1',
+  targetId: 'snap-1',
+  language: 'fr',
+  title: 'and_intro_demo',
+  body: 'Le constructeur sépare le but en deux sous-buts.',
+});
+
+describe('AI assistant UI (OpenRouter free models)', () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('disables explanation and shows an honest notice when not configured', () => {
+    render(
+      <AiAssistantCard
+        explanation={null}
+        isBusy={false}
+        error={null}
+        configured={false}
+        onExplain={() => {}}
+        t={t}
+      />,
+    );
+    const button = screen.getByRole('button', { name: t.ai.explainButton });
+    expect(button).toBeDisabled();
+    expect(screen.getByText(t.ai.notConfigured)).toBeInTheDocument();
+    expect(screen.getByText(t.ai.empty)).toBeInTheDocument();
+  });
+
+  it('always displays the non-formal disclaimer next to AI output', () => {
+    const onExplain = vi.fn();
+    render(
+      <AiAssistantCard
+        explanation={explanation}
+        isBusy={false}
+        error={null}
+        configured
+        onExplain={onExplain}
+        t={t}
+      />,
+    );
+    const button = screen.getByRole('button', { name: t.ai.explainButton });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(onExplain).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Le constructeur sépare/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(t.ai.disclaimerTitle))).toBeInTheDocument();
+    expect(screen.getByText(t.ai.disclaimerBody)).toBeInTheDocument();
+  });
+
+  it('shows the error state on AI failure', () => {
+    render(
+      <AiAssistantCard
+        explanation={null}
+        isBusy={false}
+        error="AI_RATE_LIMITED"
+        configured
+        onExplain={() => {}}
+        t={t}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(t.ai.errorPrefix);
+  });
+
+  it('renders the settings AI section and saves key + free model', async () => {
+    const aiStatus: AiStatusResponse = {
+      configured: false,
+      model: null,
+      models: [
+        { id: 'deepseek/deepseek-chat-v3-0324:free', name: 'DeepSeek V3 (free)' },
+        { id: 'mistralai/mistral-small-3.2-24b-instruct:free', name: 'Mistral Small (free)' },
+      ],
+    };
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <SettingsModal
+        open
+        onClose={() => {}}
+        locale="fr"
+        onChangeLocale={() => {}}
+        theme="light"
+        onChangeTheme={() => {}}
+        bridgeEndpoint="/api/bridge"
+        aiStatus={aiStatus}
+        onSaveAiConfig={onSave}
+        t={t}
+      />,
+    );
+
+    expect(screen.getByText(t.settings.aiSectionTitle)).toBeInTheDocument();
+    expect(screen.getByTestId('ai-config-status')).toHaveTextContent(t.settings.aiNotConfigured);
+
+    fireEvent.change(screen.getByLabelText(t.settings.aiKeyLabel), {
+      target: { value: 'sk-or-test-1234567890' },
+    });
+    fireEvent.change(screen.getByLabelText(t.settings.aiModelLabel), {
+      target: { value: 'deepseek/deepseek-chat-v3-0324:free' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: t.settings.aiSave }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(
+      'sk-or-test-1234567890',
+      'deepseek/deepseek-chat-v3-0324:free',
+    ));
+    expect(screen.getByText(t.settings.aiSaved)).toBeInTheDocument();
+  });
+});
