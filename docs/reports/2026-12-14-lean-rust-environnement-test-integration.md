@@ -233,3 +233,43 @@ Vérifié en direct contre le moteur (LSP réel, `$lean/plainGoal`) :
   `subexpr-info` à la position du but.
 - Reste (hors périmètre actuel) : bundling desktop (installateurs), libellé « Service
   indisponible » trompeur (voir §8), et les éléments du §9.
+
+## 11. Validation locale du commit `2adaee0` (finitions Phase 2 + démarrage Phase 3)
+
+Validation effectuée sur le poste local avec Lean 4.36.0 (épinglé v4.14.0 pour le projet démo)
+et la toolchain Rust/Tauri — toutes les deux absentes du conteneur Web de l'agent.
+
+### 11.1 Résultats
+
+| Contrôle                                                                                         | Résultat                                                     |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `npm run typecheck` (racine)                                                                     | ✅ propre                                                    |
+| `npm test` (unitaires + sécurité + LSP + UI)                                                     | ✅ 35/35                                                     |
+| `npm run format:check` (périmètre officiel)                                                      | ✅ conforme                                                  |
+| `npm run test:integration` (Lean réel)                                                           | ✅ 2/2 — session LSP réelle 4.36.0, `Basic.lean` compile     |
+| proprement, diagnostics réels sur `ControlledErrors.lean`, et **résolution de la dépendance      |
+| `Nat.zero_add`** sur la ligne `rw [Nat.zero_add]` (`dependencies` alimentée, origine `lean-lsp`) |
+| `npm --prefix apps/desktop run build`                                                            | ✅ 4 installateurs générés : DEB (3,39 Mio), RPM (3,40 Mio), |
+| AppImage (92,98 Mio), tar.gz pacman. Le DEB embarque `lean-bridge.cjs` (1,4 Mio) et les          |
+| ressources `lean/examples/phase0-demo` sous `usr/lib/Lean Visual Lab/`                           |
+| App desktop relancée depuis le nouveau binaire                                                   | ✅ bridge opérationnel (`/health` → `phase: 2`)              |
+
+### 11.2 Vérification Phase 3 par API (session LSP réelle)
+
+- `POST /proof-timeline` renvoie bien `timeline.graph` avec la nouvelle structure :
+  `branches[]` (`goalKey`, `mvarId`, `parentGoalKey`, `bornAtStepIndex`, `closedAtStepIndex`,
+  `status`), nœuds avec `addedHypotheses`/`removedHypotheses`, `maxBranchWidth`.
+- La chaîne complète (chronologie → but → `subexpr-info` par RPC hover) reste fonctionnelle
+  après les changements (retesté sur `Phase0Demo/Basic.lean`).
+
+### 11.3 Remarques pour l'agent (rien de bloquant)
+
+- `npx prettier --check .` depuis la racine (périmètre élargi) signale 12 fichiers non formatés :
+  docs Markdown (`DATA_MODEL.md`, `PHASE_3.md`, `THREAT_MODEL.md`…), `lake-manifest.json`,
+  `vitest.config.ts`, `src/index.css`, `src/main.tsx`, `apps/desktop/README.md` et
+  `tests/frontend/webApp.test.tsx`. Le périmètre officiel (`format:check`) est propre : aucun
+  reformatage massif appliqué pour éviter le bruit dans le dépôt, à harmoniser si souhaité.
+- Sonde API ad hoc sur `implication_demo` avec des positions approximatives : un nœud de graphe a
+  repris le texte du commentaire doc `/-- … -/` comme libellé, et un autre s'est libellé « L14 ».
+  Probablement lié aux positions d'essai (hors lignes de tactic), mais à surveiller si cela
+  apparaît en conditions réelles depuis l'UI.
