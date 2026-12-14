@@ -321,6 +321,38 @@ export interface TranslationDictionary {
     theoremsLabel: string;
     importButton: string;
   };
+  workflow: {
+    title: string;
+    collapseTip: string;
+    expandTip: string;
+    statusDone: string;
+    statusActive: string;
+    statusPending: string;
+    goButton: string;
+    pageWelcome: string;
+    pageWorkbench: string;
+    pageLibrary: string;
+    connectLabel: string;
+    connectInstruction: string;
+    connectSuccess: string;
+    projectLabel: string;
+    projectInstruction: string;
+    projectSuccess: string;
+    contentLabel: string;
+    contentInstruction: string;
+    contentSuccess: string;
+    syncLabel: string;
+    syncInstruction: string;
+    syncSuccess: string;
+    exploreLabel: string;
+    exploreInstruction: string;
+    exploreSuccess: string;
+    resultLabel: string;
+    resultInstruction: string;
+    resultSuccessPending: string;
+    resultOk: string;
+    resultError: string;
+  };
   tooltips: { [key: string]: string };
 }
 
@@ -864,6 +896,48 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       domainsLabel: 'domaines',
       theoremsLabel: 'théorèmes',
       importButton: "Rapatrier dans l'éditeur",
+    },
+    workflow: {
+      title: 'Parcours guidé',
+      collapseTip: 'Réduire le parcours guidé.',
+      expandTip: 'Déplier le parcours guidé : les étapes restent suivies en arrière-plan.',
+      statusDone: 'Terminé',
+      statusActive: 'À faire maintenant',
+      statusPending: 'À venir',
+      goButton: 'Y aller',
+      pageWelcome: "l'accueil",
+      pageWorkbench: "l'espace de travail",
+      pageLibrary: 'la bibliothèque',
+      connectLabel: 'Connecter le moteur Lean',
+      connectInstruction:
+        'Cliquez sur « Connecter Lean » en haut à droite : le bridge démarre le serveur LSP (lake env lean --server) pour le projet.',
+      connectSuccess: 'Validé quand la barre du haut affiche « Connecté à Lean 4 » en vert.',
+      projectLabel: 'Ouvrir un projet',
+      projectInstruction:
+        "Comme dans un IDE, il faut d'abord un dossier de travail : depuis l'accueil, ouvrez le projet de démonstration, ou inspectez un dossier existant via « Espace de travail ».",
+      projectSuccess:
+        'Validé quand le panneau « Projet & Fichiers » de gauche liste les fichiers du projet.',
+      contentLabel: 'Choisir un contenu à prouver',
+      contentInstruction:
+        "Sélectionnez un fichier .lean dans le panneau de gauche, ou importez un théorème depuis la page « Bibliothèque » (bouton « Rapatrier dans l'éditeur »).",
+      contentSuccess: "Validé quand l'éditeur central affiche du code Lean éditable.",
+      syncLabel: 'Synchroniser avec Lean',
+      syncInstruction:
+        "Modifiez le code si besoin puis cliquez sur « Synchroniser avec Lean » (bouton bleu au-dessus de l'éditeur) : c'est l'équivalent de « compiler » dans un IDE.",
+      syncSuccess:
+        "Validé quand l'onglet « Résultat de vérification » en bas affiche un statut à jour.",
+      exploreLabel: 'Explorer la preuve',
+      exploreInstruction:
+        "Placez le curseur dans un théorème puis cliquez sur « Interroger état de preuve » : buts, hypothèses et graphe s'affichent à droite.",
+      exploreSuccess:
+        "Validé quand l'état de preuve (buts/hypothèses) s'affiche dans le panneau de droite.",
+      resultLabel: 'Lire le résultat',
+      resultInstruction:
+        "Le verdict final est l'onglet « Résultat de vérification » en bas de l'écran : vert = vérifié par Lean 4, rouge = erreurs à corriger dans Diagnostics.",
+      resultSuccessPending: 'En attente d’une synchronisation complète du document.',
+      resultOk: 'Vérifié par Lean 4 : le document compile sans erreur.',
+      resultError:
+        "Lean a signalé des erreurs : ouvrez l'onglet « Diagnostics », corrigez, puis re-synchronisez.",
     },
     tooltips: {
       libOverview:
@@ -1521,6 +1595,46 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       domainsLabel: 'domains',
       theoremsLabel: 'theorems',
       importButton: 'Import into the editor',
+    },
+    workflow: {
+      title: 'Guided workflow',
+      collapseTip: 'Collapse the guided workflow.',
+      expandTip: 'Expand the guided workflow: steps keep being tracked in the background.',
+      statusDone: 'Done',
+      statusActive: 'Do this now',
+      statusPending: 'Upcoming',
+      goButton: 'Go',
+      pageWelcome: 'the home page',
+      pageWorkbench: 'the workbench',
+      pageLibrary: 'the library',
+      connectLabel: 'Connect the Lean engine',
+      connectInstruction:
+        'Click "Connect Lean" at the top right: the bridge starts the LSP server (lake env lean --server) for the project.',
+      connectSuccess: 'Confirmed when the top bar shows "Connected to Lean 4" in green.',
+      projectLabel: 'Open a project',
+      projectInstruction:
+        'Like in an IDE, you first need a working folder: from the home page, open the demo project, or inspect an existing folder via the workbench.',
+      projectSuccess: 'Confirmed when the left "Project & Files" panel lists the project files.',
+      contentLabel: 'Pick content to prove',
+      contentInstruction:
+        'Select a .lean file in the left panel, or import a theorem from the "Library" page ("Import into the editor" button).',
+      contentSuccess: 'Confirmed when the central editor shows editable Lean code.',
+      syncLabel: 'Sync with Lean',
+      syncInstruction:
+        'Edit the code if needed then click "Sync with Lean" (blue button above the editor): this is the IDE equivalent of "build".',
+      syncSuccess:
+        'Confirmed when the "Verification result" tab at the bottom shows an up-to-date status.',
+      exploreLabel: 'Explore the proof',
+      exploreInstruction:
+        'Place the cursor inside a theorem then click "Query proof state": goals, hypotheses and the graph appear on the right.',
+      exploreSuccess: 'Confirmed when the proof state (goals/hypotheses) shows in the right panel.',
+      resultLabel: 'Read the result',
+      resultInstruction:
+        'The final verdict is the "Verification result" tab at the bottom: green = verified by Lean 4, red = errors to fix in Diagnostics.',
+      resultSuccessPending: 'Waiting for a full document sync.',
+      resultOk: 'Verified by Lean 4: the document compiles without errors.',
+      resultError:
+        'Lean reported errors: open the "Diagnostics" tab, fix the code, then sync again.',
     },
     tooltips: {
       libOverview:

@@ -29,6 +29,7 @@ import {
 } from './bridgeClient';
 import { FeasibilityView } from './components/FeasibilityView';
 import { SettingsModal } from './components/SettingsModal';
+import { GuidedWorkflow, type GuidedWorkflowContext } from './components/GuidedWorkflow';
 import { OnboardingTour } from './components/OnboardingTour';
 import { DocsView } from './components/DocsView';
 import { MathlibLibraryView } from './components/MathlibLibraryView';
@@ -1107,6 +1108,27 @@ export function App() {
           setTrustModalOpen(false);
           setPendingTrustProject(null);
         }}
+        t={t}
+      />
+
+      <GuidedWorkflow
+        context={
+          {
+            connected: session !== null,
+            hasProject: project !== null,
+            hasDocument: activeDocument !== null,
+            synced: verification !== null && activeDocument?.isDirty === false,
+            hasProofState: proofSnapshot !== null,
+            verificationStatus:
+              verification?.status === 'verified_by_lean'
+                ? 'verified_by_lean'
+                : verification?.status === 'failed_in_lean'
+                  ? 'failed_in_lean'
+                  : 'pending',
+          } satisfies GuidedWorkflowContext
+        }
+        activePage={activePage}
+        onNavigate={setActivePage}
         t={t}
       />
     </div>

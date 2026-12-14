@@ -749,7 +749,10 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
       </div>
 
       {/* BOTTOM ZONE: Diagnostics, Verification Result & Technical Logs */}
-      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+      <section
+        data-tour="verification-result"
+        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70">
           <div className="flex items-center gap-1" role="tablist">
             {(

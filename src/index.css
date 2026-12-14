@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
@@ -24,4 +24,35 @@
   textarea.font-mono {
     font-family: var(--font-mono);
   }
+}
+
+/* Guided workflow spotlight: the current step's control pulses so the user
+   always knows where to act next; the final verdict is outlined green/red. */
+@keyframes wf-pulse {
+  0%,
+  100% {
+    outline-color: rgb(37 99 235 / 0.9);
+  }
+  50% {
+    outline-color: rgb(37 99 235 / 0.25);
+  }
+}
+
+.wf-highlight-active {
+  outline: 3px solid rgb(37 99 235 / 0.9);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
+  animation: wf-pulse 1.6s ease-in-out infinite;
+}
+
+.wf-highlight-ok {
+  outline: 3px solid rgb(5 150 105);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
+}
+
+.wf-highlight-error {
+  outline: 3px solid rgb(220 38 38);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
 }
