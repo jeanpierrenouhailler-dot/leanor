@@ -107,9 +107,38 @@ arrêté (`docker stop chromium`, réversible via `docker start chromium`) pour 
 du smoke E2E. Si le port 3000 est de nouveau occupé, le smoke E2E échouera avec `ECONNRESET` ou
 `EADDRINUSE`.
 
-## 7. Reste à vérifier
+## 7. Compilation desktop Tauri (commit `360cf80`) — réussie
 
-- **Compilation desktop Tauri** : non exécutée dans cet environnement (rustc/cargo sont désormais
-  disponibles, mais la compilation n'a pas été tentée).
+La compilation desktop Tauri, jusque-là impossible faute d'outillage, **réussit désormais** :
+binaire release produit sur
+`apps/desktop/src-tauri/target/release/lean-visual-lab-desktop` (13 Mo).
+
+Prérequis installés dans l'environnement :
+
+- Paquets système Debian 13 (Tauri 2) : `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`,
+  `libsoup-3.0-dev`, `libjavascriptcoregtk-4.1-dev` (**préfixe `lib` obligatoire** — le nom
+  `javascriptcoregtk-4.1-dev` n'existe pas), `librsvg2-dev`, `libayatana-appindicator3-dev`,
+  `libxdo-dev`, `libssl-dev`, `build-essential`.
+- `@tauri-apps/cli` 2.13.1 ajouté en devDependency de `apps/desktop`.
+
+Corrections apportées au dépôt (commit `360cf80`) :
+
+1. **E0597** dans `apps/desktop/src-tauri/src/lib.rs` (handler `RunEvent::Exit`) : le temporaire
+   `Result` renvoyé par `Mutex::lock` survivait à la fin du bloc alors que l'emprunt `state` était
+   libéré. Correctif : point-virgule après le `if let` pour abréger la vie du temporaire.
+2. **Icône manquante** : `apps/desktop/src-tauri/icons/icon.png` (512×512 RGBA, placeholder « Σ »)
+   n'était pas versionnée alors que `tauri.conf.json` l'exige.
+3. `Cargo.lock` versionné, et `.gitignore` complété (`src-tauri/target/`, `src-tauri/gen/`).
+
+Commande de build : `npm run build` dans `apps/desktop` (= `tauri build` ; `beforeBuildCommand`
+reconstruit le frontend Vite vers `dist/`). Le bundling est désactivé
+(`bundle.active = false` dans `tauri.conf.json`) : la compilation produit le binaire seul, pas
+d'installateur. L'app n'a pas été lancée (GUI) ; `cargo check` et le build release passent sans
+erreur ni warning.
+
+## 8. Reste à vérifier
+
 - Le test d'intégration Lean réel reste dépendant de la présence de `lean` dans le PATH : sans
   outilchain, il est ignoré (`skipIf`), ce qui est le comportement attendu.
+- L'exécution de l'app desktop (lancement GUI du binaire) et, le cas échéant, l'activation du
+  bundling (`bundle.active = true`) pour produire des installateurs.
