@@ -69,6 +69,8 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
       return false;
     }
   });
+  /** Manually selected step (go back to it); null = automatic tracking. */
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -149,23 +151,26 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
 
   const firstUndone = steps.findIndex((s) => !s.done);
   const activeIndex = firstUndone === -1 ? steps.length - 1 : firstUndone;
-  const activeStep = steps[activeIndex];
   const doneCount = steps.filter((s) => s.done).length;
   const resultState = context.verificationStatus;
+  const autoStep = steps[activeIndex];
+  // Go back to a clicked step (even an already-done one); null = automatic.
+  const selectedStep = selectedId ? (steps.find((s) => s.id === selectedId) ?? null) : null;
+  const displayStep = selectedStep ?? autoStep;
 
   // Spotlight the element to use right now: scroll it into view and attach a
   // pulsing outline (green/red for the final verdict). No highlight while the
   // panel is collapsed or while the target lives on another page.
   useEffect(() => {
-    if (collapsed || !activeStep || !isPageActive(activeStep.page, activePage)) {
+    if (collapsed || !displayStep || !isPageActive(displayStep.page, activePage)) {
       return;
     }
-    const el = document.querySelector<HTMLElement>(`[data-tour="${activeStep.target}"]`);
+    const el = document.querySelector<HTMLElement>(`[data-tour="${displayStep.target}"]`);
     if (!el) {
       return;
     }
     const verdictClass =
-      activeStep.id === 'result'
+      displayStep.id === 'result'
         ? resultState === 'verified_by_lean'
           ? 'wf-highlight-ok'
           : resultState === 'failed_in_lean'
@@ -182,10 +187,14 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
       el.classList.remove('wf-highlight-ok');
       el.classList.remove('wf-highlight-error');
     };
-  }, [activeStep, activePage, collapsed, resultState]);
+  }, [displayStep, activePage, collapsed, resultState]);
 
   const wrongPage =
-    !collapsed && activeStep !== undefined && !isPageActive(activeStep.page, activePage);
+    !collapsed && displayStep !== undefined && !isPageActive(displayStep.page, activePage);
+
+  const selectStep = (step: WorkflowStep) => {
+    setSelectedId((prev) => (prev === step.id ? null : step.id));
+  };
 
   const pageName = (page: ActivePage | null) =>
     page === 'welcome'
@@ -194,8 +203,8 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
         ? t.workflow.pageWorkbench
         : t.workflow.pageLibrary;
 
-  const statusIcon = (step: WorkflowStep, index: number) => {
-    if (step.done) {
+  const statusIcon = (step: WorkflowStep, isAutoActive: boolean) => {
+    if (step.done && selectedId !== step.id) {
       return (
         <CheckCircle2
           className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
@@ -203,7 +212,7 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
         />
       );
     }
-    if (index === activeIndex) {
+    if (isAutoActive || selectedId === step.id) {
       return <CircleDot className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />;
     }
     return <Circle className="w-4 h-4 text-slate-300 dark:text-slate-600" aria-hidden="true" />;
@@ -235,7 +244,7 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
               {doneCount}/{steps.length}
             </span>
             <span className="ml-auto inline-flex items-center gap-1">
-              <InfoTip text={t.workflow.collapseTip} side="top" />
+              <InfoTip text={t.workflow.stepActionTip} side="top" />
               <button
                 type="button"
                 onClick={toggleCollapsed}
@@ -247,22 +256,43 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
               </button>
             </span>
           </header>
+          {selectedId !== null ? (
+            <div className="px-4 pt-2.5">
+              <button
+                type="button"
+                onClick={() => setSelectedId(null)}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 dark:text-blue-300 underline decoration-dotted cursor-pointer hover:text-blue-900 dark:hover:text-blue-100"
+              >
+                <ChevronUp className="w-3 h-3" aria-hidden="true" />
+                {t.workflow.autoMode}
+              </button>
+            </div>
+          ) : null}
           <ol className="px-4 py-3 space-y-1 max-h-[60vh] overflow-auto">
             {steps.map((step, index) => {
-              const isActive = index === activeIndex;
+              const isAutoActive = index === activeIndex && selectedId === null;
+              const isDisplayed = displayStep?.id === step.id;
               return (
                 <li key={step.id} className="rounded-lg">
-                  <div
-                    className={`flex items-center gap-2 px-2 py-1.5 rounded-lg ${
-                      isActive ? 'bg-blue-50 dark:bg-blue-950/60' : step.done ? '' : 'opacity-70'
+                  <button
+                    type="button"
+                    onClick={() => selectStep(step)}
+                    title={t.workflow.stepActionTip}
+                    aria-pressed={selectedId === step.id}
+                    className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left cursor-pointer transition-colors ${
+                      isDisplayed
+                        ? 'bg-blue-50 dark:bg-blue-950/60'
+                        : step.done
+                          ? 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                          : 'opacity-70 hover:opacity-100 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                     }`}
                   >
-                    {statusIcon(step, index)}
+                    {statusIcon(step, isAutoActive)}
                     <span
                       className={`text-xs font-semibold ${
                         step.done
                           ? 'text-emerald-700 dark:text-emerald-400 line-through decoration-emerald-400/60'
-                          : isActive
+                          : isAutoActive || selectedId === step.id
                             ? 'text-slate-900 dark:text-slate-100'
                             : 'text-slate-500 dark:text-slate-400'
                       }`}
@@ -270,17 +300,19 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
                       {step.label}
                     </span>
                     <span className="ml-auto text-[10px] uppercase tracking-wide text-slate-400">
-                      {step.done
-                        ? t.workflow.statusDone
-                        : isActive
-                          ? t.workflow.statusActive
-                          : t.workflow.statusPending}
+                      {selectedId === step.id
+                        ? t.workflow.statusActive
+                        : step.done
+                          ? t.workflow.statusDone
+                          : isAutoActive
+                            ? t.workflow.statusActive
+                            : t.workflow.statusPending}
                     </span>
-                    {isActive ? (
+                    {isDisplayed ? (
                       <ChevronUp className="w-3 h-3 text-blue-500" aria-hidden="true" />
                     ) : null}
-                  </div>
-                  {isActive ? (
+                  </button>
+                  {isDisplayed ? (
                     <div className="px-2 pb-2 pt-1 space-y-2">
                       <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
                         {step.instruction}

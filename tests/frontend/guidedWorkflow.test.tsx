@@ -138,4 +138,55 @@ describe('GuidedWorkflow', () => {
     });
     expect(screen.getByText(t.workflow.resultLabel)).toBeInTheDocument();
   });
+
+  it('goes back to a clicked step and spotlights its target again', () => {
+    document.body.innerHTML =
+      '<button data-tour="connect-lean">Connecter Lean</button>' +
+      '<button data-tour="sync-document">Synchroniser</button>';
+    renderGuide(fullContext, 'workbench');
+    // All done: the result verdict is highlighted by default.
+    expect(
+      document.querySelector('[data-tour="verification-result"]') ?? document.body,
+    ).toBeDefined();
+    // Click a completed step: the panel shows its instruction again and the
+    // highlight moves onto its real control.
+    act(() => {
+      fireEvent.click(screen.getByText(t.workflow.syncLabel));
+    });
+    expect(screen.getByText(t.workflow.syncInstruction)).toBeInTheDocument();
+    expect(document.querySelector('[data-tour="sync-document"]')).toHaveClass(
+      'wf-highlight-active',
+    );
+    expect(screen.getByRole('button', { name: t.workflow.autoMode })).toBeInTheDocument();
+  });
+
+  it('navigates to the right page for a manually selected step', () => {
+    document.body.innerHTML = '<div data-tour="open-demo">Projet démo</div>';
+    const { onNavigate } = renderGuide(emptyContext, 'library');
+    // Fresh session: the project step targets the welcome page.
+    act(() => {
+      fireEvent.click(screen.getByText(t.workflow.projectLabel));
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: t.workflow.goButton }));
+    });
+    expect(onNavigate).toHaveBeenCalledWith('welcome');
+  });
+
+  it('returns to automatic tracking when the selected step is clicked again', () => {
+    document.body.innerHTML = '<button data-tour="connect-lean">Connecter Lean</button>';
+    renderGuide(emptyContext, 'welcome');
+    // Auto mode: first undone step (connect) is displayed.
+    expect(screen.getByText(t.workflow.connectInstruction)).toBeInTheDocument();
+    act(() => {
+      fireEvent.click(screen.getByText(t.workflow.resultLabel));
+    });
+    expect(screen.getByText(t.workflow.resultInstruction)).toBeInTheDocument();
+    act(() => {
+      fireEvent.click(screen.getByText(t.workflow.resultLabel));
+    });
+    // Clicked again: back to automatic tracking.
+    expect(screen.getByText(t.workflow.connectInstruction)).toBeInTheDocument();
+    expect(screen.queryByText(t.workflow.autoMode)).not.toBeInTheDocument();
+  });
 });

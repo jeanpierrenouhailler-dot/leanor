@@ -352,6 +352,8 @@ export interface TranslationDictionary {
     resultSuccessPending: string;
     resultOk: string;
     resultError: string;
+    stepActionTip: string;
+    autoMode: string;
   };
   tooltips: { [key: string]: string };
 }
@@ -938,6 +940,9 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       resultOk: 'Vérifié par Lean 4 : le document compile sans erreur.',
       resultError:
         "Lean a signalé des erreurs : ouvrez l'onglet « Diagnostics », corrigez, puis re-synchronisez.",
+      stepActionTip:
+        "Cliquez sur une étape pour y revenir : l'écran ou le champ à revalider est mis en évidence. Recliquez pour reprendre le suivi automatique.",
+      autoMode: 'Reprendre le suivi automatique',
     },
     tooltips: {
       libOverview:
@@ -1635,6 +1640,9 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       resultOk: 'Verified by Lean 4: the document compiles without errors.',
       resultError:
         'Lean reported errors: open the "Diagnostics" tab, fix the code, then sync again.',
+      stepActionTip:
+        'Click a step to go back to it: the screen or field to validate again is highlighted. Click again to resume automatic tracking.',
+      autoMode: 'Resume automatic tracking',
     },
     tooltips: {
       libOverview:
