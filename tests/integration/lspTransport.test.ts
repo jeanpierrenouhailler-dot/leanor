@@ -69,6 +69,15 @@ describe('LeanBridgeService LSP transport lifecycle (stdio protocol fixture)', (
     expect(updated.diagnostics).toHaveLength(1);
     expect(updated.verification.status).toBe('failed_in_lean');
 
+    const fixed = await service.updateDocument(
+      session1.id,
+      'Phase0Demo/Basic.lean',
+      'theorem ok : True := by trivial',
+      3,
+    );
+    expect(fixed.diagnostics).toHaveLength(0);
+    expect(fixed.verification.status).toBe('verified_by_lean');
+
     await service.closeDocument(session1.id, 'Phase0Demo/Basic.lean');
     await new Promise((r) => setTimeout(r, 20));
     expect(tracker.releasedUris.some((u) => u.endsWith('Phase0Demo/Basic.lean'))).toBe(true);

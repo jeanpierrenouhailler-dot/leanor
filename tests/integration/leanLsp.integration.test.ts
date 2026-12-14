@@ -31,6 +31,14 @@ describe.skipIf(!env.lean.installed)(
         const proof = await service.getProofInformation(session.id, 'Phase0Demo/Basic.lean', 10, 2);
         expect(proof.snapshot.availability).toBe('available');
 
+        const timelineRes = await service.getProofTimeline(session.id, 'Phase0Demo/Basic.lean', [
+          { line: 10, character: 2, label: 'intro hP' },
+          { line: 11, character: 2, label: 'intro hQ' },
+          { line: 12, character: 2, label: 'exact hP' },
+        ]);
+        expect(timelineRes.timeline.steps).toHaveLength(3);
+        expect(['available', 'partial']).toContain(timelineRes.timeline.availability);
+
         const errResult = await service.openDocument(
           session.id,
           'Phase0Demo/ControlledErrors.lean',

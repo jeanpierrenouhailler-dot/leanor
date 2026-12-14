@@ -81,6 +81,7 @@ export class LeanLspClient extends EventEmitter {
   private readonly pending = new Map<number, PendingRequest>();
   private readonly diagnosticsByUri = new Map<string, Diagnostic[]>();
   private readonly diagnosticVersionsByUri = new Map<string, number | null>();
+  private readonly fileProgressDoneByUri = new Set<string>();
   private readonly rpcSessionByUri = new Map<string, string>();
   private readonly rpcKeepAliveTimers = new Map<string, NodeJS.Timeout>();
   private transport: LspTransport | null = null;
@@ -193,6 +194,7 @@ export class LeanLspClient extends EventEmitter {
 
   public openDocument(uri: string, text: string, version = 1): void {
     this.diagnosticVersionsByUri.delete(uri);
+    this.fileProgressDoneByUri.delete(uri);
     this.sendNotification('textDocument/didOpen', {
       textDocument: {
         uri,
@@ -205,6 +207,7 @@ export class LeanLspClient extends EventEmitter {
 
   public updateDocument(uri: string, text: string, version: number): void {
     this.diagnosticVersionsByUri.delete(uri);
+    this.fileProgressDoneByUri.delete(uri);
     this.sendNotification('textDocument/didChange', {
       textDocument: { uri, version },
       contentChanges: [{ text }],
@@ -215,6 +218,7 @@ export class LeanLspClient extends EventEmitter {
     this.releaseRpcSession(uri);
     this.diagnosticsByUri.delete(uri);
     this.diagnosticVersionsByUri.delete(uri);
+    this.fileProgressDoneByUri.delete(uri);
     this.sendNotification('textDocument/didClose', {
       textDocument: { uri },
     });
@@ -267,11 +271,12 @@ export class LeanLspClient extends EventEmitter {
 
   public async waitForDiagnostics(uri: string, timeoutMs = 4000): Promise<Diagnostic[]> {
     const current = this.getDiagnostics(uri);
-    if (current.length > 0) {
+    if (this.hasReceivedDiagnosticsFor(uri) && current.length > 0) {
       return current;
     }
     return new Promise((resolve) => {
       let settled = false;
+      let sawDone = this.fileProgressDoneByUri.has(uri);
       let settleTimer: ReturnType<typeof setTimeout> | null = null;
       const finish = () => {
         if (settled) {
@@ -288,11 +293,22 @@ export class LeanLspClient extends EventEmitter {
       };
       const timer = setTimeout(finish, timeoutMs);
 
+      const scheduleSettle = () => {
+        if (!settleTimer) {
+          settleTimer = setTimeout(finish, 200);
+        }
+      };
+
       // Lean publishes an empty batch first, then elaboration results: only a
       // non-empty publish or the fileProgress "done" marker means it settled.
       const onDiag = (eventUri: string, diagnostics: Diagnostic[]) => {
-        if (eventUri === uri && diagnostics.length > 0) {
+        if (eventUri !== uri) {
+          return;
+        }
+        if (diagnostics.length > 0) {
           finish();
+        } else if (sawDone) {
+          scheduleSettle();
         }
       };
       const onProgress = (params: FileProgressParams) => {
@@ -303,12 +319,19 @@ export class LeanLspClient extends EventEmitter {
         const done = items.length === 0 || items.every((p) => p.kind === 2);
         // Lean 4 may flush the elaboration diagnostics just after the done
         // marker, so settle on done only after a short grace period.
-        if (done && this.hasReceivedDiagnosticsFor(uri) && !settleTimer) {
-          settleTimer = setTimeout(finish, 200);
+        if (done) {
+          sawDone = true;
+          if (this.hasReceivedDiagnosticsFor(uri)) {
+            scheduleSettle();
+          }
         }
       };
       this.on('diagnostics', onDiag);
       this.on('fileProgress', onProgress);
+
+      if (sawDone && this.hasReceivedDiagnosticsFor(uri)) {
+        scheduleSettle();
+      }
     });
   }
 
@@ -696,6 +719,13 @@ export class LeanLspClient extends EventEmitter {
     if (msg.method === '$/lean/fileProgress') {
       const params = msg.params as FileProgressParams | undefined;
       if (params?.textDocument?.uri) {
+        const items = params.processing ?? [];
+        const done = items.length === 0 || items.every((p) => p.kind === 2);
+        if (done) {
+          this.fileProgressDoneByUri.add(params.textDocument.uri);
+        } else {
+          this.fileProgressDoneByUri.delete(params.textDocument.uri);
+        }
         this.emit('fileProgress', params);
       }
     }

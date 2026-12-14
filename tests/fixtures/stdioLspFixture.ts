@@ -95,13 +95,26 @@ export function createProtocolTestLspTransport(tracker?: ProtocolFixtureTracker)
           const text = params.textDocument.text ?? params.contentChanges?.[0]?.text ?? '';
           const hasIntentionalError =
             text.includes('ControlledErrors') || text.includes('unsolved');
+          // Mirror real Lean 4 message order:
+          // 1. fileProgress processing=[{kind: 1}]
+          // 2. initial empty publishDiagnostics
+          // 3. fileProgress processing=[] (done)
+          // 4. error publishDiagnostics ~5ms later (if any)
           serverToClient.write(
             encodeLspMessage({
               jsonrpc: '2.0',
               method: '$/lean/fileProgress',
               params: {
-                textDocument: { uri, version },
-                processing: [],
+                textDocument: {
+                  uri,
+                  version,
+                },
+                processing: [
+                  {
+                    range: { start: { line: 0, character: 0 }, end: { line: 10, character: 0 } },
+                    kind: 1,
+                  },
+                ],
               },
             }),
           );
@@ -112,19 +125,47 @@ export function createProtocolTestLspTransport(tracker?: ProtocolFixtureTracker)
               params: {
                 uri,
                 version,
-                diagnostics: hasIntentionalError
-                  ? [
-                      {
-                        range: { start: { line: 4, character: 2 }, end: { line: 4, character: 8 } },
-                        severity: 1,
-                        source: 'protocol-fixture',
-                        message: 'fixture diagnostic',
-                      },
-                    ]
-                  : [],
+                diagnostics: [],
               },
             }),
           );
+          serverToClient.write(
+            encodeLspMessage({
+              jsonrpc: '2.0',
+              method: '$/lean/fileProgress',
+              params: {
+                textDocument: { uri, version },
+                processing: [],
+              },
+            }),
+          );
+          if (hasIntentionalError) {
+            setTimeout(() => {
+              if (!exited) {
+                serverToClient.write(
+                  encodeLspMessage({
+                    jsonrpc: '2.0',
+                    method: 'textDocument/publishDiagnostics',
+                    params: {
+                      uri,
+                      version,
+                      diagnostics: [
+                        {
+                          range: {
+                            start: { line: 4, character: 2 },
+                            end: { line: 4, character: 8 },
+                          },
+                          severity: 1,
+                          source: 'protocol-fixture',
+                          message: 'fixture diagnostic',
+                        },
+                      ],
+                    },
+                  }),
+                );
+              }
+            }, 5);
+          }
         } else if (msg.method === '$/lean/rpc/keepAlive') {
           if (tracker) {
             tracker.keepAliveCount += 1;
