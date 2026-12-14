@@ -34,7 +34,6 @@ function renderWorkbench(project: Project | null, availableProjects: Project[]) 
     <WorkbenchView
       connectionState="connected"
       connectionError={null}
-      environment={null}
       project={project}
       availableProjects={availableProjects}
       onOpenProjectPath={onOpenProjectPath}

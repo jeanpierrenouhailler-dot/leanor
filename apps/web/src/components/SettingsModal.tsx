@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { RefreshCw, ShieldCheck, Terminal, X } from 'lucide-react';
 import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
-import type { LeanEnvironment } from '@lvl/proof-model';
+import type { LeanEnvironment, Project } from '@lvl/proof-model';
 import type { AiFreeModel, AiStatusResponse } from '../bridgeClient';
 import { Button, InfoTip, StatusLabel } from '@lvl/ui';
 
@@ -14,6 +14,7 @@ export interface SettingsModalProps {
   onChangeTheme: (theme: 'light' | 'dark') => void;
   bridgeEndpoint: string;
   environment?: LeanEnvironment | null;
+  project?: Project | null;
   checkingEnvironment?: boolean;
   onRefreshEnvironment?: () => void;
   aiStatus: AiStatusResponse | null;
@@ -30,6 +31,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeTheme,
   bridgeEndpoint,
   environment,
+  project,
   checkingEnvironment = false,
   onRefreshEnvironment,
   aiStatus,
@@ -218,6 +220,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   );
                 })}
+                {project ? (
+                  <>
+                    <div className="px-3 py-2 flex items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+                      <span>{t.project.toolchainLabel}</span>
+                      <span className="font-mono tabular-nums">{project.leanToolchain ?? '—'}</span>
+                    </div>
+                    <div className="px-3 py-2 flex items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+                      <span>{t.project.mathlibLabel}</span>
+                      <span className="font-mono tabular-nums">
+                        {project.hasMathlib
+                          ? (project.mathlibVersion ?? t.project.mathlibPresent)
+                          : t.project.mathlibAbsent}
+                      </span>
+                    </div>
+                  </>
+                ) : null}
                 <div className="px-3 py-2 flex items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
                   <span>OS</span>
                   <span className="font-mono tabular-nums">

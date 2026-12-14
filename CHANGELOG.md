@@ -8,6 +8,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le proj
 ### Corrigé
 
 - **« Vérification Lean en cours » ne tourne plus indéfiniment** : avec un projet Mathlib, le premier `import Mathlib.Tactic` peut élaborer plusieurs minutes et, si le serveur LSP restait bloqué, le bouton d'attente ne s'effaçait jamais. Un garde-fou de 3 minutes armé à chaque « Synchroniser avec Lean » affiche désormais un message clair (FR/EN) — gros imports possiblement longs, moteur vraisemblablement bloqué, invitation à consulter les journaux puis relancer — ; le voyant est effacé dès que Lean publie des diagnostics, dès que la file de traitement se vide, et à chaque déconnexion, fermeture de projet ou changement de fichier. L'infobulle du bouton de synchronisation prévient désormais qu'un import Mathlib peut prendre plusieurs minutes au premier lancement.
+- **Détails techniques sortis de l'interface courante** : la chaîne d'outils et l'état Mathlib du projet ne s'affichent plus en permanence dans le panneau « Projet & Fichiers » — repliés derrière un lien « Détails techniques », utiles uniquement pour diagnostiquer un problème. Les versions brutes lean/lake/elan quittent la zone « Service Lean » de l'atelier (elles restent dans Paramètres → « État du système », qui gagne aussi la chaîne d'outils et le statut Mathlib du projet ouvert).
 
 ### Modifié
 

@@ -84,6 +84,7 @@ export interface TranslationDictionary {
     mathlibLabel: string;
     mathlibPresent: string;
     mathlibAbsent: string;
+    technicalDetails: string;
     filesHeading: string;
     readOnlyNote: string;
     configBadge: string;
@@ -465,6 +466,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       mathlibLabel: 'Mathlib',
       mathlibPresent: 'Détectée',
       mathlibAbsent: 'Absente (projet minimal)',
+      technicalDetails: 'Détails techniques',
       filesHeading: 'Fichiers du projet',
       readOnlyNote:
         'Ouverture non destructive : aucun fichier source utilisateur n’est altéré automatiquement.',
@@ -1214,6 +1216,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       mathlibLabel: 'Mathlib',
       mathlibPresent: 'Detected',
       mathlibAbsent: 'Absent (minimal project)',
+      technicalDetails: 'Technical details',
       filesHeading: 'Project files',
       readOnlyNote:
         'Non-destructive inspection: existing project files are never altered automatically.',

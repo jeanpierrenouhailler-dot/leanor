@@ -62,7 +62,6 @@ function renderWorkbench(activeDocument: Document | null) {
     <WorkbenchView
       connectionState="connected"
       connectionError={null}
-      environment={null}
       project={project}
       activeDocument={activeDocument}
       editorContent="import Phase0Demo"

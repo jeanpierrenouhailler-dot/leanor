@@ -1126,7 +1126,6 @@ export function App() {
           <WorkbenchView
             connectionState={connectionState}
             connectionError={connectionError}
-            environment={environment}
             project={project}
             availableProjects={availableProjects}
             onOpenProjectPath={(p) => void handleInspectExternalProject(p)}
@@ -1212,6 +1211,7 @@ export function App() {
         onChangeTheme={setTheme}
         bridgeEndpoint={bridge.endpoint}
         environment={environment}
+        project={project}
         checkingEnvironment={checkingEnv}
         onRefreshEnvironment={() => void refreshEnvironment()}
         aiStatus={aiStatus}
