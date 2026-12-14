@@ -503,13 +503,13 @@ export function App() {
 
   const handleConnectLean = useCallback(async () => {
     setConnectionError(null);
+    // Connecting ONLY starts the LSP session: the guided workflow then
+    // highlights the next step (open a project) instead of silently
+    // performing the whole journey for the user.
     let targetProject = project;
     if (!targetProject) {
       const projects = await bridge.listProjects();
       targetProject = projects[0] ?? null;
-      if (targetProject) {
-        setProject(targetProject);
-      }
     }
     if (!targetProject) {
       setConnectionState('error');
@@ -534,12 +534,6 @@ export function App() {
       const started = await bridge.startSession(targetProject.rootPath);
       setSession(started);
       setConnectionState('connected');
-      const rel =
-        activeDocument?.relativePath ??
-        targetProject.files.find((f) => f.extension === '.lean')?.relativePath;
-      if (rel) {
-        await selectFile(targetProject, rel, started);
-      }
       await refreshLogs();
     } catch (err) {
       setSession(null);
@@ -553,15 +547,7 @@ export function App() {
       }
       await refreshLogs();
     }
-  }, [
-    activeDocument,
-    bridge,
-    environment,
-    project,
-    refreshLogs,
-    selectFile,
-    t.connectionStates.not_installed,
-  ]);
+  }, [bridge, environment, project, refreshLogs, t.connectionStates.not_installed]);
 
   const handleDisconnectLean = useCallback(async () => {
     if (!session) {

@@ -33,6 +33,13 @@ interface AutoAction {
   pick?: (elements: HTMLElement[]) => HTMLElement | null;
   waitFor?: (ctx: OnboardingContext) => boolean;
   timeoutMs: number;
+  /**
+   * Optional second action chained once this one's waitFor is satisfied.
+   * Only steps that genuinely need two clicks declare one: re-evaluating
+   * generically after the state changed would re-click anchors the step
+   * never intended to touch (e.g. navigating after the demo project opened).
+   */
+  chained?: (ctx: OnboardingContext) => AutoAction | null;
 }
 
 function getAutoAction(stepId: string, context: OnboardingContext): AutoAction | null {
@@ -82,6 +89,7 @@ function getAutoAction(stepId: string, context: OnboardingContext): AutoAction |
           elements.find((el) => el.textContent?.includes('Basic.lean')) ?? elements[0] ?? null,
         waitFor: (c) => c.hasDeclarations,
         timeoutMs: 90_000,
+        chained: (c) => getAutoAction('declarations', c),
       };
     case 'subexpr':
       if (context.hasInteractiveProof) {
@@ -94,6 +102,7 @@ function getAutoAction(stepId: string, context: OnboardingContext): AutoAction |
         selectors: ['[data-tour="query-proof-state"]'],
         waitFor: (c) => c.hasInteractiveProof,
         timeoutMs: 30_000,
+        chained: (c) => getAutoAction('subexpr', c),
       };
     case 'graph': {
       // Second pass (after the tree tab is already selected): click a branch or
@@ -107,6 +116,7 @@ function getAutoAction(stepId: string, context: OnboardingContext): AutoAction |
       return {
         selectors: ['[data-tour="proof-graph"] [role="tab"]:nth-of-type(2)'],
         timeoutMs: 8_000,
+        chained: (c) => getAutoAction('graph', c),
       };
     }
     case 'ai-settings': {
@@ -116,7 +126,11 @@ function getAutoAction(stepId: string, context: OnboardingContext): AutoAction |
       if (document.querySelector('[data-tour="ai-settings"]')) {
         return { selectors: ['[data-tour="settings-close"]'], timeoutMs: 8_000 };
       }
-      return { selectors: ['[data-tour="open-settings"]'], timeoutMs: 8_000 };
+      return {
+        selectors: ['[data-tour="open-settings"]'],
+        timeoutMs: 8_000,
+        chained: (c) => getAutoAction('ai-settings', c),
+      };
     }
     default:
       return null;
@@ -360,8 +374,9 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
       }
 
       // A step may chain a second action once its state changed: e.g. the
-      // declarations step first forces a sync, then clicks the first theorem.
-      const followUp = getAutoAction(currentStep.id, contextRef.current);
+      // declarations step first opens the theorem file, then clicks the first
+      // listed declaration. Steps without an explicit chain stop here.
+      const followUp = action.chained?.(contextRef.current) ?? null;
       if (followUp && followUp.selectors.join('|') !== action.selectors.join('|')) {
         await performAction(followUp);
         if (cancelled) {

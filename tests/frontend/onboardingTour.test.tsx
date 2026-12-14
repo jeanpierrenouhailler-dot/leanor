@@ -43,12 +43,11 @@ const AutoDemoHarness: React.FC<{
       <div data-tour="connect-lean">
         <button
           onClick={click('connect', () => {
-            // Mirrors handleConnectLean: connecting also opens the demo project.
+            // Mirrors handleConnectLean: connecting ONLY starts the session;
+            // the demo project stays closed until the user opens it.
             setCtx((c) => ({
               ...c,
               hasSession: true,
-              hasProject: true,
-              hasDocument: true,
               connectionState: 'connected',
             }));
           })}
@@ -219,7 +218,7 @@ describe('OnboardingTour auto demo', () => {
     vi.restoreAllMocks();
   });
 
-  it('performs the real actions in order when connecting opens the project', async () => {
+  it('performs the real actions in order, letting the user open the project', async () => {
     const clicks: string[] = [];
     render(
       <AutoDemoHarness
@@ -232,8 +231,8 @@ describe('OnboardingTour auto demo', () => {
     await runAutoDemoToCompletion();
 
     expect(clicks).toContain('connect');
-    // Connecting already opened the project: the demo step navigates instead.
-    expect(clicks).toContain('nav-workbench');
+    // Connecting no longer opens anything: the demo step opens the project.
+    expect(clicks).toContain('open-demo');
     // The entry file has no symbols: the declarations step opens Basic.lean.
     expect(clicks).toContain('file-basic');
     expect(clicks).toContain('decl-1');
@@ -245,7 +244,7 @@ describe('OnboardingTour auto demo', () => {
     expect(clicks).toContain('open-settings');
     expect(clicks).toContain('settings-close');
     expect(clicks.indexOf('settings-close')).toBeGreaterThan(clicks.indexOf('open-settings'));
-    expect(clicks).not.toContain('open-demo');
+    expect(clicks).not.toContain('nav-workbench');
   });
 
   it('opens the demo project itself when connected but no project is open', async () => {

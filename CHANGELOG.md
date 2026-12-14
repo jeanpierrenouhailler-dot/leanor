@@ -5,6 +5,11 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le proj
 
 ## [Non publié] — Parcours guidé (aide à la décision façon IDE)
 
+### Modifié
+
+- **« Connecter Lean » ne connecte que le moteur** : le bouton de connexion démarre uniquement la session LSP ; il n'ouvre plus le projet de démonstration ni un fichier automatiquement. C'est ensuite le parcours guidé qui met en surbrillance l'étape suivante (« Ouvrir un projet ») — les étapes ne sont cochées que lorsque l'utilisateur les réalise réellement, le parcours garde tout son sens.
+- **Démo automatique de la visite guidée** : la passe « suivi » de chaque étape du mode démo est désormais déclarée explicitement par l'étape concernée (déclarations : ouvrir le fichier de théorèmes puis cliquer une déclaration ; inspection : interroger l'état puis cliquer un terme ; graphe : basculer l'onglet puis cliquer une branche ; réglages IA : ouvrir puis refermer la modale). L'étape « Ouvrir un projet » ne déclenche plus de navigation parasite après l'ouverture du projet de démonstration (le bouton de l'accueil y conduit déjà).
+
 ### Ajouté
 
 - **Panneau « Parcours guidé »** (`apps/web/src/components/GuidedWorkflow.tsx`, présent sur toutes les pages) : liste des 6 étapes du parcours canonique — connecter le moteur Lean, ouvrir un projet, choisir un contenu (fichier ou import Mathlib), synchroniser avec Lean, explorer la preuve, lire le résultat — avec compteur de progression et réduction en pastille (état mémorisé).
