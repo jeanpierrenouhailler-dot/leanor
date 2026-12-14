@@ -1,0 +1,230 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import React, { useState } from 'react';
+import {
+  OnboardingTour,
+  type OnboardingContext,
+} from '../../apps/web/src/components/OnboardingTour';
+import { getDictionary } from '@lvl/i18n';
+
+const t = getDictionary('fr');
+
+/**
+ * Minimal replica of the app state machine driven by the tour's auto demo:
+ * data-tour anchors appear/disappear like the real panels do.
+ */
+const AutoDemoHarness: React.FC<{
+  initial: Partial<OnboardingContext>;
+  onClicked: (id: string) => void;
+  onClose: () => void;
+}> = ({ initial, onClicked, onClose }) => {
+  const [ctx, setCtx] = useState<OnboardingContext>({
+    connectionState: 'ready',
+    hasSession: false,
+    hasProject: false,
+    hasDocument: false,
+    hasDeclarations: false,
+    ...initial,
+  });
+  const [rightTab, setRightTab] = useState<'state' | 'flow'>('state');
+
+  const click = (id: string, effect: () => void) => () => {
+    onClicked(id);
+    effect();
+  };
+
+  return (
+    <div>
+      <div data-tour="connect-lean">
+        <button
+          onClick={click('connect', () => {
+            // Mirrors handleConnectLean: connecting also opens the demo project.
+            setCtx((c) => ({
+              ...c,
+              hasSession: true,
+              hasProject: true,
+              hasDocument: true,
+              connectionState: 'connected',
+            }));
+            // LSP symbols arrive slightly later.
+            setTimeout(() => setCtx((c) => ({ ...c, hasDeclarations: true })), 1_500);
+          })}
+        >
+          Connecter Lean
+        </button>
+      </div>
+
+      <div data-tour="nav-workbench">
+        <button onClick={click('nav-workbench', () => undefined)}>Espace de travail</button>
+      </div>
+
+      {ctx.hasProject ? (
+        <div data-tour="project-panel">
+          {ctx.hasDocument ? null : (
+            <ul>
+              <li>
+                <button
+                  onClick={click('file-1', () => setCtx((c) => ({ ...c, hasDocument: true })))}
+                >
+                  Phase0Demo.lean
+                </button>
+              </li>
+            </ul>
+          )}
+        </div>
+      ) : null}
+
+      <div data-tour="open-demo">
+        <button
+          onClick={click('open-demo', () => {
+            setCtx((c) => ({ ...c, hasProject: true, hasDocument: true }));
+            // LSP symbols arrive slightly later, as in the real app.
+            setTimeout(() => setCtx((c) => ({ ...c, hasDeclarations: true })), 1_500);
+          })}
+        >
+          Ouvrir le projet de démonstration
+        </button>
+      </div>
+
+      {ctx.hasDocument && ctx.hasSession ? (
+        <div data-tour="declarations">
+          {ctx.hasDeclarations ? (
+            <ul>
+              <li>
+                <button onClick={click('decl-1', () => undefined)}>add_zero_demo</button>
+              </li>
+              <li>
+                <button onClick={click('decl-2', () => undefined)}>implication_demo</button>
+              </li>
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div data-tour="proof-state">
+        {ctx.hasSession && ctx.hasDocument ? (
+          <span role="button" onClick={click('subexpr-term', () => undefined)}>
+            hP
+          </span>
+        ) : null}
+      </div>
+
+      <div data-tour="proof-graph">
+        <button
+          role="tab"
+          aria-selected={rightTab === 'state'}
+          onClick={() => setRightTab('state')}
+        >
+          État courant
+        </button>
+        <button
+          role="tab"
+          aria-selected={rightTab === 'flow'}
+          onClick={click('graph-tab', () => setRightTab('flow'))}
+        >
+          Graphe de preuve
+        </button>
+      </div>
+
+      <OnboardingTour
+        open
+        context={ctx}
+        t={t}
+        onClose={() => {
+          onClicked('close');
+          onClose();
+        }}
+      />
+    </div>
+  );
+};
+
+async function runAutoDemoToCompletion(onClicked: (id: string) => void) {
+  // Start the auto demo.
+  fireEventClick(screen.getByRole('button', { name: t.onboarding.autoDemo }));
+
+  // Advance simulated time until the tour leaves auto mode (stop button gone).
+  for (let i = 0; i < 400; i++) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    if (!screen.queryByRole('button', { name: t.onboarding.autoDemoStop })) {
+      return;
+    }
+  }
+  throw new Error('Auto demo did not complete within the simulated time budget');
+}
+
+function fireEventClick(el: HTMLElement) {
+  el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+}
+
+describe('OnboardingTour auto demo', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('performs the real actions in order when connecting opens the project', async () => {
+    const clicks: string[] = [];
+    render(
+      <AutoDemoHarness
+        initial={{}}
+        onClicked={(id) => clicks.push(id)}
+        onClose={() => undefined}
+      />,
+    );
+
+    await runAutoDemoToCompletion((id) => clicks.push(id));
+
+    expect(clicks).toContain('connect');
+    // Connecting already opened the project: the demo step navigates instead.
+    expect(clicks).toContain('nav-workbench');
+    expect(clicks).toContain('decl-1');
+    expect(clicks).toContain('subexpr-term');
+    expect(clicks).toContain('graph-tab');
+    expect(clicks).not.toContain('open-demo');
+  });
+
+  it('opens the demo project itself when connected but no project is open', async () => {
+    const clicks: string[] = [];
+    render(
+      <AutoDemoHarness
+        initial={{ hasSession: true, connectionState: 'connected' }}
+        onClicked={(id) => clicks.push(id)}
+        onClose={() => undefined}
+      />,
+    );
+
+    await runAutoDemoToCompletion((id) => clicks.push(id));
+
+    expect(clicks).toContain('open-demo');
+    expect(clicks).not.toContain('connect');
+    expect(clicks).toContain('decl-1');
+    expect(clicks).toContain('graph-tab');
+  });
+
+  it('finishes on the last step and reports close', async () => {
+    const clicks: string[] = [];
+    render(
+      <AutoDemoHarness
+        initial={{}}
+        onClicked={(id) => clicks.push(id)}
+        onClose={() => undefined}
+      />,
+    );
+
+    await runAutoDemoToCompletion((id) => clicks.push(id));
+
+    expect(screen.getByText(t.onboarding.doneTitle)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t.onboarding.finish })).toBeInTheDocument();
+  });
+});

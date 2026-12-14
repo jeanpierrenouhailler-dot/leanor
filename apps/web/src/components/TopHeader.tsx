@@ -53,6 +53,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             type="button"
             onClick={() => onNavigate('workbench')}
             className={navLinkClass('workbench')}
+            data-tour="nav-workbench"
           >
             {t.nav.workbench}
           </button>

@@ -745,6 +745,7 @@ export function App() {
           hasProject: project !== null,
           hasDocument: activeDocument !== null,
           hasSession: session !== null,
+          hasDeclarations: declarations.length > 0,
         }}
         t={t}
       />

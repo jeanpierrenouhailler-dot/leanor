@@ -8,6 +8,7 @@ export interface OnboardingContext {
   hasProject: boolean;
   hasDocument: boolean;
   hasSession: boolean;
+  hasDeclarations: boolean;
 }
 
 export interface OnboardingTourProps {
@@ -43,7 +44,8 @@ function getAutoAction(stepId: string, context: OnboardingContext): AutoAction |
       };
     case 'demo':
       if (context.hasProject && context.hasDocument) {
-        return null;
+        // Connecting already opened the demo project: just bring the workbench up.
+        return { selectors: ['[data-tour="nav-workbench"] button'], timeoutMs: 8_000 };
       }
       if (context.hasProject) {
         // Project open but no document selected yet: pick the first file.
@@ -63,11 +65,15 @@ function getAutoAction(stepId: string, context: OnboardingContext): AutoAction |
         timeoutMs: 90_000,
       };
     case 'declarations':
-      return { selectors: ['[data-tour="declarations"] ul button'], timeoutMs: 8_000 };
+      return {
+        selectors: ['[data-tour="declarations"] ul button'],
+        waitFor: (c) => c.hasDeclarations,
+        timeoutMs: 45_000,
+      };
     case 'subexpr':
       return {
         selectors: ['[data-tour="proof-state"] [role="button"]'],
-        timeoutMs: 8_000,
+        timeoutMs: 15_000,
       };
     case 'graph':
       return {
@@ -152,13 +158,15 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
 
   const contextRef = useRef(context);
   contextRef.current = context;
-  const stepsRef = useRef<TourStep[]>([]);
-  stepsRef.current = buildSteps(context, t);
   const stepIndexRef = useRef(stepIndex);
   stepIndexRef.current = stepIndex;
 
-  const steps = stepsRef.current;
+  // Memoized: buildSteps returns fresh objects, and `measure` below depends on
+  // `step` — an unmemoized value would re-run the highlight effect every render.
+  const steps = React.useMemo(() => buildSteps(context, t), [context, t]);
   const step = steps[Math.min(stepIndex, steps.length - 1)];
+  const stepsRef = useRef(steps);
+  stepsRef.current = steps;
 
   const measure = useCallback(() => {
     if (!open || !step?.target) {
@@ -217,6 +225,16 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
       }
     };
 
+    const findElement = (selectors: string[]): HTMLElement | null => {
+      for (const selector of selectors) {
+        const el = document.querySelector<HTMLElement>(selector);
+        if (el) {
+          return el;
+        }
+      }
+      return null;
+    };
+
     const run = async () => {
       await sleep(400);
       if (cancelled) {
@@ -237,16 +255,13 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
         return;
       }
 
-      // Locate the element, retrying while the UI renders (page switch...).
+      // Locate the element while it appears (page switch, symbols loading...),
+      // stopping early once the expected state is already reached.
+      const deadline = Date.now() + action.timeoutMs;
       let el: HTMLElement | null = null;
-      for (let attempt = 0; attempt < 24 && !cancelled; attempt++) {
-        for (const selector of action.selectors) {
-          el = document.querySelector<HTMLElement>(selector);
-          if (el) {
-            break;
-          }
-        }
-        if (el || attempt > 8) {
+      while (!cancelled && Date.now() < deadline) {
+        el = findElement(action.selectors);
+        if (el || action.waitFor?.(contextRef.current)) {
           break;
         }
         await sleep(500);
@@ -271,17 +286,20 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
         setClickPulse((p) => p + 1);
         const clickTarget = el.closest<HTMLButtonElement>('button') ?? el;
         clickTarget.click();
-      }
 
-      // Wait for the expected state change, then linger so the result is visible.
-      const deadline = Date.now() + action.timeoutMs;
-      while (!cancelled && action.waitFor && Date.now() < deadline) {
-        if (action.waitFor(contextRef.current)) {
-          break;
+        // Wait for the expected state change, then linger so the result is visible.
+        const waitDeadline = Date.now() + action.timeoutMs;
+        while (!cancelled && action.waitFor && Date.now() < waitDeadline) {
+          if (action.waitFor(contextRef.current)) {
+            break;
+          }
+          await sleep(300);
         }
-        await sleep(300);
+        await sleep(2_500);
+      } else {
+        // Element never showed up: brief observation pause, then move on.
+        await sleep(2_000);
       }
-      await sleep(2_500);
       if (!cancelled) {
         advance();
       }
