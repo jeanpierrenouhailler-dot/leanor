@@ -159,7 +159,7 @@ export function App() {
         const env = await bridge.getEnvironment();
         setEnvironment(env);
         if (!sessionRef.current) {
-          setConnectionState(env.lean.installed ? 'unavailable' : 'not_installed');
+          setConnectionState(env.lean.installed ? 'ready' : 'not_installed');
         }
         await refreshLogs();
       } catch (err) {
@@ -227,9 +227,7 @@ export function App() {
           if (updatedSession.state === 'stopped' || updatedSession.state === 'error') {
             setSession(null);
             setIsFileProcessing(false);
-            setConnectionState(
-              environmentRef.current?.lean.installed ? 'unavailable' : 'not_installed',
-            );
+            setConnectionState(environmentRef.current?.lean.installed ? 'ready' : 'not_installed');
           } else {
             setSession(updatedSession);
           }
@@ -336,7 +334,7 @@ export function App() {
             // Ignore stop error before switching workspace
           }
           setSession(null);
-          setConnectionState(environment?.lean.installed ? 'unavailable' : 'not_installed');
+          setConnectionState(environment?.lean.installed ? 'ready' : 'not_installed');
         }
 
         const inspected = await bridge.inspectProject(projectPath);
@@ -390,7 +388,7 @@ export function App() {
         // Ignore stop error on close
       }
       setSession(null);
-      setConnectionState(environment?.lean.installed ? 'unavailable' : 'not_installed');
+      setConnectionState(environment?.lean.installed ? 'ready' : 'not_installed');
     }
     setProject(null);
     setActiveDocument(null);
@@ -445,7 +443,7 @@ export function App() {
     } catch (err) {
       setSession(null);
       if (err instanceof BridgeHttpError && err.code === 'PROJECT_NOT_TRUSTED') {
-        setConnectionState(environment?.lean.installed ? 'unavailable' : 'not_installed');
+        setConnectionState(environment?.lean.installed ? 'ready' : 'not_installed');
         setPendingTrustProject(targetProject);
         setTrustModalOpen(true);
       } else {
@@ -475,7 +473,7 @@ export function App() {
       setSession(null);
       setProofTimeline(null);
       setIsFileProcessing(false);
-      setConnectionState(environment?.lean.installed ? 'unavailable' : 'not_installed');
+      setConnectionState(environment?.lean.installed ? 'ready' : 'not_installed');
       if (activeDocument) {
         setVerification(
           deriveVerificationResultFromDiagnostics({

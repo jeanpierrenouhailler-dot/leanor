@@ -66,7 +66,13 @@ export interface Document {
 }
 
 export type EngineConnectionState =
-  'not_installed' | 'unavailable' | 'connecting' | 'connected' | 'disconnecting' | 'error';
+  | 'not_installed'
+  | 'unavailable'
+  | 'ready'
+  | 'connecting'
+  | 'connected'
+  | 'disconnecting'
+  | 'error';
 
 export interface ToolBinaryStatus {
   installed: boolean;

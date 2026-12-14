@@ -25,6 +25,7 @@ export interface TranslationDictionary {
   connectionStates: {
     not_installed: string;
     unavailable: string;
+    ready: string;
     connecting: string;
     connected: string;
     disconnecting: string;
@@ -204,6 +205,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     connectionStates: {
       not_installed: 'Service Lean non installé',
       unavailable: 'Service indisponible',
+      ready: 'Prêt · Aucune session active',
       connecting: 'Connexion en cours',
       connected: 'Connecté à Lean 4',
       disconnecting: 'Déconnexion en cours',
@@ -401,6 +403,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     connectionStates: {
       not_installed: 'Lean not installed',
       unavailable: 'Service unavailable',
+      ready: 'Ready · No active session',
       connecting: 'Connecting',
       connected: 'Connected to Lean 4',
       disconnecting: 'Disconnecting',

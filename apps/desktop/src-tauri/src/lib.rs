@@ -1,3 +1,4 @@
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use tauri::{Manager, RunEvent};
@@ -29,10 +30,47 @@ fn get_bridge_status(state: tauri::State<'_, BridgeProcessState>) -> DesktopBrid
     }
 }
 
+const BRIDGE_RELATIVE_ENTRY: &str = "services/lean-bridge/src/cli.ts";
+
+fn find_project_root_from(start: &Path) -> Option<PathBuf> {
+    start
+        .ancestors()
+        .find(|dir| dir.join(BRIDGE_RELATIVE_ENTRY).is_file())
+        .map(Path::to_path_buf)
+}
+
+fn resolve_project_root() -> Option<PathBuf> {
+    if let Some(explicit) = std::env::var_os("LEAN_VISUAL_LAB_ROOT") {
+        let candidate = PathBuf::from(explicit);
+        if candidate.join(BRIDGE_RELATIVE_ENTRY).is_file() {
+            return Some(candidate);
+        }
+    }
+
+    if let Ok(cwd) = std::env::current_dir() {
+        if let Some(root) = find_project_root_from(&cwd) {
+            return Some(root);
+        }
+    }
+
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(root) = find_project_root_from(&exe) {
+            return Some(root);
+        }
+    }
+
+    find_project_root_from(Path::new(env!("CARGO_MANIFEST_DIR")))
+}
+
 fn spawn_local_bridge(port: u16) -> Option<Child> {
+    let project_root = resolve_project_root()?;
+    let bridge_entry = project_root.join(BRIDGE_RELATIVE_ENTRY);
+
     // Spawn local Lean Bridge strictly bound to loopback 127.0.0.1 without shell invocation.
     let mut cmd = Command::new("npx");
-    cmd.args(["tsx", "services/lean-bridge/src/cli.ts"])
+    cmd.arg("tsx")
+        .arg(bridge_entry)
+        .current_dir(&project_root)
         .env("LEAN_BRIDGE_HOST", "127.0.0.1")
         .env("LEAN_BRIDGE_PORT", port.to_string())
         // The desktop webview origin is not a loopback host: allow the Tauri

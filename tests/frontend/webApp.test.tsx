@@ -64,6 +64,59 @@ describe('Lean Visual Lab Web Frontend', () => {
     });
   });
 
+  it('displays explicit ready standby state when bridge is healthy and Lean is installed without active session', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/health')) {
+          return new Response(JSON.stringify({ status: 'ok', phase: 1 }), { status: 200 });
+        }
+        if (url.endsWith('/bootstrap')) {
+          return new Response(
+            JSON.stringify({
+              token: 'tok-12345678901234567890123456789012',
+              expiresAt: new Date(Date.now() + 60000).toISOString(),
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.endsWith('/environment')) {
+          return new Response(
+            JSON.stringify({
+              environment: {
+                osPlatform: 'linux',
+                osRelease: '6.12',
+                elan: { installed: true, path: '/usr/bin/elan', version: '4.5.0' },
+                lean: { installed: true, path: '/usr/bin/lean', version: 'Lean (version 4.36.0)' },
+                lake: { installed: true, path: '/usr/bin/lake', version: '5.0.0' },
+                readyForFormalVerification: true,
+                checkedAt: new Date().toISOString(),
+                origin: 'lean-cli',
+                notes: [],
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.endsWith('/logs')) {
+          return new Response(JSON.stringify({ logs: [] }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ projects: [] }), { status: 200 });
+      }),
+    );
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Prêt · Aucune session active').length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByText('Service indisponible')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+    expect(screen.getAllByText('Ready · No active session').length).toBeGreaterThan(0);
+  });
+
   it('switches between FR and EN and toggles dark mode cleanly', async () => {
     vi.stubGlobal(
       'fetch',

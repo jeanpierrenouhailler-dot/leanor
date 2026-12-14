@@ -103,12 +103,22 @@ describe('Lean Bridge security controls', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it('rejects requests from unauthorized external origins with 403', async () => {
+  it('rejects requests from unauthorized external origins and non-Tauri cross-site bootstraps with 403', async () => {
     const res = await fetch(`${baseUrl}/health`, {
       headers: { Origin: 'https://evil-attacker.example.com' },
     });
     expect(res.status).toBe(403);
     expect(res.headers.get('access-control-allow-origin')).toBeNull();
+
+    const crossSiteBootstrap = await fetch(`${baseUrl}/bootstrap`, {
+      headers: {
+        Origin: 'http://localhost:3000',
+        'Sec-Fetch-Site': 'cross-site',
+      },
+    });
+    expect(crossSiteBootstrap.status).toBe(403);
+    const body = (await crossSiteBootstrap.json()) as { error: string };
+    expect(body.error).toBe('CROSS_SITE_BOOTSTRAP_DENIED');
   });
 
   it('rejects unauthenticated requests and expired tokens with 401', async () => {

@@ -20,6 +20,8 @@ function mapConnectionTone(state: EngineConnectionState): StatusTone {
   switch (state) {
     case 'connected':
       return 'success';
+    case 'ready':
+      return 'neutral';
     case 'connecting':
     case 'disconnecting':
       return 'pending';
