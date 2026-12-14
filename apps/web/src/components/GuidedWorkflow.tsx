@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
@@ -52,6 +52,23 @@ interface WorkflowStep {
 }
 
 const STORAGE_COLLAPSED_KEY = 'lvl.workflow.collapsed';
+const STORAGE_POSITION_KEY = 'lvl.workflow.position';
+
+interface PanelPosition {
+  left: number;
+  top: number;
+}
+
+/** Clamp a panel position so it always stays fully inside the viewport. */
+function clampPosition(pos: PanelPosition, width: number, height: number): PanelPosition {
+  const margin = 8;
+  const maxLeft = Math.max(margin, window.innerWidth - width - margin);
+  const maxTop = Math.max(margin, window.innerHeight - height - margin);
+  return {
+    left: Math.min(Math.max(margin, pos.left), maxLeft),
+    top: Math.min(Math.max(margin, pos.top), maxTop),
+  };
+}
 
 const isPageActive = (page: ActivePage | null, activePage: ActivePage) =>
   page === null || page === activePage;
@@ -71,6 +88,109 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
   });
   /** Manually selected step (go back to it); null = automatic tracking. */
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** Panel position; null = default anchored bottom-right. */
+  const [position, setPosition] = useState<PanelPosition | null>(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_POSITION_KEY);
+      if (!raw) {
+        return null;
+      }
+      const parsed = JSON.parse(raw) as PanelPosition;
+      if (typeof parsed.left !== 'number' || typeof parsed.top !== 'number') {
+        return null;
+      }
+      // Clamp against the current viewport (it may have changed since).
+      return clampPosition(parsed, 360, 480);
+    } catch {
+      return null;
+    }
+  });
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ pointerX: number; pointerY: number; left: number; top: number } | null>(
+    null,
+  );
+  // Mirror of the latest position: pointermove updates are deferred by React,
+  // so the pointerup handler cannot rely on the `position` state alone.
+  const positionRef = useRef<PanelPosition | null>(position);
+
+  const persistPosition = (pos: PanelPosition) => {
+    try {
+      window.localStorage.setItem(STORAGE_POSITION_KEY, JSON.stringify(pos));
+    } catch {
+      // Storage may be unavailable; dragging still works for the session.
+    }
+  };
+
+  const onHeaderPointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    // Buttons inside the header (help, collapse) keep their click behavior.
+    if ((event.target as HTMLElement).closest('button')) {
+      return;
+    }
+    const panel = panelRef.current;
+    if (!panel) {
+      return;
+    }
+    const rect = panel.getBoundingClientRect();
+    const current = position ?? {
+      left: rect.left,
+      top: rect.top,
+    };
+    dragRef.current = {
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      left: current.left,
+      top: current.top,
+    };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is unavailable in some environments (e.g. jsdom).
+    }
+    event.preventDefault();
+  };
+
+  const onHeaderPointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    const panel = panelRef.current;
+    if (!drag || !panel) {
+      return;
+    }
+    const rect = panel.getBoundingClientRect();
+    const next = clampPosition(
+      {
+        left: drag.left + (event.clientX - drag.pointerX),
+        top: drag.top + (event.clientY - drag.pointerY),
+      },
+      rect.width,
+      rect.height,
+    );
+    setPosition(next);
+    positionRef.current = next;
+  };
+
+  const onHeaderPointerUp = () => {
+    if (dragRef.current && positionRef.current) {
+      persistPosition(positionRef.current);
+    }
+    dragRef.current = null;
+  };
+
+  // Keep the dragged panel inside the viewport when the window resizes.
+  useEffect(() => {
+    if (!position) {
+      return;
+    }
+    const onResize = () => {
+      const panel = panelRef.current;
+      if (!panel) {
+        return;
+      }
+      const rect = panel.getBoundingClientRect();
+      setPosition((prev) => (prev ? clampPosition(prev, rect.width, rect.height) : prev));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [position]);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -219,7 +339,12 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
   };
 
   return (
-    <aside aria-label={t.workflow.title} className="fixed bottom-4 right-4 z-50 print:hidden">
+    <aside
+      ref={panelRef}
+      aria-label={t.workflow.title}
+      className={`fixed z-50 print:hidden ${position ? '' : 'bottom-4 right-4'}`}
+      style={position ? { left: position.left, top: position.top } : undefined}
+    >
       {collapsed ? (
         <button
           type="button"
@@ -235,12 +360,22 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
         </button>
       ) : (
         <div className="w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl">
-          <header className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800">
-            <Compass className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <header
+            onPointerDown={onHeaderPointerDown}
+            onPointerMove={onHeaderPointerMove}
+            onPointerUp={onHeaderPointerUp}
+            onPointerCancel={onHeaderPointerUp}
+            title={t.workflow.dragTip}
+            className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 cursor-grab touch-none select-none active:cursor-grabbing"
+          >
+            <Compass
+              className="w-4 h-4 text-blue-600 dark:text-blue-400 pointer-events-none"
+              aria-hidden="true"
+            />
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 pointer-events-none">
               {t.workflow.title}
             </h2>
-            <span className="rounded-full bg-blue-50 dark:bg-blue-950 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+            <span className="rounded-full bg-blue-50 dark:bg-blue-950 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300 pointer-events-none">
               {doneCount}/{steps.length}
             </span>
             <span className="ml-auto inline-flex items-center gap-1">

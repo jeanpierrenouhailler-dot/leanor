@@ -354,6 +354,7 @@ export interface TranslationDictionary {
     resultError: string;
     stepActionTip: string;
     autoMode: string;
+    dragTip: string;
   };
   tooltips: { [key: string]: string };
 }
@@ -943,6 +944,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       stepActionTip:
         "Cliquez sur une étape pour y revenir : l'écran ou le champ à revalider est mis en évidence. Recliquez pour reprendre le suivi automatique.",
       autoMode: 'Reprendre le suivi automatique',
+      dragTip: 'Glissez cet en-tête pour déplacer le panneau.',
     },
     tooltips: {
       libOverview:
@@ -1643,6 +1645,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       stepActionTip:
         'Click a step to go back to it: the screen or field to validate again is highlighted. Click again to resume automatic tracking.',
       autoMode: 'Resume automatic tracking',
+      dragTip: 'Drag this header to move the panel.',
     },
     tooltips: {
       libOverview:

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   GuidedWorkflow,
   type GuidedWorkflowContext,
@@ -46,6 +46,12 @@ function renderGuide(
 
 describe('GuidedWorkflow', () => {
   afterEach(cleanup);
+  beforeEach(() => {
+    // Drag position and collapse state persist in localStorage: start each
+    // test from a fresh panel.
+    window.localStorage.removeItem('lvl.workflow.position');
+    window.localStorage.removeItem('lvl.workflow.collapsed');
+  });
 
   it('starts at the connect step on a fresh session and lists every step', () => {
     renderGuide();
@@ -188,5 +194,45 @@ describe('GuidedWorkflow', () => {
     // Clicked again: back to automatic tracking.
     expect(screen.getByText(t.workflow.connectInstruction)).toBeInTheDocument();
     expect(screen.queryByText(t.workflow.autoMode)).not.toBeInTheDocument();
+  });
+
+  it('moves the panel when its header is dragged, away from the default corner', () => {
+    renderGuide(emptyContext, 'welcome');
+    const aside = screen.getByLabelText(t.workflow.title);
+    // Default: anchored bottom-right, no explicit position.
+    expect(aside.style.left).toBe('');
+    const header = screen.getByText(t.workflow.title).closest('header')!;
+    act(() => {
+      fireEvent.pointerDown(header, { clientX: 10, clientY: 10, pointerId: 1 });
+      fireEvent.pointerMove(header, { clientX: 110, clientY: 130, pointerId: 1 });
+      fireEvent.pointerUp(header, { pointerId: 1 });
+    });
+    // The panel moved to an explicit position, clamped to the jsdom viewport.
+    const left = parseFloat(aside.style.left);
+    const top = parseFloat(aside.style.top);
+    expect(Number.isFinite(left)).toBe(true);
+    expect(left).toBeGreaterThanOrEqual(8);
+    expect(top).toBeGreaterThanOrEqual(8);
+    expect(left).toBeLessThanOrEqual(window.innerWidth);
+    expect(top).toBeLessThanOrEqual(window.innerHeight);
+    // Position persists for the next mount.
+    expect(JSON.parse(window.localStorage.getItem('lvl.workflow.position')!)).toEqual({
+      left,
+      top,
+    });
+  });
+
+  it('does not start a drag when pressing a header button', () => {
+    renderGuide(emptyContext, 'welcome');
+    const aside = screen.getByLabelText(t.workflow.title);
+    const chevron = screen
+      .getAllByRole('button', { name: t.workflow.collapseTip })
+      .find((b) => !b.className.includes('cursor-help'))!;
+    act(() => {
+      fireEvent.pointerDown(chevron, { clientX: 10, clientY: 10, pointerId: 1 });
+      fireEvent.pointerMove(chevron, { clientX: 110, clientY: 130, pointerId: 1 });
+    });
+    // The collapse button kept the pointer events: the panel did not move.
+    expect(aside.style.left).toBe('');
   });
 });
