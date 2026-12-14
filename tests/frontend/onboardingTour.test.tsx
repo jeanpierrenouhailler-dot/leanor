@@ -27,9 +27,11 @@ const AutoDemoHarness: React.FC<{
     hasDocument: false,
     hasDeclarations: false,
     hasInteractiveProof: false,
+    aiConfigured: false,
     ...initial,
   });
   const [rightTab, setRightTab] = useState<'state' | 'flow'>('state');
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const click = (id: string, effect: () => void) => () => {
     onClicked(id);
@@ -129,6 +131,32 @@ const AutoDemoHarness: React.FC<{
         Interroger état de preuve
       </button>
 
+      <button
+        data-tour="open-settings"
+        onClick={click('open-settings', () => setSettingsOpen(true))}
+      >
+        Paramètres
+      </button>
+
+      {settingsOpen ? (
+        <div role="dialog" aria-modal="true">
+          <div data-tour="ai-settings">
+            <span>Assistant pédagogique</span>
+            <input type="password" aria-label="Clé API OpenRouter" />
+          </div>
+          <button
+            data-tour="settings-close"
+            onClick={click('settings-close', () => setSettingsOpen(false))}
+          >
+            Fermer
+          </button>
+        </div>
+      ) : null}
+
+      <div data-tour="ai-assistant">
+        <button onClick={click('explain-ai', () => undefined)}>Expliquer avec l’IA</button>
+      </div>
+
       <div data-tour="proof-graph">
         <button
           role="tab"
@@ -213,6 +241,10 @@ describe('OnboardingTour auto demo', () => {
     expect(clicks).toContain('query-proof-state');
     expect(clicks).toContain('subexpr-term');
     expect(clicks).toContain('graph-tab');
+    // The AI settings step opens the modal, then closes it to carry on.
+    expect(clicks).toContain('open-settings');
+    expect(clicks).toContain('settings-close');
+    expect(clicks.indexOf('settings-close')).toBeGreaterThan(clicks.indexOf('open-settings'));
     expect(clicks).not.toContain('open-demo');
   });
 
@@ -262,6 +294,33 @@ describe('OnboardingTour auto demo', () => {
     expect(clicks).toContain('subexpr-term');
     expect(clicks).toContain('decl-1');
     expect(screen.getByText(t.onboarding.doneTitle)).toBeInTheDocument();
+  });
+
+  it('adapts the AI settings step text when the assistant is already configured', () => {
+    render(
+      <AutoDemoHarness
+        initial={{
+          hasSession: true,
+          hasProject: true,
+          hasDocument: true,
+          hasDeclarations: true,
+          hasInteractiveProof: true,
+          connectionState: 'connected',
+          aiConfigured: true,
+        }}
+        onClicked={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+
+    // Walk manually to the ai-settings step (index 7 with all panels present).
+    for (let i = 0; i < 7; i++) {
+      act(() => {
+        fireEventClick(screen.getByRole('button', { name: t.onboarding.next }));
+      });
+    }
+    expect(screen.getByText(t.onboarding.aiSettingsTitle)).toBeInTheDocument();
+    expect(screen.getByText(t.onboarding.aiSettingsBodyConfigured)).toBeInTheDocument();
   });
 
   it('finishes on the last step and reports close', async () => {

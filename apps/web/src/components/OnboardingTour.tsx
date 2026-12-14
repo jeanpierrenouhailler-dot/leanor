@@ -10,6 +10,7 @@ export interface OnboardingContext {
   hasSession: boolean;
   hasDeclarations: boolean;
   hasInteractiveProof: boolean;
+  aiConfigured: boolean;
 }
 
 export interface OnboardingTourProps {
@@ -108,6 +109,15 @@ function getAutoAction(stepId: string, context: OnboardingContext): AutoAction |
         timeoutMs: 8_000,
       };
     }
+    case 'ai-settings': {
+      // The settings modal hides the workbench: while it is open, the follow-up
+      // pass closes it so the tour can carry on. Otherwise, open it to show
+      // where the OpenRouter key and free-model picker live.
+      if (document.querySelector('[data-tour="ai-settings"]')) {
+        return { selectors: ['[data-tour="settings-close"]'], timeoutMs: 8_000 };
+      }
+      return { selectors: ['[data-tour="open-settings"]'], timeoutMs: 8_000 };
+    }
     default:
       return null;
   }
@@ -157,6 +167,20 @@ function buildSteps(context: OnboardingContext, t: TranslationDictionary): TourS
     title: t.onboarding.graphTitle,
     body: t.onboarding.graphBody,
     target: 'proof-graph',
+  });
+  steps.push({
+    id: 'ai-settings',
+    title: t.onboarding.aiSettingsTitle,
+    body: context.aiConfigured
+      ? t.onboarding.aiSettingsBodyConfigured
+      : t.onboarding.aiSettingsBody,
+    target: 'open-settings',
+  });
+  steps.push({
+    id: 'ai-assistant',
+    title: t.onboarding.aiAssistantTitle,
+    body: t.onboarding.aiAssistantBody,
+    target: 'ai-assistant',
   });
   steps.push({
     id: 'position-tip',

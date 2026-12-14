@@ -264,6 +264,11 @@ export interface TranslationDictionary {
     subexprBody: string;
     graphTitle: string;
     graphBody: string;
+    aiSettingsTitle: string;
+    aiSettingsBody: string;
+    aiSettingsBodyConfigured: string;
+    aiAssistantTitle: string;
+    aiAssistantBody: string;
     positionTipTitle: string;
     positionTipBody: string;
     doneTitle: string;
@@ -575,6 +580,14 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       graphTitle: 'Graphe de preuve',
       graphBody:
         "L'onglet « Graphe de preuve » montre l'arbre : un nœud par tactic, les hypothèses ajoutées (+hP, +hQ) et le statut fermé du nœud final. Les branches de sous-buts (mvarId) sont cliquables : le visualiseur n'affiche plus que le but de la branche choisie, l'éditeur sélectionne la ligne de tactic correspondante.",
+      aiSettingsTitle: 'Configurer l’assistant IA (OpenRouter)',
+      aiSettingsBody:
+        "Ouvrez les Paramètres (icône engrenage), section « Assistant pédagogique » : collez votre clé OpenRouter et choisissez un modèle gratuit (suffixe :free). La clé reste en mémoire du bridge local : jamais écrite sur disque, jamais renvoyée par l'API.",
+      aiSettingsBodyConfigured:
+        "L'IA est configurée : une clé OpenRouter et un modèle gratuit sont actifs (section « Assistant pédagogique » des Paramètres). La clé reste en mémoire du bridge local : jamais écrite sur disque, jamais renvoyée par l'API.",
+      aiAssistantTitle: 'Assistant pédagogique (IA)',
+      aiAssistantBody:
+        "Dans l'atelier, le panneau IA envoie le but et la ligne de tactique courante — tels que Lean les a renvoyés — à un modèle gratuit OpenRouter. La proposition s'affiche toujours avec l'avertissement « jamais une confirmation formelle » : l'autorité reste le moteur Lean 4.",
       positionTipTitle: 'Le piège des positions',
       positionTipBody:
         "Sémantique Lean : une position en début de ligne de tactic capture l'état AVANT la tactic ; en fin de ligne, l'état APRÈS. L'application utilise la fin de ligne — c'est pourquoi le nœud final apparaît « closed ».",
@@ -886,6 +899,14 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       graphTitle: 'Proof graph',
       graphBody:
         'The "Proof graph" tab shows the tree: one node per tactic, added hypotheses (+hP, +hQ) and the final closed status. Subgoal branches (mvarId) are clickable: the visualizer then shows only the selected branch goal, and the editor selects the matching tactic line.',
+      aiSettingsTitle: 'Configure the AI assistant (OpenRouter)',
+      aiSettingsBody:
+        'Open Settings (gear icon), "Pedagogical assistant" section: paste your OpenRouter key and pick a free model (:free suffix). The key stays in the local bridge memory: never written to disk, never returned by the API.',
+      aiSettingsBodyConfigured:
+        'The AI is configured: an OpenRouter key and a free model are active ("Pedagogical assistant" section in Settings). The key stays in the local bridge memory: never written to disk, never returned by the API.',
+      aiAssistantTitle: 'Pedagogical assistant (AI)',
+      aiAssistantBody:
+        'In the workbench, the AI panel sends the current goal and tactic line — exactly as Lean returned them — to a free OpenRouter model. The proposal always comes with the "never a formal confirmation" warning: authority remains the Lean 4 engine.',
       positionTipTitle: 'The position pitfall',
       positionTipBody:
         'Lean semantics: a position at the start of a tactic line captures the state BEFORE the tactic; at the end of the line, AFTER. The app uses end-of-line — that is why the final node shows "closed".',

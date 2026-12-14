@@ -83,7 +83,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {t.settings.description}
             </p>
           </div>
-          <Button variant="ghost" size="sm" onClick={onClose} aria-label={t.actions.close}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onClose}
+            aria-label={t.actions.close}
+            data-tour="settings-close"
+          >
             <X className="w-4 h-4" aria-hidden="true" />
           </Button>
         </div>
@@ -145,7 +151,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </p>
           </div>
 
-          <div className="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <div
+            className="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800"
+            data-tour="ai-settings"
+          >
             <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
               {t.settings.aiSectionTitle}
             </span>

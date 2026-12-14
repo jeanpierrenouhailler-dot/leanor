@@ -887,6 +887,7 @@ export function App() {
             proofSnapshot?.goals.some(
               (g) => Boolean(g.targetTypeNodes) || g.hypotheses.some((h) => Boolean(h.typeNodes)),
             ) ?? false,
+          aiConfigured: aiStatus?.configured ?? false,
         }}
         t={t}
       />

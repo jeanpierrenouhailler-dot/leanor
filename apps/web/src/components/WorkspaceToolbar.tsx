@@ -126,7 +126,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
             <Compass className="w-4 h-4" aria-hidden="true" />
           </Button>
 
-          <Button variant="secondary" size="sm" onClick={onOpenSettings}>
+          <Button variant="secondary" size="sm" onClick={onOpenSettings} data-tour="open-settings">
             <Settings className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t.nav.settings}</span>
           </Button>

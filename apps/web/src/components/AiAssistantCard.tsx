@@ -30,6 +30,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
       className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3 space-y-2"
       role="region"
       aria-label={t.ai.panelTitle}
+      data-tour="ai-assistant"
     >
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
