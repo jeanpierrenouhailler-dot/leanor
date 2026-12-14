@@ -266,23 +266,49 @@ export class LeanLspClient extends EventEmitter {
   }
 
   public async waitForDiagnostics(uri: string, timeoutMs = 4000): Promise<Diagnostic[]> {
-    if (this.hasReceivedDiagnosticsFor(uri)) {
-      return this.getDiagnostics(uri);
+    const current = this.getDiagnostics(uri);
+    if (current.length > 0) {
+      return current;
     }
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
+      let settled = false;
+      let settleTimer: ReturnType<typeof setTimeout> | null = null;
+      const finish = () => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
+        if (settleTimer) {
+          clearTimeout(settleTimer);
+        }
         this.off('diagnostics', onDiag);
+        this.off('fileProgress', onProgress);
         resolve(this.getDiagnostics(uri));
-      }, timeoutMs);
+      };
+      const timer = setTimeout(finish, timeoutMs);
 
-      const onDiag = (eventUri: string) => {
-        if (eventUri === uri) {
-          clearTimeout(timer);
-          this.off('diagnostics', onDiag);
-          resolve(this.getDiagnostics(uri));
+      // Lean publishes an empty batch first, then elaboration results: only a
+      // non-empty publish or the fileProgress "done" marker means it settled.
+      const onDiag = (eventUri: string, diagnostics: Diagnostic[]) => {
+        if (eventUri === uri && diagnostics.length > 0) {
+          finish();
+        }
+      };
+      const onProgress = (params: FileProgressParams) => {
+        if (params.textDocument?.uri !== uri) {
+          return;
+        }
+        const items = params.processing ?? [];
+        const done = items.length === 0 || items.every((p) => p.kind === 2);
+        // Lean 4 may flush the elaboration diagnostics just after the done
+        // marker, so settle on done only after a short grace period.
+        if (done && this.hasReceivedDiagnosticsFor(uri) && !settleTimer) {
+          settleTimer = setTimeout(finish, 200);
         }
       };
       this.on('diagnostics', onDiag);
+      this.on('fileProgress', onProgress);
     });
   }
 
