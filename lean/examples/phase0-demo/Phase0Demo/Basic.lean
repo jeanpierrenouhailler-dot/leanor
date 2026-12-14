@@ -23,4 +23,11 @@ theorem modus_ponens_demo (P Q : Prop) (hP : P) (hPQ : P → Q) :
   apply hPQ
   exact hP
 
+/-- Proof splitting into two sibling subgoals closed in separate branches (`constructor`). -/
+theorem and_intro_demo (P Q : Prop) (hP : P) (hQ : Q) :
+    P ∧ Q := by
+  constructor
+  exact hP
+  exact hQ
+
 end Phase0Demo

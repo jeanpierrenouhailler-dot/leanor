@@ -1,5 +1,6 @@
 import type {
   DataOrigin,
+  Dependency,
   Diagnostic,
   DocumentPosition,
   Explanation,
@@ -166,6 +167,29 @@ function collectHypLabels(goal: Goal | undefined): string[] {
     return [];
   }
   return goal.hypotheses.map((h) => `${h.names.join(' ')} : ${h.typeText}`);
+}
+
+/**
+ * Explicit record for a token that the Lean LSP failed to resolve (timeout,
+ * transport error) on a tactic line. This is NOT an invented dependency: it
+ * honestly marks the resolution as unavailable instead of staying silent.
+ */
+export function createUnresolvedDependency(params: {
+  id: string;
+  name: string;
+  stepIndices: number[];
+}): Dependency {
+  return {
+    id: params.id,
+    name: params.name,
+    kind: 'unknown',
+    moduleName: null,
+    range: null,
+    availability: 'unavailable',
+    origin: 'lean-lsp',
+    stepIndices: Array.from(new Set(params.stepIndices)).sort((a, b) => a - b),
+    signatureText: null,
+  };
 }
 
 export function computeStepContextDiff(

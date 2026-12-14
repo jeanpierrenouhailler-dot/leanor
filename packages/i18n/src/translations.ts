@@ -194,6 +194,13 @@ export interface TranslationDictionary {
     moduleLabel: string;
     spawnedLabel: string;
     closedBranchLabel: string;
+    branchClosedPrefix: string;
+    branchGoalMissing: string;
+    branchFocusLabel: string;
+    clearBranchSelection: string;
+    stepsLabel: string;
+    signatureLabel: string;
+    unresolvedDependency: string;
   };
   workspaceTrust: {
     modalTitle: string;
@@ -456,6 +463,13 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       moduleLabel: 'Module',
       spawnedLabel: 'Créé',
       closedBranchLabel: 'Résolu',
+      branchClosedPrefix: 'but fermé à l’étape',
+      branchGoalMissing: 'but absent de l’instantané de cette étape (branche non focalisée).',
+      branchFocusLabel: 'But de la branche sélectionnée',
+      clearBranchSelection: 'Désélectionner la branche',
+      stepsLabel: 'Étapes',
+      signatureLabel: 'Signature Lean',
+      unresolvedDependency: 'Non résolu (échec LSP)',
     },
     workspaceTrust: {
       modalTitle: 'Approbation de confiance du projet (Workspace Trust)',
@@ -503,7 +517,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Dans « État courant », cliquez sur un terme souligné (par ex. hP) : une fiche affiche son type, sa forme explicite ou sa documentation, renvoyés par Lean RPC / hover.',
       graphTitle: 'Graphe de preuve',
       graphBody:
-        "L'onglet « Graphe de preuve » montre l'arbre : un nœud par tactic, les hypothèses ajoutées (+hP, +hQ) et le statut fermé du nœud final quand la preuve se termine.",
+        "L'onglet « Graphe de preuve » montre l'arbre : un nœud par tactic, les hypothèses ajoutées (+hP, +hQ) et le statut fermé du nœud final. Les branches de sous-buts (mvarId) sont cliquables : le visualiseur n'affiche plus que le but de la branche choisie, l'éditeur sélectionne la ligne de tactic correspondante.",
       positionTipTitle: 'Le piège des positions',
       positionTipBody:
         "Sémantique Lean : une position en début de ligne de tactic capture l'état AVANT la tactic ; en fin de ligne, l'état APRÈS. L'application utilise la fin de ligne — c'est pourquoi le nœud final apparaît « closed ».",
@@ -729,6 +743,13 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       moduleLabel: 'Module',
       spawnedLabel: 'Spawned',
       closedBranchLabel: 'Closed',
+      branchClosedPrefix: 'goal closed at step',
+      branchGoalMissing: 'goal absent from this step’s snapshot (branch not focused).',
+      branchFocusLabel: 'Selected branch goal',
+      clearBranchSelection: 'Clear branch selection',
+      stepsLabel: 'Steps',
+      signatureLabel: 'Lean signature',
+      unresolvedDependency: 'Unresolved (LSP failure)',
     },
     workspaceTrust: {
       modalTitle: 'Workspace Trust Approval',
@@ -776,7 +797,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'In "Current state", click an underlined term (e.g. hP): a card shows its type, explicit form or documentation, returned by Lean RPC / hover.',
       graphTitle: 'Proof graph',
       graphBody:
-        'The "Proof graph" tab shows the tree: one node per tactic, added hypotheses (+hP, +hQ) and the final closed status when the proof completes.',
+        'The "Proof graph" tab shows the tree: one node per tactic, added hypotheses (+hP, +hQ) and the final closed status. Subgoal branches (mvarId) are clickable: the visualizer then shows only the selected branch goal, and the editor selects the matching tactic line.',
       positionTipTitle: 'The position pitfall',
       positionTipBody:
         'Lean semantics: a position at the start of a tactic line captures the state BEFORE the tactic; at the end of the line, AFTER. The app uses end-of-line — that is why the final node shows "closed".',

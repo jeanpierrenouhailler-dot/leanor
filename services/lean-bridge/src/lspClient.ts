@@ -46,6 +46,7 @@ import {
   computeStepContextDiff,
   createUnavailableProofSnapshot,
   createUnavailableProofTimeline,
+  createUnresolvedDependency,
   deriveProofGraphFromTimeline,
 } from '@lvl/proof-model';
 import { assertSafeProcessArgs } from './security';
@@ -662,9 +663,13 @@ export class LeanLspClient extends EventEmitter {
       const snapshot = await this.getProofSnapshot(uri, version, pos.line, pos.character);
       const rawLine = lines[pos.line] ?? '';
       const lineText = rawLine.trim();
+      // Guard: a comment-only line (doc comment `/-- ... -/` or `--`) carries no
+      // tactic — never let its prose leak into a graph node label.
+      const rawLabel = (pos.label ?? lineText).trim();
+      const isCommentOnly = rawLabel.startsWith('/-') || rawLabel.startsWith('--');
       const firstNonWs = rawLine.search(/\S/);
       const startCharacter = firstNonWs >= 0 ? firstNonWs : 0;
-      const tacticSource = pos.label ?? (lineText || `L${pos.line + 1}`);
+      const tacticSource = rawLabel && !isCommentOnly ? rawLabel : `L${pos.line + 1}`;
       const goalsAfter = snapshot.availability === 'available' ? snapshot.goals.length : null;
       if (snapshot.availability === 'available') {
         authoritativeAvailableCount += 1;
@@ -743,8 +748,10 @@ export class LeanLspClient extends EventEmitter {
 
     const candidates: Array<{ name: string; line: number; character: number }> = [];
     const seenCandidates = new Set<string>();
+    const tokenSteps = new Map<string, number[]>();
 
     for (const entry of steps) {
+      const stepIdx = entry.step.index;
       const lineIdx = entry.step.range.start.line;
       const rawLine = lines[lineIdx] ?? '';
       const commentIdx = rawLine.indexOf('--');
@@ -757,9 +764,19 @@ export class LeanLspClient extends EventEmitter {
           !token ||
           token.length <= 1 ||
           TACTIC_STOPWORDS.has(token) ||
-          localHypNames.has(token) ||
-          seenCandidates.has(token)
+          localHypNames.has(token)
         ) {
+          continue;
+        }
+        const stepList = tokenSteps.get(token);
+        if (stepList) {
+          if (!stepList.includes(stepIdx)) {
+            stepList.push(stepIdx);
+          }
+        } else {
+          tokenSteps.set(token, [stepIdx]);
+        }
+        if (seenCandidates.has(token)) {
           continue;
         }
         seenCandidates.add(token);
@@ -778,58 +795,81 @@ export class LeanLspClient extends EventEmitter {
     }
 
     const resolved: Dependency[] = [];
+    const unresolved: Dependency[] = [];
     const seenNames = new Set<string>();
 
     for (const candidate of candidates) {
+      const stepIndices = (tokenSteps.get(candidate.name) ?? []).sort((a, b) => a - b);
+      let defLoc: LspLocation | null = null;
+      let lspFailed = false;
+      let hoverText = '';
       try {
         const defRaw = await this.sendRequest('textDocument/definition', {
           textDocument: { uri },
           position: { line: candidate.line, character: candidate.character },
         });
-        const defLoc = extractFirstDefinitionLocation(defRaw);
-        if (!defLoc) {
-          continue;
-        }
-
-        let hoverText = '';
-        try {
-          const hover = (await this.sendRequest('textDocument/hover', {
-            textDocument: { uri },
-            position: { line: candidate.line, character: candidate.character },
-          })) as LspHoverResult | null;
-          if (hover?.contents) {
-            hoverText = extractHoverMarkdownText(hover.contents);
+        defLoc = extractFirstDefinitionLocation(defRaw);
+        if (defLoc) {
+          try {
+            const hover = (await this.sendRequest('textDocument/hover', {
+              textDocument: { uri },
+              position: { line: candidate.line, character: candidate.character },
+            })) as LspHoverResult | null;
+            if (hover?.contents) {
+              hoverText = extractHoverMarkdownText(hover.contents);
+            }
+          } catch {
+            // Hover optional; definition alone still proves Lean resolved the symbol
           }
-        } catch {
-          // Hover optional; definition alone still proves Lean resolved the symbol
         }
-
-        const classified = classifyHoverDeclaration(hoverText, candidate.name);
-        if (defLoc.uri === uri && classified.isLocalBinder) {
-          continue;
-        }
-
-        const depName = classified.canonicalName || candidate.name;
-        if (seenNames.has(depName)) {
-          continue;
-        }
-        seenNames.add(depName);
-
-        resolved.push({
-          id: `dep-${depName}-${resolved.length}`,
-          name: depName,
-          kind: classified.kind,
-          moduleName: deriveModuleNameFromLeanUri(defLoc.uri, this.options.projectRoot),
-          range: defLoc.range,
-          availability: 'available',
-          origin: 'lean-lsp',
-        });
       } catch {
-        // Ignore unavailable definitions for tokens Lean LSP does not resolve
+        // LSP request itself failed (timeout/transport): record an explicit
+        // unresolved state below instead of silently dropping the token.
+        lspFailed = true;
       }
+
+      if (!defLoc) {
+        // A null definition is Lean's authoritative "no resolvable declaration"
+        // answer and stays silent (no invented entry); only an actual LSP
+        // failure is surfaced as unresolved, capped to keep pathological
+        // timelines readable.
+        if (lspFailed && resolved.length + unresolved.length < 20 && unresolved.length < 8) {
+          unresolved.push(
+            createUnresolvedDependency({
+              id: `dep-unresolved-${candidate.name}-${unresolved.length}`,
+              name: candidate.name,
+              stepIndices,
+            }),
+          );
+        }
+        continue;
+      }
+
+      const classified = classifyHoverDeclaration(hoverText, candidate.name);
+      if (defLoc.uri === uri && classified.isLocalBinder) {
+        continue;
+      }
+
+      const depName = classified.canonicalName || candidate.name;
+      if (seenNames.has(depName)) {
+        continue;
+      }
+      seenNames.add(depName);
+
+      resolved.push({
+        id: `dep-${depName}-${resolved.length}`,
+        name: depName,
+        kind: classified.kind,
+        moduleName: deriveModuleNameFromLeanUri(defLoc.uri, this.options.projectRoot),
+        range: defLoc.range,
+        availability: 'available',
+        origin: 'lean-lsp',
+        stepIndices,
+        signatureText: hoverText ? hoverText.slice(0, 400) : null,
+      });
     }
 
-    return resolved;
+    return [...resolved, ...unresolved];
   }
 
   public async shutdown(): Promise<void> {

@@ -3,12 +3,22 @@
 Toutes les évolutions notables de Lean Visual Lab sont documentées ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le projet n'a pas encore de versionnement sémantique publié (développement continu sur `main`, phases de spécification `docs/specifications/`).
 
-## [Non publié] — Phase 3 (en cours)
+## [Phase 3] — 2026-12-14
 
 ### Ajouté
 - **Résolution réelle des dépendances Lean** (`services/lean-bridge`) : les constantes et théorèmes référencés sur les lignes de tactique sont résolus via `textDocument/definition` + `textDocument/hover`, classés (`theorem`, `lemma`, `definition`, `axiom`) avec noms de modules Lean propres, marqués `origin: 'lean-lsp'` ; aucune entrée inventée quand le LSP ne renvoie rien. Affichage « Dépendances Lean résolues » dans le visualiseur.
 - **Arbre de buts par `mvarId`/case** (`packages/proof-model`) : `ProofGoalBranch` avec filiation parent-enfant (`parentGoalKey`), index de naissance/fermeture par étape (`bornAtStepIndex`, `closedAtStepIndex`), types d'arêtes typés (`linear`, `branch-spawn`, `branch-continue`, `branch-close`), repli `case:<userName>` et continuité linéaire pour les buts anonymes.
 - **Visualiseur d'arbre interactif** : affichage de l'arbre de sous-buts imbriqué dans `ProofTreeGraph` / `ProofFlowVisualizer`, clic sur une branche pour rejoindre son étape et inspecter le but correspondant.
+- **Théorème ramifié réel** (`and_intro_demo` dans le projet démo) : `constructor` scinde le but en deux sous-buts frères (`left`/`right`, `mvarId` distincts) fermés par des `exact` successifs, exerçant l'arbre `ProofGoalBranch` contre le vrai moteur Lean 4.
+- **Interaction branches complète** : la sélection d'une branche (dans `ProofTreeGraph`) affiche uniquement le but de cette branche avec un libellé dédié, met en évidence ses étapes dans la chronologie linéaire, sélectionne la ligne de tactic correspondante dans l'éditeur (curseur + sélection), et affiche une bannière explicite « but fermé à l'étape N » une fois la branche résolue (désélectionnable).
+- **Exploration des dépendances** : chaque dépendance résolue liste les étapes qui la référencent (`stepIndices`, chips `S1, S2…`) et expose la signature réelle renvoyée par le hover Lean (`signatureText`), dépliable au clic ; déduplication multi-étapes par nom canonique.
+- **État « non résolu » explicite** : un échec LSP (timeout/transport) produit une entrée `availability: 'unavailable'` honnête (factory `createUnresolvedDependency`, plafonnée à 8) au lieu d'un silence ; une réponse Lean « pas de définition » reste un silence autoritaire, sans entrée inventée.
+- **Garde anti-commentaire** : une position sur une ligne de doc-comment (`/-- … -/`, `--`) ne peut plus fuiter son texte dans un libellé de nœud de graphe (repli `L<n>`), avec test de régression contre le vrai moteur.
+- **Onboarding** : l'étape « Graphe de preuve » clique désormais aussi une branche après la bascule vers l'arbre (démo automatique state-aware) ; textes FR/EN mis à jour.
+
+### Validé (machine locale, Lean 4.36.0 + Rust/Tauri)
+- Typecheck, Prettier, 37 tests unitaires/sécurité/frontend, 3 tests d'intégration contre le vrai LSP (arbre ramifié fidèle : branches `left` fermée à l'étape 1, `right` à l'étape 2, `maxBranchWidth` 2).
+- `build:bridge` + build desktop Tauri (installateurs DEB/RPM/AppImage/pacman régénérés).
 
 ## [Phase 2] — 2026-12-14
 

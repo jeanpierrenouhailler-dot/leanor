@@ -99,6 +99,7 @@ export const ProofTreeGraph: React.FC<ProofTreeGraphProps> = ({
       className="space-y-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3"
       role="region"
       aria-label={t.visualizer.viewModeTree}
+      data-tour="proof-tree"
     >
       {showBranchHierarchy ? (
         <div className="space-y-2 pb-2.5 border-b border-slate-200 dark:border-slate-800">

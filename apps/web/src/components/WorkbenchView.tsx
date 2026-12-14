@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -21,6 +21,7 @@ import {
   type Document,
   type DocumentDeclaration,
   type DocumentPosition,
+  type DocumentRange,
   type EngineConnectionState,
   type LeanEnvironment,
   type Project,
@@ -154,6 +155,29 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
     const line = Math.max(0, lines.length - 1);
     const character = lines[lines.length - 1]?.length ?? 0;
     onCursorChange({ line, character });
+  };
+
+  // Timeline/tree selection drives the editor: moves the cursor to the step
+  // start and, in edit mode, selects the full tactic line(s) so the exact
+  // range the snapshot came from is visible.
+  const editorRef = useRef<HTMLTextAreaElement | null>(null);
+  const handleSelectStepRange = (range: DocumentRange) => {
+    onCursorChange({ line: range.start.line, character: range.start.character });
+    const el = editorRef.current;
+    if (!el) {
+      return;
+    }
+    const lines = editorContent.split('\n');
+    let start = 0;
+    for (let i = 0; i < range.start.line; i += 1) {
+      start += (lines[i]?.length ?? 0) + 1;
+    }
+    let end = start;
+    for (let i = range.start.line; i <= range.end.line; i += 1) {
+      end += (lines[i]?.length ?? 0) + 1;
+    }
+    el.focus();
+    el.setSelectionRange(start, Math.min(end, el.value.length));
   };
 
   const handleExternalSubmit = (e: React.FormEvent) => {
@@ -448,6 +472,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                         ))}
                       </div>
                       <textarea
+                        ref={editorRef}
                         aria-label={t.panels.leanEditor}
                         value={editorContent}
                         onChange={(e) => onChangeEditorContent(e.target.value)}
@@ -635,7 +660,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 timeline={proofTimeline}
                 leanConnected={isLeanConnected}
                 locale={locale}
-                onSelectStepLine={(line) => onCursorChange({ line, character: 0 })}
+                onSelectStepRange={(range) => handleSelectStepRange(range)}
                 onQueryTimeline={onQueryTimeline}
                 onInspectSubexpr={onInspectSubexpr}
                 inspectedSubexpr={inspectedSubexpr}

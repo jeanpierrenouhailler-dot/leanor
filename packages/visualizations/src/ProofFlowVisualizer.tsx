@@ -1,11 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, Link2, Pause, Play, RotateCcw } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Link2,
+  Pause,
+  Play,
+  RotateCcw,
+} from 'lucide-react';
 import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
 import { InteractiveMathTree } from '@lvl/math-renderer';
 import {
   createStaticBranchingShowcaseProofTimeline,
   createStaticShowcaseProofTimeline,
   deriveProofGraphFromTimeline,
+  type DocumentRange,
   type ProofGoalBranch,
   type ProofTimeline,
   type SubexprPopupInfo,
@@ -19,7 +29,7 @@ export interface ProofFlowVisualizerProps {
   timeline: ProofTimeline | null;
   leanConnected: boolean;
   locale: SupportedLocale;
-  onSelectStepLine?: (line: number) => void;
+  onSelectStepRange?: (range: DocumentRange) => void;
   onQueryTimeline?: () => void;
   onInspectSubexpr?: (node: TaggedTextNode, exprText: string) => void;
   inspectedSubexpr?: SubexprPopupInfo | null;
@@ -29,11 +39,21 @@ export interface ProofFlowVisualizerProps {
   t: TranslationDictionary;
 }
 
+function formatBranchDisplayLabel(branch: ProofGoalBranch): string {
+  if (branch.userName) {
+    return branch.userName;
+  }
+  if (branch.goalKey.startsWith('case:')) {
+    return branch.goalKey.slice(5);
+  }
+  return branch.goalKey;
+}
+
 export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
   timeline,
   leanConnected,
   locale,
-  onSelectStepLine,
+  onSelectStepRange,
   onQueryTimeline,
   onInspectSubexpr,
   inspectedSubexpr,
@@ -48,6 +68,7 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
   const [viewMode, setViewMode] = useState<'timeline' | 'tree'>('timeline');
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedGoalKey, setSelectedGoalKey] = useState<string | null>(null);
+  const [expandedDepId, setExpandedDepId] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
   const hasRealTimeline =
@@ -95,8 +116,8 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
     setSelectedGoalKey(null);
     setIsPlaying(false);
     const chosen = steps[idx];
-    if (chosen && onSelectStepLine) {
-      onSelectStepLine(chosen.step.range.start.line);
+    if (chosen && onSelectStepRange) {
+      onSelectStepRange(chosen.step.range);
     }
   };
 
@@ -105,8 +126,8 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
     setSelectedGoalKey(branch.goalKey);
     setIsPlaying(false);
     const chosen = steps[branch.bornAtStepIndex];
-    if (chosen && onSelectStepLine) {
-      onSelectStepLine(chosen.step.range.start.line);
+    if (chosen && onSelectStepRange) {
+      onSelectStepRange(chosen.step.range);
     }
   };
 
@@ -152,20 +173,29 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
 
   const isStatic = activeTimeline.origin === 'static-example';
   const currentGoals = currentEntry?.snapshot.goals ?? [];
-  const primaryGoal =
-    (selectedGoalKey
-      ? currentGoals.find(
-          (g) =>
-            g.mvarId === selectedGoalKey ||
-            (g.userName ? `case:${g.userName}` === selectedGoalKey : false),
-        )
-      : undefined) ??
-    currentGoals[0] ??
-    null;
   const activeGraph =
     activeTimeline.graph ?? deriveProofGraphFromTimeline(steps, activeTimeline.origin);
+  const selectedBranch =
+    selectedGoalKey && activeGraph.branches
+      ? (activeGraph.branches.find((b) => b.goalKey === selectedGoalKey) ?? null)
+      : null;
+  const selectedBranchGoal = selectedGoalKey
+    ? (currentGoals.find(
+        (g) =>
+          g.mvarId === selectedGoalKey ||
+          (g.userName ? `case:${g.userName}` === selectedGoalKey : false),
+      ) ?? null)
+    : null;
+  const selectedBranchClosed =
+    selectedGoalKey !== null &&
+    selectedBranchGoal === null &&
+    selectedBranch?.closedAtStepIndex !== null &&
+    selectedBranch?.closedAtStepIndex !== undefined &&
+    safeIndex >= (selectedBranch?.closedAtStepIndex ?? Number.MAX_SAFE_INTEGER);
+  const primaryGoal = selectedBranchGoal ?? currentGoals[0] ?? null;
   const currentDiff = currentEntry?.diff ?? null;
   const dependencies = activeTimeline.dependencies ?? [];
+  const selectedBranchStepSet = new Set(selectedBranch?.stepIndices ?? []);
 
   return (
     <div className="space-y-4">
@@ -321,6 +351,7 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
         <div className="space-y-1.5" role="list" aria-label={t.visualizer.title}>
           {steps.map((entry, idx) => {
             const active = idx === safeIndex;
+            const inSelectedBranch = selectedBranchStepSet.has(idx);
             return (
               <button
                 key={entry.step.id}
@@ -329,7 +360,9 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
                 className={`w-full text-left rounded-lg border px-3 py-2 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
                   active
                     ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/50 text-slate-900 dark:text-slate-100'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                    : inSelectedBranch
+                      ? 'border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -377,8 +410,51 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
             </div>
           ) : null}
 
-          {primaryGoal ? (
+          {selectedGoalKey && !selectedBranchGoal ? (
+            selectedBranchClosed ? (
+              <div className="rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-3 text-xs text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-2">
+                <span>
+                  <strong className="font-mono">
+                    {selectedBranch ? formatBranchDisplayLabel(selectedBranch) : selectedGoalKey}
+                  </strong>{' '}
+                  — {t.visualizer.branchClosedPrefix}{' '}
+                  {(selectedBranch?.closedAtStepIndex ?? safeIndex) + 1}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedGoalKey(null)}
+                  className="text-[11px] underline cursor-pointer shrink-0"
+                >
+                  {t.visualizer.clearBranchSelection}
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3 text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
+                <span>
+                  <strong className="font-mono">
+                    {selectedBranch ? formatBranchDisplayLabel(selectedBranch) : selectedGoalKey}
+                  </strong>{' '}
+                  — {t.visualizer.branchGoalMissing}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedGoalKey(null)}
+                  className="text-[11px] underline cursor-pointer shrink-0"
+                >
+                  {t.visualizer.clearBranchSelection}
+                </button>
+              </div>
+            )
+          ) : primaryGoal ? (
             <div className="grid grid-cols-1 gap-3">
+              {selectedGoalKey ? (
+                <div className="text-[11px] font-mono text-blue-700 dark:text-blue-300">
+                  {t.visualizer.branchFocusLabel}:{' '}
+                  <strong>
+                    {selectedBranch ? formatBranchDisplayLabel(selectedBranch) : selectedGoalKey}
+                  </strong>
+                </div>
+              ) : null}
               {/* Hypotheses Input Box */}
               <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3 space-y-1.5">
                 <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -473,28 +549,80 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
           </p>
         ) : (
           <ul className="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800">
-            {dependencies.map((dep) => (
-              <li key={dep.id} className="py-2 flex items-center justify-between gap-3 text-xs">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
-                      {dep.kind}
-                    </span>
-                    <code className="font-mono font-medium text-slate-900 dark:text-slate-100 truncate">
-                      {dep.name}
-                    </code>
-                  </div>
-                  {dep.moduleName ? (
-                    <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
-                      {t.visualizer.moduleLabel}: {dep.moduleName}
+            {dependencies.map((dep) => {
+              const isUnresolved = dep.availability === 'unavailable';
+              const isExpanded = expandedDepId === dep.id;
+              return (
+                <li key={dep.id} className="py-2 text-xs">
+                  <button
+                    type="button"
+                    disabled={isUnresolved && !dep.signatureText}
+                    onClick={() => setExpandedDepId(isExpanded ? null : dep.id)}
+                    className={`w-full flex items-center justify-between gap-3 text-left ${
+                      isUnresolved ? 'opacity-60' : 'cursor-pointer'
+                    } ${dep.signatureText ? 'cursor-pointer' : ''}`}
+                    aria-expanded={isExpanded}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
+                          {dep.kind}
+                        </span>
+                        <code
+                          className={`font-mono font-medium truncate ${
+                            isUnresolved
+                              ? 'text-slate-500 dark:text-slate-400 line-through decoration-slate-400/50'
+                              : 'text-slate-900 dark:text-slate-100'
+                          }`}
+                        >
+                          {dep.name}
+                        </code>
+                        {isUnresolved ? (
+                          <span className="text-[10px] font-medium text-amber-700 dark:text-amber-400 shrink-0">
+                            {t.visualizer.unresolvedDependency}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        {dep.moduleName ? (
+                          <span className="truncate">
+                            {t.visualizer.moduleLabel}: {dep.moduleName}
+                          </span>
+                        ) : null}
+                        {dep.stepIndices && dep.stepIndices.length > 0 ? (
+                          <span className="shrink-0">
+                            {t.visualizer.stepsLabel}:{' '}
+                            {dep.stepIndices.map((s) => `S${s + 1}`).join(', ')}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                    {dep.signatureText ? (
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${
+                          isExpanded ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                        {t.proof.originValues[dep.origin]}
+                      </span>
+                    )}
+                  </button>
+                  {isExpanded && dep.signatureText ? (
+                    <div className="mt-1.5 space-y-0.5">
+                      <div className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                        {t.visualizer.signatureLabel}
+                      </div>
+                      <pre className="rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/70 p-2 text-[11px] font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+                        {dep.signatureText}
+                      </pre>
                     </div>
                   ) : null}
-                </div>
-                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
-                  {t.proof.originValues[dep.origin]}
-                </span>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

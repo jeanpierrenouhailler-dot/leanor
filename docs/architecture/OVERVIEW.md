@@ -1,4 +1,4 @@
-# Architecture Overview — Lean Visual Lab (Phases 0–2 livrées · Phase 3 en cours)
+# Architecture Overview — Lean Visual Lab (Phases 0–3 livrées)
 
 ## 1. Boundary Separation
 
@@ -25,7 +25,7 @@ Lean Visual Lab enforces strict separation across responsibilities:
 | 0 | Foundation, Lean Bridge, LSP validation | `docs/specifications/PHASE_0.md` | ✅ Delivered |
 | 1 | Interactive visualization, RPC lifecycle, workspace trust, WebSocket | `docs/specifications/PHASE_1.md` | ✅ Delivered |
 | 2 | Document symbols, subexpression inspection, step diffs, branching graph, onboarding | `docs/specifications/PHASE_2.md` | ✅ Delivered |
-| 3 | Real dependency resolution, mvarId proof tree, interactive branches | `docs/specifications/PHASE_3.md` | 🚧 In progress |
+| 3 | Real dependency resolution, mvarId proof tree, interactive branches | `docs/specifications/PHASE_3.md` | ✅ Delivered |
 
 Local (Lean 4.36.0 + Rust/Tauri) validation reports live in `docs/reports/`.
 

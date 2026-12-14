@@ -6,6 +6,7 @@ import {
   createStaticShowcaseProofTimeline,
   createUnavailableProofSnapshot,
   createUnavailableProofTimeline,
+  createUnresolvedDependency,
   deriveProofGraphFromTimeline,
   deriveVerificationResultFromDiagnostics,
   isAuthoritativeLeanOrigin,
@@ -305,5 +306,21 @@ describe('@lvl/proof-model authority & contracts', () => {
     expect(graph.nodes[3]?.closedGoalKeys).toEqual(['mvar-right']);
     expect(graph.edges[0]?.kind).toBe('branch-spawn');
     expect(graph.edges[1]?.kind).toBe('branch-close');
+  });
+
+  it('builds explicit unresolved dependencies without inventing resolved data', () => {
+    const dep = createUnresolvedDependency({
+      id: 'dep-unresolved-Foo-0',
+      name: 'Foo',
+      stepIndices: [2, 0, 1, 1],
+    });
+    expect(dep.kind).toBe('unknown');
+    expect(dep.availability).toBe('unavailable');
+    expect(dep.origin).toBe('lean-lsp');
+    expect(dep.moduleName).toBeNull();
+    expect(dep.range).toBeNull();
+    expect(dep.signatureText).toBeNull();
+    // Step indices are deduplicated and sorted for deterministic display.
+    expect(dep.stepIndices).toEqual([0, 1, 2]);
   });
 });

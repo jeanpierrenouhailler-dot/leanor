@@ -218,6 +218,10 @@ export interface Dependency {
   range: DocumentRange | null;
   availability: AvailabilityStatus;
   origin: DataOrigin;
+  /** 0-indexed timeline steps referencing this dependency (deduplicated multi-step view). */
+  stepIndices?: number[];
+  /** Signature text returned by the real Lean hover response, if any. */
+  signatureText?: string | null;
 }
 
 export interface ProofTimelineStep {

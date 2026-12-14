@@ -1,6 +1,6 @@
 # Specification — Phase 3: Real Lean Dependencies, mvarId Proof Tree & Interactive Branches
 
-> Status: **In progress**. Sections 1–2 below were already implemented, delivered in commit `2adaee0` and validated against a real Lean 4.36.0 toolchain + Tauri 2 desktop build (see `docs/reports/2026-12-14-lean-rust-environnement-test-integration.md`). Sections 3–5 define the remaining scope to close Phase 3.
+> Status: **Delivered (2026-12-14)**. Sections 1–2 were implemented in commit `2adaee0`; the remaining scope (§3) was implemented and validated against a real Lean 4.36.0 toolchain + Tauri 2 desktop build (branching theorem `and_intro_demo`, branch interaction, dependency signatures/unresolved state, label guard — see CHANGELOG `[Phase 3]`).
 
 ## 1. Objectives
 

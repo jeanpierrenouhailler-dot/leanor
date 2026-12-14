@@ -1,6 +1,6 @@
 # CONTEXT — Lean Visual Lab
 
-Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : 2026-12-14, état **Phase 2 terminée · Phase 3 démarrée**.
+Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : 2026-12-14, état **Phase 3 terminée**.
 
 ## 1. Qu'est-ce que ce projet ?
 
@@ -32,9 +32,9 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 | 0 | Fondation technique, Lean Bridge, validation LSP | ✅ Terminée |
 | 1 | Visualisation interactive, cycle RPC, workspace trust, WebSocket temps réel | ✅ Terminée |
 | 2 | Symboles de document, inspection de sous-expressions, diffs d'étapes, arbre de preuve ramifié, onboarding | ✅ Terminée |
-| 3 | Résolution réelle des dépendances Lean, arbre de buts par `mvarId`/case, branches interactives | 🚧 Démarrée |
+| 3 | Résolution réelle des dépendances Lean, arbre de buts par `mvarId`/case, branches interactives | ✅ Terminée |
 
-Détails : `docs/specifications/PHASE_3.md`. Dernières validations locales : `docs/reports/2026-12-14-lean-rust-environnement-test-integration.md`.
+Au-delà : aucune spécification PHASE_4+ n'existe encore ; chantiers reportés ouverts = assistant IA (jamais repris depuis la Phase 0, `@google/genai` présent mais inutilisé) et intégration dédiée des widgets `ProofWidgets4`.
 
 ## 4. Workflow de développement (agent cloud + machine locale)
 

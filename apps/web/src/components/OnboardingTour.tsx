@@ -94,11 +94,20 @@ function getAutoAction(stepId: string, context: OnboardingContext): AutoAction |
         waitFor: (c) => c.hasInteractiveProof,
         timeoutMs: 30_000,
       };
-    case 'graph':
+    case 'graph': {
+      // Second pass (after the tree tab is already selected): click a branch or
+      // node inside the proof tree to show state-aware selection.
+      const treeTab = document.querySelector<HTMLElement>(
+        '[data-tour="proof-graph"] [role="tab"]:nth-of-type(2)',
+      );
+      if (treeTab?.getAttribute('aria-selected') === 'true') {
+        return { selectors: ['[data-tour="proof-tree"] button'], timeoutMs: 8_000 };
+      }
       return {
         selectors: ['[data-tour="proof-graph"] [role="tab"]:nth-of-type(2)'],
         timeoutMs: 8_000,
       };
+    }
     default:
       return null;
   }
