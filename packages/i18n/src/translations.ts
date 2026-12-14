@@ -198,6 +198,34 @@ export interface TranslationDictionary {
     inspectExternalButton: string;
     externalPathPlaceholder: string;
   };
+  onboarding: {
+    startButton: string;
+    stepOf: string;
+    next: string;
+    previous: string;
+    skip: string;
+    finish: string;
+    welcomeTitle: string;
+    welcomeBody: string;
+    connectTitle: string;
+    connectBody: string;
+    connectBodyConnected: string;
+    demoTitle: string;
+    demoBody: string;
+    demoBodyOpen: string;
+    declarationsTitle: string;
+    declarationsBody: string;
+    proofStateTitle: string;
+    proofStateBody: string;
+    subexprTitle: string;
+    subexprBody: string;
+    graphTitle: string;
+    graphBody: string;
+    positionTipTitle: string;
+    positionTipBody: string;
+    doneTitle: string;
+    doneBody: string;
+  };
 }
 
 export const translations: Record<SupportedLocale, TranslationDictionary> = {
@@ -420,6 +448,45 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       inspectExternalButton: 'Inspecter un dossier autorisé',
       externalPathPlaceholder: 'Chemin dans LEAN_WORKSPACE_ROOT',
     },
+    onboarding: {
+      startButton: 'Visite guidée',
+      stepOf: 'Étape',
+      next: 'Suivant',
+      previous: 'Précédent',
+      skip: 'Passer',
+      finish: 'Terminer',
+      welcomeTitle: 'Bienvenue dans Lean Visual Lab',
+      welcomeBody:
+        'Architecture en couches : cette interface parle au Lean Bridge local (port 43120), qui pilote le vrai moteur Lean 4 via le protocole LSP. Cette visite vous guide à travers les parcours validés.',
+      connectTitle: 'Connecter le moteur Lean',
+      connectBody:
+        'Ce bouton démarre une session LSP réelle (lake env lean --server). La barre de statut passera à « Connecté à Lean 4 » avec la version du compilateur détecté.',
+      connectBodyConnected:
+        'Le moteur est connecté : la barre de statut affiche la version réelle de Lean. Le cycle de vie LSP (keepAlive, fileProgress) est actif.',
+      demoTitle: 'Ouvrir le projet de démonstration',
+      demoBody:
+        "Le projet démo est pré-approuvé (Workspace Trust) : Lean ne démarre que sur des dossiers de confiance. Son ouverture n'altère aucun fichier utilisateur.",
+      demoBodyOpen:
+        'Le projet démo est ouvert (badge « Démonstration isolée approuvée »). Vous pouvez parcourir ses fichiers dans le panneau de gauche.',
+      declarationsTitle: 'Déclarations du fichier',
+      declarationsBody:
+        "Les théorèmes du document sont extraits du vrai LSP (getDocumentSymbols). Cliquez sur l'un d'eux : la chronologie de preuve affichée ne couvrira que ce théorème.",
+      proofStateTitle: 'État de preuve',
+      proofStateBody:
+        'Ce panneau interroge Lean à la position du curseur : buts, hypothèses, cible — jamais reconstruits par une analyse syntaxique locale. Autorité : moteur Lean 4.',
+      subexprTitle: 'Inspection de sous-expression',
+      subexprBody:
+        'Dans « État courant », cliquez sur un terme souligné (par ex. hP) : une fiche affiche son type, sa forme explicite ou sa documentation, renvoyés par Lean RPC / hover.',
+      graphTitle: 'Graphe de preuve',
+      graphBody:
+        "L'onglet « Graphe de preuve » montre l'arbre : un nœud par tactic, les hypothèses ajoutées (+hP, +hQ) et le statut fermé du nœud final quand la preuve se termine.",
+      positionTipTitle: 'Le piège des positions',
+      positionTipBody:
+        "Sémantique Lean : une position en début de ligne de tactic capture l'état AVANT la tactic ; en fin de ligne, l'état APRÈS. L'application utilise la fin de ligne — c'est pourquoi le nœud final apparaît « closed ».",
+      doneTitle: 'Vous savez tout',
+      doneBody:
+        'Bonus : passez en mode Edit, introduisez une faute et synchronisez — les diagnostics réels remontent en direct. Le rapport complet est dans docs/reports/.',
+    },
   },
   en: {
     appName: 'Lean Visual Lab',
@@ -638,6 +705,45 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       untrustedBadge: 'Untrusted (read-only)',
       inspectExternalButton: 'Inspect allowed folder',
       externalPathPlaceholder: 'Path inside LEAN_WORKSPACE_ROOT',
+    },
+    onboarding: {
+      startButton: 'Guided tour',
+      stepOf: 'Step',
+      next: 'Next',
+      previous: 'Previous',
+      skip: 'Skip',
+      finish: 'Finish',
+      welcomeTitle: 'Welcome to Lean Visual Lab',
+      welcomeBody:
+        'Layered architecture: this UI talks to the local Lean Bridge (port 43120), which drives the real Lean 4 engine over LSP. This tour walks you through the validated workflows.',
+      connectTitle: 'Connect the Lean engine',
+      connectBody:
+        'This button starts a real LSP session (lake env lean --server). The status bar switches to "Connected to Lean 4" with the detected compiler version.',
+      connectBodyConnected:
+        'The engine is connected: the status bar shows the real Lean version. The LSP lifecycle (keepAlive, fileProgress) is active.',
+      demoTitle: 'Open the demo project',
+      demoBody:
+        'The demo project is pre-approved (Workspace Trust): Lean only starts on trusted folders. Opening it never alters user files.',
+      demoBodyOpen:
+        'The demo project is open (badge "Approved isolated demo"). Browse its files in the left panel.',
+      declarationsTitle: 'File declarations',
+      declarationsBody:
+        'The document theorems come from the real LSP (getDocumentSymbols). Click one of them: the displayed proof timeline will cover only that theorem.',
+      proofStateTitle: 'Proof state',
+      proofStateBody:
+        'This panel queries Lean at the cursor position: goals, hypotheses, target — never rebuilt by local syntax parsing. Authority: Lean 4 engine.',
+      subexprTitle: 'Subexpression inspection',
+      subexprBody:
+        'In "Current state", click an underlined term (e.g. hP): a card shows its type, explicit form or documentation, returned by Lean RPC / hover.',
+      graphTitle: 'Proof graph',
+      graphBody:
+        'The "Proof graph" tab shows the tree: one node per tactic, added hypotheses (+hP, +hQ) and the final closed status when the proof completes.',
+      positionTipTitle: 'The position pitfall',
+      positionTipBody:
+        'Lean semantics: a position at the start of a tactic line captures the state BEFORE the tactic; at the end of the line, AFTER. The app uses end-of-line — that is why the final node shows "closed".',
+      doneTitle: 'You know everything',
+      doneBody:
+        'Bonus: switch to Edit mode, introduce a mistake and sync — real diagnostics stream back live. The full report lives in docs/reports/.',
     },
   },
 };

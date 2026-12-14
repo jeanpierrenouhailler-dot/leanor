@@ -22,6 +22,7 @@ import {
 import { BridgeHttpError, LeanBridgeClient, type BridgeLogRecord } from './bridgeClient';
 import { FeasibilityView } from './components/FeasibilityView';
 import { SettingsModal } from './components/SettingsModal';
+import { OnboardingTour } from './components/OnboardingTour';
 import { TopHeader, type ActivePage } from './components/TopHeader';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { WorkbenchView } from './components/WorkbenchView';
@@ -89,6 +90,22 @@ export function App() {
 
   const [activePage, setActivePage] = useState<ActivePage>('welcome');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(() => {
+    try {
+      return window.localStorage.getItem('lvl.onboarding.seen') !== '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const closeTour = useCallback(() => {
+    setTourOpen(false);
+    try {
+      window.localStorage.setItem('lvl.onboarding.seen', '1');
+    } catch {
+      // Storage may be unavailable; the tour can still be reopened from the toolbar.
+    }
+  }, []);
 
   const bridge = useMemo(() => {
     // Inside the Tauri webview the app origin cannot serve /api/bridge: the
@@ -716,6 +733,19 @@ export function App() {
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenTour={() => setTourOpen(true)}
+        t={t}
+      />
+
+      <OnboardingTour
+        open={tourOpen}
+        onClose={closeTour}
+        context={{
+          connectionState,
+          hasProject: project !== null,
+          hasDocument: activeDocument !== null,
+          hasSession: session !== null,
+        }}
         t={t}
       />
 

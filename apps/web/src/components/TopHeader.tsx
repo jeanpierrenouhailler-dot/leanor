@@ -65,7 +65,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </button>
         </nav>
 
-        <div className="flex items-center shrink-0">
+        <div className="flex items-center shrink-0" data-tour="connect-lean">
           <Button
             variant={isConnected ? 'secondary' : 'primary'}
             size="sm"

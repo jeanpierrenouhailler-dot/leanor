@@ -32,7 +32,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
           {t.welcome.subtitle}
         </p>
 
-        <div className="flex flex-wrap items-center gap-3 pt-2">
+        <div className="flex flex-wrap items-center gap-3 pt-2" data-tour="open-demo">
           <Button variant="primary" onClick={onOpenDemoAndWorkbench}>
             <span>{t.actions.openDemoProject}</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />

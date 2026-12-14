@@ -167,6 +167,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
         {/* LEFT COLUMN: Project & Files */}
         <section
           aria-label={t.panels.projectAndFiles}
+          data-tour="project-panel"
           className="lg:col-span-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
         >
           <PanelHeader
@@ -280,7 +281,10 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 </div>
 
                 {activeDocument ? (
-                  <div className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+                  <div
+                    className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800"
+                    data-tour="declarations"
+                  >
                     <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       {t.outline.heading}
                     </div>
@@ -487,6 +491,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
         {/* RIGHT COLUMN: Lean Engine Connection & Proof State / Interactive Flow */}
         <section
           aria-label={t.panels.proofInformation}
+          data-tour="proof-state"
           className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
         >
           <PanelHeader
@@ -577,6 +582,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
             <div
               role="tablist"
               aria-label={t.panels.proofInformation}
+              data-tour="proof-graph"
               className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start"
             >
               <button

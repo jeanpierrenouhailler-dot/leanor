@@ -1,5 +1,5 @@
 import React from 'react';
-import { FolderOpen, Moon, Settings, Sun } from 'lucide-react';
+import { Compass, FolderOpen, Moon, Settings, Sun } from 'lucide-react';
 import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
 import type { EngineConnectionState, LeanEnvironment, Project } from '@lvl/proof-model';
 import { Button, StatusLabel, type StatusTone } from '@lvl/ui';
@@ -13,6 +13,7 @@ export interface WorkspaceToolbarProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onOpenSettings: () => void;
+  onOpenTour: () => void;
   t: TranslationDictionary;
 }
 
@@ -42,6 +43,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
   theme,
   onToggleTheme,
   onOpenSettings,
+  onOpenTour,
   t,
 }) => {
   const leanVersionDetail = environment?.lean.installed
@@ -112,6 +114,15 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
             ) : (
               <Moon className="w-4 h-4" aria-hidden="true" />
             )}
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onOpenTour}
+            aria-label={t.onboarding.startButton}
+          >
+            <Compass className="w-4 h-4" aria-hidden="true" />
           </Button>
 
           <Button variant="secondary" size="sm" onClick={onOpenSettings}>
