@@ -207,6 +207,33 @@ export class LeanBridgeClient {
     return res.project;
   }
 
+  public async renameProject(projectPath: string, newName: string): Promise<Project> {
+    const res = await this.request<{ project: Project }>('/projects/rename', {
+      method: 'POST',
+      body: JSON.stringify({ projectPath, newName }),
+    });
+    return res.project;
+  }
+
+  public async deleteProject(projectPath: string): Promise<{ deleted: boolean; name: string }> {
+    return this.request<{ deleted: boolean; name: string }>('/projects/delete', {
+      method: 'POST',
+      body: JSON.stringify({ projectPath }),
+    });
+  }
+
+  public async saveProjectFile(
+    projectPath: string,
+    relativePath: string,
+    content: string,
+  ): Promise<Document> {
+    const res = await this.request<{ document: Document }>('/projects/save-file', {
+      method: 'POST',
+      body: JSON.stringify({ projectPath, relativePath, content }),
+    });
+    return res.document;
+  }
+
   public async readProjectFile(projectPath: string, relativePath: string): Promise<Document> {
     const res = await this.request<{ document: Document }>('/projects/file', {
       method: 'POST',

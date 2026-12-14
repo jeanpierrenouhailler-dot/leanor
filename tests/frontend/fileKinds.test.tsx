@@ -80,6 +80,11 @@ function renderWorkbench(activeDocument: Document | null) {
       logs={[]}
       locale="fr"
       t={t}
+      availableProjects={[]}
+      onOpenProjectPath={noop}
+      onRenameProject={noop}
+      onDeleteProject={noop}
+      onSaveDocument={noop}
       onOpenDemoProject={noop}
       onInspectExternalProject={noop}
       onRequestTrustApproval={noop}

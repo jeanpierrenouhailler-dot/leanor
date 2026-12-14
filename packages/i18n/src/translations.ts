@@ -19,7 +19,6 @@ export interface TranslationDictionary {
   nav: {
     welcome: string;
     workbench: string;
-    architecture: string;
     documentation: string;
     library: string;
     settings: string;
@@ -36,6 +35,9 @@ export interface TranslationDictionary {
     saveSettings: string;
     cancel: string;
     close: string;
+    saveDocument: string;
+    renameProject: string;
+    deleteProject: string;
   };
   connectionStates: {
     starting: string;
@@ -85,6 +87,12 @@ export interface TranslationDictionary {
     filesHeading: string;
     readOnlyNote: string;
     configBadge: string;
+    workspaceHeading: string;
+    searchPlaceholder: string;
+    noResults: string;
+    activeProjectBadge: string;
+    renamePrompt: string;
+    deleteConfirm: string;
   };
   editor: {
     staticExampleTitle: string;
@@ -166,6 +174,7 @@ export interface TranslationDictionary {
     securityNote: string;
     systemSectionTitle: string;
     systemSectionDescription: string;
+    technicalSectionTitle: string;
     aiSectionTitle: string;
     aiSectionDescription: string;
     aiStatusLabel: string;
@@ -373,7 +382,6 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     nav: {
       welcome: 'Accueil',
       workbench: 'Espace de travail',
-      architecture: 'Faisabilité & Protocole',
       documentation: 'Documentation',
       library: 'Bibliothèque',
       settings: 'Paramètres',
@@ -390,6 +398,9 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       saveSettings: 'Appliquer',
       cancel: 'Annuler',
       close: 'Fermer',
+      saveDocument: 'Enregistrer',
+      renameProject: 'Renommer',
+      deleteProject: 'Supprimer',
     },
     connectionStates: {
       starting: 'Démarrage du service…',
@@ -442,6 +453,13 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       noProjectDescription:
         'Ouvrez le projet de démonstration isolé pour inspecter les fichiers Lean et tester la session LSP sans modifier vos projets personnels.',
       isolatedDemoBadge: 'Projet de démonstration isolé',
+      workspaceHeading: 'Projets de l’espace de travail',
+      searchPlaceholder: 'Rechercher un projet…',
+      noResults: 'Aucun projet trouvé',
+      activeProjectBadge: 'ouvert',
+      renamePrompt: 'Nouveau nom du projet :',
+      deleteConfirm:
+        'Supprimer définitivement le projet « {name} » et tous ses fichiers ? Cette action est irréversible.',
       toolchainLabel: 'Chaîne d’outils',
       mathlibLabel: 'Mathlib',
       mathlibPresent: 'Détectée',
@@ -537,6 +555,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       systemSectionTitle: 'État du système',
       systemSectionDescription:
         'Outils Lean détectés sur cet ordinateur et garanties techniques de l’application. Si un outil est manquant, installez elan (gestionnaire officiel de Lean 4, voir lean-lang.org), redémarrez l’application, puis cliquez sur « Vérifier environnement » ci-dessous.',
+      technicalSectionTitle: 'Informations techniques : faisabilité & protocole',
       aiSectionTitle: 'Assistant pédagogique (IA OpenRouter)',
       aiSectionDescription:
         'Modèles gratuits OpenRouter uniquement (ids « :free »). L’IA explique les étapes de preuve ; elle ne vérifie jamais rien — Lean 4 reste la seule autorité formelle.',
@@ -992,7 +1011,14 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       welcomeStart: "Va directement à l'espace de travail sans ouvrir de projet.",
       navWelcome: "Page d'accueil : état de l'environnement Lean et garanties de l'application.",
       navWorkbench: "L'atelier : éditeur Lean, état de preuve, arbre de preuve, assistant IA.",
-      navArchitecture: "Détails techniques du protocole LSP et de l'architecture en couches.",
+      wbProjectSearch:
+        "Recherche et ouvre un projet de l'espace de travail. Le projet isolé de démonstration reste toujours disponible.",
+      wbProjectSave:
+        "Écrit le contenu de l'éditeur dans le fichier du projet sur le disque (projet utilisateur approuvé uniquement ; le projet de démonstration reste non destructif).",
+      wbProjectRename:
+        "Renomme le dossier du projet dans l'espace de travail. Fermez d'abord la session Lean et l'approbation sera à refaire (chemin nouveau).",
+      wbProjectDelete:
+        'Supprime définitivement le dossier du projet et tous ses fichiers. Action irréversible, impossible pour le projet de démonstration.',
       navDocs:
         'Glossaire et encyclopédie Lean illustrée — pour les lecteurs qui ne connaissent pas Lean.',
       connectPrimary:
@@ -1068,6 +1094,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         "Le bridge n'écoute que sur la boucle locale, avec un jeton de session éphémère : aucune exposition réseau.",
       stSystem:
         "Diagnostic des outils Lean installés (elan, lean, lake) et garanties techniques de l'application. En cas d'outil manquant, suivez les instructions de la section.",
+      stTechnical:
+        "Synthèse technique de l'étude de faisabilité du protocole LSP de Lean 4 (read-only, purement informative).",
       stAiSection:
         "Configuration de l'assistant pédagogique : clé API OpenRouter et modèle gratuit.",
       stAiKey:
@@ -1101,7 +1129,6 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     nav: {
       welcome: 'Welcome',
       workbench: 'Workbench',
-      architecture: 'Feasibility & Protocol',
       documentation: 'Documentation',
       library: 'Library',
       settings: 'Settings',
@@ -1118,6 +1145,9 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       saveSettings: 'Apply',
       cancel: 'Cancel',
       close: 'Close',
+      saveDocument: 'Save',
+      renameProject: 'Rename',
+      deleteProject: 'Delete',
     },
     connectionStates: {
       starting: 'Starting service…',
@@ -1170,6 +1200,13 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       noProjectDescription:
         'Open the isolated demonstration project to inspect Lean source files and test LSP communication without modifying personal projects.',
       isolatedDemoBadge: 'Isolated demo project',
+      workspaceHeading: 'Workspace projects',
+      searchPlaceholder: 'Search projects…',
+      noResults: 'No project found',
+      activeProjectBadge: 'open',
+      renamePrompt: 'New project name:',
+      deleteConfirm:
+        'Permanently delete project "{name}" and all its files? This action cannot be undone.',
       toolchainLabel: 'Toolchain',
       mathlibLabel: 'Mathlib',
       mathlibPresent: 'Detected',
@@ -1264,6 +1301,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       systemSectionTitle: 'System status',
       systemSectionDescription:
         'Lean tools detected on this computer and technical guarantees of the application. If a tool is missing, install elan (the official Lean 4 manager, see lean-lang.org), restart the application, then click "Check environment" below.',
+      technicalSectionTitle: 'Technical information: feasibility & protocol',
       aiSectionTitle: 'Pedagogical assistant (OpenRouter AI)',
       aiSectionDescription:
         'OpenRouter free models only (":free" ids). The AI explains proof steps; it never verifies anything — Lean 4 remains the sole formal authority.',
@@ -1715,7 +1753,14 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       welcomeStart: 'Go straight to the workbench without opening a project.',
       navWelcome: 'Home page: Lean environment status and application guarantees.',
       navWorkbench: 'The workbench: Lean editor, proof state, proof tree, AI assistant.',
-      navArchitecture: 'Technical details of the LSP protocol and the layered architecture.',
+      wbProjectSearch:
+        'Search and open a project from the workspace. The isolated demo project is always available.',
+      wbProjectSave:
+        'Writes the editor content to the project file on disk (approved user projects only; the demo project stays non-destructive).',
+      wbProjectRename:
+        'Renames the project folder inside the workspace. Close the Lean session first; trust must be approved again for the new path.',
+      wbProjectDelete:
+        'Permanently deletes the project folder and all its files. Irreversible action, unavailable for the demo project.',
       navDocs: 'Glossary and illustrated Lean encyclopedia — for readers new to Lean.',
       connectPrimary:
         'Starts or stops a real Lean session (LSP server launched via lake). The status bar switches to "Connected to Lean 4".',
@@ -1786,6 +1831,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'The bridge listens on the loopback interface only, with an ephemeral session token: no network exposure.',
       stSystem:
         "Diagnoses the installed Lean tools (elan, lean, lake) and the application's technical guarantees. If a tool is missing, follow the section's instructions.",
+      stTechnical:
+        'Technical summary of the Lean 4 LSP protocol feasibility study (read-only, purely informative).',
       stAiSection: 'Pedagogical assistant configuration: OpenRouter API key and free model.',
       stAiKey:
         'Your personal OpenRouter key (sk-or-…). It stays in bridge memory, never written to disk nor returned by the API.',

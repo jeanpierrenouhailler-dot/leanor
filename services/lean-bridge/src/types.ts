@@ -74,6 +74,9 @@ export interface LeanBridgeService {
   detectLeanInstallation(forceRefresh?: boolean): Promise<LeanInstallationInfo>;
   listAvailableProjects(): Promise<Project[]>;
   inspectProject(projectPath: string): Promise<Project>;
+  renameProject(projectPath: string, newName: string): Promise<Project>;
+  deleteProject(projectPath: string): Promise<{ deleted: boolean; name: string }>;
+  saveProjectFile(projectPath: string, relativePath: string, content: string): Promise<Document>;
   trustProject(projectPath: string): Promise<Project>;
   revokeProjectTrust(projectPath: string): Promise<Project>;
   readProjectFile(projectPath: string, relativePath: string): Promise<Document>;

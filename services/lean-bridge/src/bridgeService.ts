@@ -89,11 +89,154 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
   }
 
   public async listAvailableProjects(): Promise<Project[]> {
-    if (!fs.existsSync(this.demoProjectPath)) {
-      return [];
+    const projects: Project[] = [];
+    if (fs.existsSync(this.demoProjectPath)) {
+      projects.push(inspectLeanProject(this.demoProjectPath, this.config.allowedRoots, true));
     }
-    const demo = inspectLeanProject(this.demoProjectPath, this.config.allowedRoots, true);
-    return [demo];
+
+    const workspaceRoot = this.config.mathlibWorkspaceRoot ?? null;
+    if (workspaceRoot && fs.existsSync(workspaceRoot)) {
+      for (const entry of fs.readdirSync(workspaceRoot, { withFileTypes: true })) {
+        if (!entry.isDirectory()) {
+          continue;
+        }
+        const dir = path.join(workspaceRoot, entry.name);
+        const looksLikeLeanProject =
+          fs.existsSync(path.join(dir, 'lakefile.toml')) ||
+          fs.existsSync(path.join(dir, 'lakefile.lean')) ||
+          fs.existsSync(path.join(dir, 'lean-toolchain'));
+        if (!looksLikeLeanProject) {
+          continue;
+        }
+        try {
+          const project = inspectLeanProject(dir, this.config.allowedRoots, false);
+          projects.push({
+            ...project,
+            trustStatus: this.trustRegistry.getTrustStatus(project.rootPath),
+          });
+        } catch {
+          // Unreadable directories are skipped, never crashes the listing.
+        }
+      }
+    }
+
+    return projects;
+  }
+
+  private assertProjectNotDemo(rootReal: string): void {
+    const demoReal = fs.existsSync(this.demoProjectPath)
+      ? fs.realpathSync(this.demoProjectPath)
+      : this.demoProjectPath;
+    if (rootReal === demoReal) {
+      throw new BridgeSecurityError(
+        'The isolated demo project is protected and cannot be modified.',
+        'DEMO_PROJECT_PROTECTED',
+        403,
+      );
+    }
+  }
+
+  private assertNoActiveSession(rootReal: string): void {
+    for (const record of this.sessions.values()) {
+      if (record.project.rootPath === rootReal) {
+        throw new BridgeSecurityError(
+          'Close the Lean session of this project before performing this action.',
+          'SESSION_ACTIVE',
+          409,
+        );
+      }
+    }
+  }
+
+  public async renameProject(projectPath: string, newName: string): Promise<Project> {
+    const safeRoot = resolveSafePath(projectPath, this.config.allowedRoots);
+    const rootReal = fs.realpathSync(safeRoot);
+    this.assertProjectNotDemo(rootReal);
+    this.assertNoActiveSession(rootReal);
+
+    const name = newName.trim();
+    if (
+      !name ||
+      name.length > 128 ||
+      name.startsWith('.') ||
+      name.includes('/') ||
+      name.includes('\\') ||
+      name.includes('\0') ||
+      name === '.' ||
+      name === '..'
+    ) {
+      throw new BridgeSecurityError('Project name is invalid.', 'INVALID_INPUT', 400);
+    }
+
+    const target = path.join(path.dirname(rootReal), name);
+    if (fs.existsSync(target)) {
+      throw new BridgeSecurityError(
+        'A project with this name already exists in the workspace.',
+        'TARGET_EXISTS',
+        409,
+      );
+    }
+    fs.renameSync(rootReal, target);
+    // Trust was granted to the previous absolute path: the renamed project
+    // starts untrusted again (safe default, the user re-approves).
+    this.trustRegistry.revokeTrust(rootReal);
+    this.appendLog('info', 'bridge', `Project renamed to '${sanitizeLogMessage(name)}'.`);
+    return this.inspectProject(target);
+  }
+
+  public async deleteProject(projectPath: string): Promise<{ deleted: boolean; name: string }> {
+    const safeRoot = resolveSafePath(projectPath, this.config.allowedRoots);
+    const rootReal = fs.realpathSync(safeRoot);
+    this.assertProjectNotDemo(rootReal);
+    this.assertNoActiveSession(rootReal);
+    if (!fs.statSync(rootReal).isDirectory()) {
+      throw new BridgeSecurityError('Project path is not a directory.', 'INVALID_INPUT', 400);
+    }
+
+    const name = path.basename(rootReal);
+    fs.rmSync(rootReal, { recursive: true, force: false });
+    this.trustRegistry.revokeTrust(rootReal);
+    this.appendLog(
+      'warn',
+      'bridge',
+      `Project '${sanitizeLogMessage(name)}' deleted from workspace.`,
+    );
+    return { deleted: true, name };
+  }
+
+  public async saveProjectFile(
+    projectPath: string,
+    relativePath: string,
+    content: string,
+  ): Promise<Document> {
+    if (typeof content !== 'string') {
+      throw new BridgeSecurityError('File content must be a string.', 'INVALID_INPUT', 400);
+    }
+    const project = await this.inspectProject(projectPath);
+    // The isolated demo project guarantees non-destructive opening: never write to it.
+    this.assertProjectNotDemo(project.rootPath);
+    if (project.trustStatus !== 'trusted-user') {
+      throw new BridgeSecurityError(
+        'Saving requires an approved (trusted) user project.',
+        'PROJECT_NOT_TRUSTED',
+        403,
+      );
+    }
+    const safeFile = resolveSafeRelativePath(project.rootPath, relativePath);
+    if (!safeFile.startsWith(project.rootPath)) {
+      throw new BridgeSecurityError(
+        'Relative path escapes the project.',
+        'INVALID_RELATIVE_PATH',
+        400,
+      );
+    }
+    fs.writeFileSync(safeFile, content, 'utf8');
+    this.appendLog(
+      'info',
+      'bridge',
+      `File saved: ${sanitizeLogMessage(relativePath)} in '${sanitizeLogMessage(project.name)}'.`,
+    );
+    return this.readProjectFile(projectPath, relativePath);
   }
 
   public async inspectProject(projectPath: string): Promise<Project> {

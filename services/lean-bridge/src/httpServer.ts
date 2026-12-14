@@ -142,6 +142,57 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
     }
   });
 
+  router.post('/projects/rename', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { projectPath, newName } = req.body ?? {};
+      if (typeof projectPath !== 'string' || typeof newName !== 'string') {
+        throw new BridgeSecurityError(
+          'projectPath and newName strings are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      const project = await service.renameProject(projectPath, newName);
+      res.json({ project });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/projects/delete', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const projectPath = req.body?.projectPath;
+      if (typeof projectPath !== 'string' || !projectPath.trim()) {
+        throw new BridgeSecurityError('projectPath string is required.', 'INVALID_INPUT', 400);
+      }
+      const result = await service.deleteProject(projectPath);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/projects/save-file', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { projectPath, relativePath, content } = req.body ?? {};
+      if (
+        typeof projectPath !== 'string' ||
+        typeof relativePath !== 'string' ||
+        typeof content !== 'string'
+      ) {
+        throw new BridgeSecurityError(
+          'projectPath, relativePath and content strings are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      const document = await service.saveProjectFile(projectPath, relativePath, content);
+      res.json({ document });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.post('/projects/trust', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { projectPath, confirmed } = req.body ?? {};

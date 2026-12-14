@@ -224,6 +224,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {environment.osPlatform} · {environment.osRelease}
                   </span>
                 </div>
+                {environment.notes.length > 0 ? (
+                  <div className="px-3 py-2 space-y-1 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                    {environment.notes.map((note, idx) => (
+                      <p key={idx} className="flex items-start gap-1.5">
+                        <span aria-hidden="true">•</span>
+                        <span>{note}</span>
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             ) : (
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -363,6 +373,67 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {t.settings.aiKeyNote}
             </p>
           </div>
+
+          <details className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+            <summary className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+              {t.settings.technicalSectionTitle}
+              <InfoTip text={t.tooltips.stTechnical} />
+            </summary>
+            <div className="space-y-3 pt-1">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                {t.architecture.subtitle}
+              </p>
+              <div className="space-y-1.5">
+                <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  {t.architecture.spikeSummaryTitle}
+                </h3>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {t.architecture.spikeSummaryBody}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-3">
+                <div className="space-y-1">
+                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    {t.architecture.accessibleDataTitle}
+                  </h3>
+                  <ul className="space-y-1 text-[10px] text-slate-700 dark:text-slate-300 font-mono leading-relaxed">
+                    <li>· textDocument/publishDiagnostics</li>
+                    <li>· $/lean/plainGoal (goals[], rendered)</li>
+                    <li>· $/lean/plainTermGoal (goal, range)</li>
+                    <li>· $/lean/rpc/connect + Lean.Widget.getInteractiveGoals</li>
+                    <li>· Lean.Widget.getWidgets (UserWidgets / ProofWidgets4)</li>
+                  </ul>
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    {t.architecture.unavailableDataTitle}
+                  </h3>
+                  <ul className="space-y-1 text-[10px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                    <li>
+                      · Standard LSP alone does not emit tactic goals or local hypothesis trees.
+                    </li>
+                    <li>
+                      · Interactive subexpression hover/popups require resolving Lean RPC InfoTree
+                      references.
+                    </li>
+                    <li>· ProofWidgets4 components rely on VS Code / InfoView React RPC shims.</li>
+                    <li>
+                      · Complete proof-step dependency DAGs require Phase 1 InfoTree / MetaM
+                      inspection.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  {t.architecture.recommendationTitle}
+                </h3>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {t.architecture.recommendationBody}
+                </p>
+              </div>
+            </div>
+          </details>
         </div>
 
         <div className="flex justify-end px-5 py-3 border-t border-slate-200 dark:border-slate-800">

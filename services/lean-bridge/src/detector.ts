@@ -31,13 +31,47 @@ function getCandidateBinaryPaths(binaryName: string): string[] {
   return candidates;
 }
 
+/**
+ * Real binaries of every installed elan toolchain. The `~/.elan/bin` shims are
+ * elan proxies: when the resolved toolchain (e.g. `stable`) is not installed
+ * locally they start a download and block far beyond the probe timeout, making
+ * an installed Lean setup look missing. Toolchain binaries never download.
+ */
+function getInstalledToolchainBinaries(binaryName: string): string[] {
+  const toolchainsDir = path.join(os.homedir(), '.elan', 'toolchains');
+  try {
+    return fs
+      .readdirSync(toolchainsDir)
+      .map((toolchain) => path.join(toolchainsDir, toolchain, 'bin', binaryName))
+      .filter((binaryPath) => {
+        try {
+          return fs.statSync(binaryPath).isFile();
+        } catch {
+          return false;
+        }
+      })
+      .sort((a, b) => {
+        try {
+          return fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs;
+        } catch {
+          return 0;
+        }
+      });
+  } catch {
+    return [];
+  }
+}
+
 export async function probeBinaryVersion(
   binaryName: string,
   args: string[] = ['--version'],
   timeoutMs = 4000,
 ): Promise<ToolBinaryStatus> {
   assertSafeProcessArgs(args);
-  const candidates = getCandidateBinaryPaths(binaryName);
+  const candidates = [
+    ...getCandidateBinaryPaths(binaryName),
+    ...getInstalledToolchainBinaries(binaryName),
+  ];
 
   for (const executable of candidates) {
     const result = await runSafeCommand(executable, args, timeoutMs);

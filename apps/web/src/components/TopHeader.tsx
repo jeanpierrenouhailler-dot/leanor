@@ -3,7 +3,7 @@ import type { TranslationDictionary } from '@lvl/i18n';
 import type { EngineConnectionState } from '@lvl/proof-model';
 import { Button, InfoTip } from '@lvl/ui';
 
-export type ActivePage = 'welcome' | 'workbench' | 'architecture' | 'docs' | 'library';
+export type ActivePage = 'welcome' | 'workbench' | 'docs' | 'library';
 
 export interface TopHeaderProps {
   activePage: ActivePage;
@@ -69,16 +69,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           <span className="inline-flex items-center gap-1">
             <button
               type="button"
-              onClick={() => onNavigate('architecture')}
-              className={navLinkClass('architecture')}
-            >
-              {t.nav.architecture}
-            </button>
-            <InfoTip text={t.tooltips.navArchitecture} side="bottom" />
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <button
-              type="button"
               onClick={() => onNavigate('docs')}
               className={navLinkClass('docs')}
               data-tour="nav-docs"
@@ -130,13 +120,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           className={navLinkClass('workbench')}
         >
           {t.nav.workbench}
-        </button>
-        <button
-          type="button"
-          onClick={() => onNavigate('architecture')}
-          className={navLinkClass('architecture')}
-        >
-          {t.nav.architecture}
         </button>
         <button type="button" onClick={() => onNavigate('docs')} className={navLinkClass('docs')}>
           {t.nav.documentation}

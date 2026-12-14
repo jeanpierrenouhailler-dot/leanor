@@ -6,12 +6,16 @@ import {
   FileCog,
   FolderClosed,
   FolderOpen,
+  Pencil,
   Play,
   RefreshCw,
   RotateCcw,
+  Save,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Square,
+  Trash2,
   XCircle,
 } from 'lucide-react';
 import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
@@ -88,6 +92,11 @@ export interface WorkbenchViewProps {
   logs: BridgeLogRecord[];
   locale: SupportedLocale;
   t: TranslationDictionary;
+  availableProjects: Project[];
+  onOpenProjectPath: (projectPath: string) => void;
+  onRenameProject: (newName: string) => void;
+  onDeleteProject: () => void;
+  onSaveDocument: () => void;
   onOpenDemoProject: () => void;
   onInspectExternalProject: (projectPath: string) => void;
   onRequestTrustApproval: () => void;
@@ -136,6 +145,11 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   logs,
   locale,
   t,
+  availableProjects,
+  onOpenProjectPath,
+  onRenameProject,
+  onDeleteProject,
+  onSaveDocument,
   onOpenDemoProject,
   onInspectExternalProject,
   onRequestTrustApproval,
@@ -163,6 +177,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   const [rightTab, setRightTab] = useState<RightTab>('state');
   const [editorMode, setEditorMode] = useState<'edit' | 'formatted'>('edit');
   const [externalPathInput, setExternalPathInput] = useState('');
+  const [projectSearch, setProjectSearch] = useState('');
   const isLeanConnected = connectionState === 'connected';
   const isConfigDocument = activeDocument !== null && isConfigFilePath(activeDocument.relativePath);
   const isBusy =
@@ -171,6 +186,23 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
     connectionState === 'disconnecting';
 
   const codeLines = useMemo(() => editorContent.split('\n'), [editorContent]);
+
+  const matchingProjects = useMemo(() => {
+    const query = projectSearch.trim().toLowerCase();
+    const projects = [...availableProjects].sort((a, b) => {
+      if (project && a.rootPath === project.rootPath) return -1;
+      if (project && b.rootPath === project.rootPath) return 1;
+      return a.name.localeCompare(b.name);
+    });
+    if (!query) {
+      return projects;
+    }
+    return projects.filter((p) => p.name.toLowerCase().includes(query));
+  }, [availableProjects, project, projectSearch]);
+
+  const canSaveDocument = Boolean(
+    project && !project.isIsolatedDemo && activeDocument && activeDocument.isDirty,
+  );
 
   const staticExplanation = useMemo(() => {
     if (!activeDocument) {
@@ -255,6 +287,63 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           />
 
           <div className="p-4 flex-1 flex flex-col space-y-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                {t.project.workspaceHeading}
+                <InfoTip text={t.tooltips.wbProjectSearch} />
+              </div>
+              <div className="relative">
+                <Search
+                  className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={projectSearch}
+                  onChange={(e) => setProjectSearch(e.target.value)}
+                  placeholder={t.project.searchPlaceholder}
+                  aria-label={t.project.searchPlaceholder}
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 pl-8 pr-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <ul className="space-y-0.5 max-h-40 overflow-auto">
+                {matchingProjects.length === 0 ? (
+                  <li className="px-2 py-1.5 text-[11px] text-slate-400">{t.project.noResults}</li>
+                ) : (
+                  matchingProjects.map((entry) => {
+                    const isActive = project?.rootPath === entry.rootPath;
+                    return (
+                      <li key={entry.rootPath}>
+                        <button
+                          type="button"
+                          onClick={() => onOpenProjectPath(entry.rootPath)}
+                          title={entry.rootPath}
+                          className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-xs text-left transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-medium'
+                              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <FolderOpen
+                              className="w-3.5 h-3.5 shrink-0 text-slate-400"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{entry.name}</span>
+                          </span>
+                          {isActive ? (
+                            <span className="shrink-0 rounded-full bg-blue-100 dark:bg-blue-900 border border-blue-200 dark:border-blue-800 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide">
+                              {t.project.activeProjectBadge}
+                            </span>
+                          ) : null}
+                        </button>
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+            </div>
+
             {!project ? (
               <EmptyState
                 title={t.project.noProjectTitle}
@@ -324,6 +413,65 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
                     {t.project.readOnlyNote}
                   </p>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="inline-flex items-center gap-1">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={!canSaveDocument}
+                        onClick={() => onSaveDocument()}
+                      >
+                        <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t.actions.saveDocument}</span>
+                      </Button>
+                      <InfoTip
+                        text={
+                          project.isIsolatedDemo ? t.project.readOnlyNote : t.tooltips.wbProjectSave
+                        }
+                      />
+                    </span>
+                    {project.isIsolatedDemo ? null : (
+                      <>
+                        <span className="inline-flex items-center gap-1">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              const newName = window
+                                .prompt(t.project.renamePrompt, project.name)
+                                ?.trim();
+                              if (newName && newName !== project.name) {
+                                onRenameProject(newName);
+                              }
+                            }}
+                          >
+                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{t.actions.renameProject}</span>
+                          </Button>
+                          <InfoTip text={t.tooltips.wbProjectRename} />
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              const message = t.project.deleteConfirm.replace(
+                                '{name}',
+                                project.name,
+                              );
+                              if (window.confirm(message)) {
+                                onDeleteProject();
+                              }
+                            }}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{t.actions.deleteProject}</span>
+                          </Button>
+                          <InfoTip text={t.tooltips.wbProjectDelete} />
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 <div className="space-y-1.5 flex-1">

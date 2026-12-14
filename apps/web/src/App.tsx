@@ -27,7 +27,6 @@ import {
   type AiStatusResponse,
   type MathlibStatusResponse,
 } from './bridgeClient';
-import { FeasibilityView } from './components/FeasibilityView';
 import { SettingsModal } from './components/SettingsModal';
 import { GuidedWorkflow, type GuidedWorkflowContext } from './components/GuidedWorkflow';
 import { OnboardingTour } from './components/OnboardingTour';
@@ -148,6 +147,7 @@ export function App() {
   const [session, setSession] = useState<LeanSession | null>(null);
 
   const [project, setProject] = useState<Project | null>(null);
+  const [availableProjects, setAvailableProjects] = useState<Project[]>([]);
   const [activeDocument, setActiveDocument] = useState<Document | null>(null);
   const [editorContent, setEditorContent] = useState('');
   const [cursorPos, setCursorPos] = useState<DocumentPosition>({ line: 0, character: 0 });
@@ -257,6 +257,20 @@ export function App() {
     const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
     void refreshEnvironment(inTauri ? 10 : 0);
   }, [refreshEnvironment]);
+
+  const refreshAvailableProjects = useCallback(async () => {
+    try {
+      setAvailableProjects(await bridge.listProjects());
+    } catch {
+      setAvailableProjects([]);
+    }
+  }, [bridge]);
+
+  useEffect(() => {
+    if (bridgeAvailable) {
+      void refreshAvailableProjects();
+    }
+  }, [bridgeAvailable, refreshAvailableProjects]);
 
   // Real-time WebSocket stream for diagnostics, fileProgress, session updates, and sanitized logs
   useEffect(() => {
@@ -500,6 +514,90 @@ export function App() {
     setIsFileProcessing(false);
     setVerification(null);
   }, [bridge, environment, session]);
+
+  const handleRenameProject = useCallback(
+    async (newName: string) => {
+      if (!project) {
+        return;
+      }
+      setConnectionError(null);
+      try {
+        const renamed = await bridge.renameProject(project.rootPath, newName);
+        setProject(renamed);
+        setActiveDocument(null);
+        setEditorContent('');
+        setDiagnostics([]);
+        setDeclarations([]);
+        setSelectedDeclarationId(null);
+        setProofSnapshot(null);
+        setProofTimeline(null);
+        setVerification(null);
+        await refreshAvailableProjects();
+        await refreshLogs();
+      } catch (err) {
+        setConnectionError(err instanceof Error ? err.message : 'Unable to rename project');
+      }
+    },
+    [bridge, project, refreshAvailableProjects, refreshLogs],
+  );
+
+  const handleDeleteProject = useCallback(async () => {
+    if (!project) {
+      return;
+    }
+    setConnectionError(null);
+    // The bridge refuses deletion while a session is active: stop it first.
+    if (session) {
+      setConnectionState('disconnecting');
+      try {
+        await bridge.stopSession(session.id);
+      } catch {
+        // Ignore stop error before deletion
+      }
+      setSession(null);
+      setConnectionState(environment?.lean.installed ? 'ready' : 'not_installed');
+    }
+    try {
+      await bridge.deleteProject(project.rootPath);
+      await handleCloseProject();
+      await refreshAvailableProjects();
+      await refreshLogs();
+    } catch (err) {
+      setConnectionError(err instanceof Error ? err.message : 'Unable to delete project');
+      setConnectionState(environment?.lean.installed ? 'ready' : 'not_installed');
+    }
+  }, [
+    bridge,
+    environment,
+    handleCloseProject,
+    project,
+    refreshAvailableProjects,
+    refreshLogs,
+    session,
+  ]);
+
+  const handleSaveDocument = useCallback(async () => {
+    if (!project || !activeDocument || project.isIsolatedDemo) {
+      return;
+    }
+    setConnectionError(null);
+    try {
+      const saved = await bridge.saveProjectFile(
+        project.rootPath,
+        activeDocument.relativePath,
+        editorContent,
+      );
+      setActiveDocument((prev) =>
+        prev && prev.relativePath === saved.relativePath
+          ? { ...saved, version: prev.version, isDirty: false }
+          : prev,
+      );
+      await refreshAvailableProjects();
+      await refreshLogs();
+    } catch (err) {
+      setConnectionError(err instanceof Error ? err.message : 'Unable to save file');
+    }
+  }, [activeDocument, bridge, editorContent, project, refreshAvailableProjects, refreshLogs]);
 
   const handleConnectLean = useCallback(async () => {
     setConnectionError(null);
@@ -1002,6 +1100,11 @@ export function App() {
             connectionError={connectionError}
             environment={environment}
             project={project}
+            availableProjects={availableProjects}
+            onOpenProjectPath={(p) => void handleInspectExternalProject(p)}
+            onRenameProject={(newName) => void handleRenameProject(newName)}
+            onDeleteProject={() => void handleDeleteProject()}
+            onSaveDocument={() => void handleSaveDocument()}
             activeDocument={activeDocument}
             editorContent={editorContent}
             cursorPos={cursorPos}
@@ -1057,8 +1160,6 @@ export function App() {
             onExplainWithAi={() => void handleExplainWithAi()}
           />
         ) : null}
-
-        {activePage === 'architecture' ? <FeasibilityView t={t} /> : null}
 
         {activePage === 'docs' ? <DocsView t={t} /> : null}
 
