@@ -319,12 +319,12 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     welcome: {
       headline: 'Fondation vérifiable pour l’exploration graphique des preuves Lean 4',
       subtitle:
-        'Interface de validation de phase 0 reliant un environnement Lean 4 réel, le protocole LSP et un modèle de données strict séparant l’autorité formelle des annotations pédagogiques.',
+        'Atelier reliant un environnement Lean 4 réel, le protocole LSP et un modèle de données strict séparant l’autorité formelle des annotations pédagogiques — des fondations de la phase 0 jusqu’à l’arbre de preuve par mvarId et l’assistant IA.',
       authorityRuleTitle: 'Règle d’autorité formelle',
       authorityRuleBody:
         'Lean 4 demeure le seul moteur autorisé à confirmer la validité d’une preuve. En l’absence de moteur connecté, aucune vérification formelle n’est simulée et les illustrations restent explicitement marquées « Exemple statique ».',
       environmentSummaryTitle: 'État réel de l’environnement détecté',
-      capabilitiesTitle: 'Périmètre de la phase 0',
+      capabilitiesTitle: 'Fondations posées en phase 0 — toujours actives',
       capabilityItems: [
         'Détection réelle des binaires elan, lean et lake sans modification des projets existants.',
         'Pont local sécurisé (boucle locale uniquement, jeton de session éphémère, confinement des chemins).',
@@ -639,12 +639,12 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     welcome: {
       headline: 'Verifiable foundation for visual exploration of Lean 4 formal proofs',
       subtitle:
-        'Phase 0 validation workspace connecting a real Lean 4 toolchain, LSP JSON-RPC protocol, and a strict data model separating formal engine authority from pedagogical notes.',
+        'A workbench connecting a real Lean 4 toolchain, the LSP JSON-RPC protocol, and a strict data model separating formal engine authority from pedagogical notes — from the phase 0 foundations to the mvarId proof tree and AI assistant.',
       authorityRuleTitle: 'Formal Authority Rule',
       authorityRuleBody:
         'Lean 4 remains the sole authority allowed to confirm proof validity. When no engine is connected, formal verification is never simulated and sample data is explicitly labeled "Static example".',
       environmentSummaryTitle: 'Detected Local Environment Status',
-      capabilitiesTitle: 'Phase 0 Scope',
+      capabilitiesTitle: 'Foundations laid in phase 0 — still active',
       capabilityItems: [
         'Real detection of elan, lean, and lake binaries without modifying existing user projects.',
         'Security-hardened local bridge (loopback-only default, ephemeral session token, strict path confinement).',
