@@ -178,3 +178,58 @@ Notes d'environnement pour lancer le binaire :
   outilchain, il est ignoré (`skipIf`), ce qui est le comportement attendu.
 - Le bundling (`bundle.active = true`) pour produire des installateurs desktop n'a pas été activé ;
   l'app a été validée en exécutant directement le binaire release.
+
+## 10. Onboarding intégré + démo automatique (Phase 2) — commits `1863683`..`e979190`
+
+### 10.1 Ce qui a été livré
+
+- **Visite guidée intégrée à l'app** (`apps/web/src/components/OnboardingTour.tsx`) : carte flottante
+  qui surligne les vrais éléments de l'UI (ancres `data-tour`), étapes contextuelles selon l'état
+  (connecté, projet ouvert, document ouvert), bilingue FR/EN (section `onboarding` de
+  `packages/i18n`), ouverture auto au premier lancement (localStorage `lvl.onboarding.seen`),
+  réouvrable via le bouton boussole de la barre d'outils.
+- **Mode « Démo automatique »** : l'app clique elle-même les vrais boutons au rythme lent
+  (déplacement de curseur ~1 s, pause ~2,5 s après chaque action), avec un **curseur agrandi**
+  superposé (flèche bleue + anneau de clic à impulsion unique). L'utilisateur peut arrêter à tout
+  moment (« Arrêter la démo »). La démo attend les vrais changements d'état avant de poursuivre
+  (connexion LSP, ouverture projet/document, peuplement des déclarations, but interactif affiché).
+- **Tests** : `tests/frontend/onboardingTour.test.tsx` (4 scénarios, timers simulés) — suite
+  complète 32/32.
+
+### 10.2 Sémantique Lean découverte (important pour la suite)
+
+Vérifié en direct contre le moteur (LSP réel, `$lean/plainGoal`) :
+
+- **Aucun but n'existe** sur la ligne de déclaration d'un théorème, ni au début de la ligne
+  `:= by` : `plainGoal` ne rapporte des buts que **sur les lignes de tactic, avant leur
+  exécution** (ex. `Basic.lean` : « unavailable » en L4:C0–L4:C16, but `n + 0 = n` avec
+  hypothèse `n : Nat` uniquement à l'entrée de la ligne `rfl` L5:C0).
+- Conséquence : après sélection d'un théorème dans l'outline, `handleSelectDeclaration` parcourt
+  les étapes de chronologie et interroge chaque position d'entrée jusqu'à trouver un but, puis
+  affiche ce snapshot et y déplace le curseur (`App.tsx`).
+- **`Phase0Demo.lean` (racine) ne contient qu'un import et des commentaires** : `documentSymbol`
+  y renvoie légitimement zéro symbole. Les théorèmes sont dans `Phase0Demo/Basic.lean`.
+- `getDocumentSymbols` renvoie souvent vide juste après l'ouverture du document (LSP encore en
+  train d'indexer) : `selectFile` réessaie pendant ~9 s.
+- La fiche d'inspection de sous-expression fonctionne (RPC hover) à la position du but, y compris
+  sur des termes d'hypothèses (ex. `Nat` → docString/type renvoyés par le moteur).
+
+### 10.3 Pièges UI découverts pendant le développement de la démo
+
+- Ne jamais recalculer les étapes de la visite à chaque rendu sans `useMemo` : la callback de
+  surlignage change d'identité et relance l'effet en boucle (freeze UI).
+- Les ancres `data-tour` : certaines sont posées directement sur l'élément interactif
+  (`nav-workbench`), d'autres sur un conteneur (`connect-lean`, `open-demo`). La résolution de
+  cible de clic passe par `closest('button, [role="button"]')` pour couvrir les deux cas.
+- L'anneau de clic utilisait `animate-ping` (infini) : un seul clic paraissait répété.
+  Impulsion unique désormais (`animationIterationCount: 1`).
+
+### 10.4 État de validation
+
+- Exécution complète de la démo automatique validée par l'utilisateur sur l'app desktop réelle
+  (connecter → ouvrir projet → Basic.lean → sélection théorème → inspection sous-expression →
+  graphe de preuve → étape finale).
+- Chaîne moteur validée par API (session LSP réelle) : chronologie, état de preuve porteur de but,
+  `subexpr-info` à la position du but.
+- Reste (hors périmètre actuel) : bundling desktop (installateurs), libellé « Service
+  indisponible » trompeur (voir §8), et les éléments du §9.
