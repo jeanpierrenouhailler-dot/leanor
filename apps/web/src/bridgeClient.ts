@@ -1,11 +1,13 @@
 import type {
   Diagnostic,
   Document,
+  DocumentDeclaration,
   LeanEnvironment,
   LeanSession,
   Project,
   ProofSnapshot,
   ProofTimeline,
+  SubexprPopupInfo,
   VerificationResult,
 } from '@lvl/proof-model';
 
@@ -217,6 +219,32 @@ export class LeanBridgeClient {
     });
   }
 
+  public async getDocumentSymbols(
+    sessionId: string,
+    relativePath: string,
+  ): Promise<DocumentDeclaration[]> {
+    const res = await this.request<{ declarations: DocumentDeclaration[] }>('/document-symbols', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, relativePath }),
+    });
+    return res.declarations;
+  }
+
+  public async getSubexprInfo(
+    sessionId: string,
+    relativePath: string,
+    line: number,
+    character: number,
+    rpcInfo?: unknown,
+    exprText?: string,
+  ): Promise<SubexprPopupInfo | null> {
+    const res = await this.request<{ info: SubexprPopupInfo | null }>('/subexpr-info', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, relativePath, line, character, rpcInfo, exprText }),
+    });
+    return res.info;
+  }
+
   public async getProofState(
     sessionId: string,
     relativePath: string,
@@ -233,10 +261,11 @@ export class LeanBridgeClient {
     sessionId: string,
     relativePath: string,
     positions: Array<{ line: number; character: number; label?: string }>,
+    theoremName?: string | null,
   ): Promise<ProofTimelineResponse> {
     return this.request<ProofTimelineResponse>('/proof-timeline', {
       method: 'POST',
-      body: JSON.stringify({ sessionId, relativePath, positions }),
+      body: JSON.stringify({ sessionId, relativePath, positions, theoremName }),
     });
   }
 

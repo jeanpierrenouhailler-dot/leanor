@@ -71,6 +71,12 @@ export interface InitializeParams {
       publishDiagnostics?: {
         versionSupport?: boolean;
       };
+      documentSymbol?: {
+        hierarchicalDocumentSymbolSupport?: boolean;
+      };
+      hover?: {
+        contentFormat?: string[];
+      };
     };
     experimental?: {
       leanRpc?: boolean;
@@ -198,6 +204,33 @@ export interface FileProgressProcessingInfo {
 export interface FileProgressParams {
   textDocument: VersionedTextDocumentIdentifier;
   processing: FileProgressProcessingInfo[];
+}
+
+export interface LspDocumentSymbol {
+  name: string;
+  detail?: string;
+  kind: number;
+  range: LspRange;
+  selectionRange: LspRange;
+  children?: LspDocumentSymbol[];
+}
+
+export interface LspHoverResult {
+  contents:
+    | string
+    | { kind?: string; value: string }
+    | Array<string | { language?: string; value: string }>;
+  range?: LspRange;
+}
+
+export interface InfoToInteractiveParams {
+  info: unknown;
+}
+
+export interface InfoToInteractiveResult {
+  exprExplicit?: unknown;
+  type?: unknown;
+  doc?: string;
 }
 
 export function isJsonRpcResponse(msg: JsonRpcMessage): msg is JsonRpcResponse {

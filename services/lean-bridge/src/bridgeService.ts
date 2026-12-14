@@ -30,10 +30,12 @@ import type {
   BridgeConfig,
   BridgeLogEntry,
   DocumentOperationResult,
+  DocumentSymbolsResponse,
   LeanBridgeService,
   LeanInstallationInfo,
   ProofInfoResponse,
   ProofTimelineResponse,
+  SubexprInfoResponse,
   TimelineQueryPosition,
 } from './types';
 
@@ -369,6 +371,38 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     return rec.client.getDiagnostics(doc.uri);
   }
 
+  public async getDocumentSymbols(
+    sessionId: string,
+    relativePath: string,
+  ): Promise<DocumentSymbolsResponse> {
+    const rec = this.requireSession(sessionId);
+    resolveSafeRelativePath(rec.project.rootPath, relativePath);
+    const doc = rec.documents.get(relativePath);
+    if (!doc) {
+      return { declarations: [] };
+    }
+    const declarations = await rec.client.getDocumentSymbols(doc.uri);
+    return { declarations };
+  }
+
+  public async getSubexprInfo(
+    sessionId: string,
+    relativePath: string,
+    line: number,
+    character: number,
+    rpcInfo?: unknown,
+    exprText?: string,
+  ): Promise<SubexprInfoResponse> {
+    const rec = this.requireSession(sessionId);
+    resolveSafeRelativePath(rec.project.rootPath, relativePath);
+    const doc = rec.documents.get(relativePath);
+    if (!doc) {
+      return { info: null };
+    }
+    const info = await rec.client.getSubexprInfo(doc.uri, line, character, rpcInfo, exprText);
+    return { info };
+  }
+
   public async getProofInformation(
     sessionId: string,
     relativePath: string,
@@ -412,6 +446,7 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     sessionId: string,
     relativePath: string,
     positions: TimelineQueryPosition[],
+    theoremName?: string | null,
   ): Promise<ProofTimelineResponse> {
     const rec = this.requireSession(sessionId);
     const doc = rec.documents.get(relativePath);
@@ -437,6 +472,7 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       doc.version,
       positions,
       doc.content,
+      theoremName,
     );
     const diagnostics = rec.client.getDiagnostics(doc.uri);
     const verification = deriveVerificationResultFromDiagnostics({

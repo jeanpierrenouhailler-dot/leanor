@@ -56,23 +56,101 @@ export function createProtocolTestLspTransport(tracker?: ProtocolFixtureTracker)
             }),
           );
         } else if (msg.method === '$/lean/rpc/call') {
-          const params = msg.params as { position?: { line?: number } } | undefined;
-          const line = params?.position?.line ?? 0;
-          const goals =
-            line >= 6
-              ? []
-              : [
-                  {
-                    mvarId: 'mvar-1',
-                    hyps: [{ names: ['n'], type: { text: 'Nat' } }],
-                    type: { text: 'n + 0 = n' },
-                  },
-                ];
+          const params = msg.params as
+            | {
+                method?: string;
+                position?: { line?: number };
+                params?: { p?: number };
+              }
+            | undefined;
+          if (params?.method === 'Lean.Widget.InteractiveDiagnostics.infoToInteractive') {
+            serverToClient.write(
+              encodeLspMessage({
+                jsonrpc: '2.0',
+                id: msg.id,
+                result: {
+                  exprExplicit: { text: '@Nat.add n 0' },
+                  type: { text: 'Nat' },
+                  doc: 'Natural number addition identity fixture.',
+                },
+              }),
+            );
+          } else {
+            const line = params?.position?.line ?? 0;
+            const goals =
+              line >= 6
+                ? []
+                : [
+                    {
+                      mvarId: 'mvar-1',
+                      hyps: [
+                        {
+                          names: ['n'],
+                          type: {
+                            tag: [{ subexprPos: '/0', info: { p: 11 } }, { text: 'Nat' }],
+                          },
+                        },
+                      ],
+                      type: {
+                        append: [
+                          {
+                            tag: [
+                              { diffStatus: 'wasChanged', subexprPos: '/0', info: { p: 12 } },
+                              { text: 'n + 0' },
+                            ],
+                          },
+                          { text: ' = n' },
+                        ],
+                      },
+                    },
+                  ];
+            serverToClient.write(
+              encodeLspMessage({
+                jsonrpc: '2.0',
+                id: msg.id,
+                result: { goals },
+              }),
+            );
+          }
+        } else if (msg.method === 'textDocument/documentSymbol') {
           serverToClient.write(
             encodeLspMessage({
               jsonrpc: '2.0',
               id: msg.id,
-              result: { goals },
+              result: [
+                {
+                  name: 'Phase0Demo',
+                  kind: 3,
+                  detail: 'namespace',
+                  range: { start: { line: 0, character: 0 }, end: { line: 25, character: 14 } },
+                  selectionRange: {
+                    start: { line: 0, character: 10 },
+                    end: { line: 0, character: 20 },
+                  },
+                  children: [
+                    {
+                      name: 'implication_demo',
+                      kind: 6,
+                      detail: 'theorem',
+                      range: { start: { line: 8, character: 0 }, end: { line: 12, character: 10 } },
+                      selectionRange: {
+                        start: { line: 8, character: 8 },
+                        end: { line: 8, character: 24 },
+                      },
+                    },
+                  ],
+                },
+              ],
+            }),
+          );
+        } else if (msg.method === 'textDocument/hover') {
+          serverToClient.write(
+            encodeLspMessage({
+              jsonrpc: '2.0',
+              id: msg.id,
+              result: {
+                contents: { kind: 'markdown', value: '```lean\nNat : Type\n```' },
+              },
             }),
           );
         } else if (msg.method === 'shutdown') {

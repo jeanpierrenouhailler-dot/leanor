@@ -51,7 +51,7 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
 
   // Public health endpoint (no sensitive state)
   router.get('/health', (_req: Request, res: Response) => {
-    res.json({ status: 'ok', service: 'lean-bridge', phase: 1 });
+    res.json({ status: 'ok', service: 'lean-bridge', phase: 2 });
   });
 
   // Ephemeral session token bootstrap (for same-origin browser/Tauri memory storage only)
@@ -301,16 +301,85 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
     }
   });
 
-  router.post('/proof-timeline', async (req: Request, res: Response, next: NextFunction) => {
+  router.post('/document-symbols', async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { sessionId, relativePath, positions } = req.body ?? {};
+      const { sessionId, relativePath } = req.body ?? {};
       if (
         typeof sessionId !== 'string' ||
+        !sessionId.trim() ||
         typeof relativePath !== 'string' ||
+        !relativePath.trim()
+      ) {
+        throw new BridgeSecurityError(
+          'sessionId and relativePath are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      const result = await service.getDocumentSymbols(sessionId, relativePath);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/subexpr-info', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { sessionId, relativePath, line, character, rpcInfo, exprText } = req.body ?? {};
+      if (
+        typeof sessionId !== 'string' ||
+        !sessionId.trim() ||
+        typeof relativePath !== 'string' ||
+        !relativePath.trim() ||
+        typeof line !== 'number' ||
+        !Number.isFinite(line) ||
+        typeof character !== 'number' ||
+        !Number.isFinite(character) ||
+        line < 0 ||
+        character < 0
+      ) {
+        throw new BridgeSecurityError(
+          'sessionId, relativePath, non-negative line, and character are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      if (exprText !== undefined && typeof exprText !== 'string') {
+        throw new BridgeSecurityError('exprText must be a string.', 'INVALID_INPUT', 400);
+      }
+      const result = await service.getSubexprInfo(
+        sessionId,
+        relativePath,
+        line,
+        character,
+        rpcInfo,
+        exprText,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/proof-timeline', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { sessionId, relativePath, positions, theoremName } = req.body ?? {};
+      if (
+        typeof sessionId !== 'string' ||
+        !sessionId.trim() ||
+        typeof relativePath !== 'string' ||
+        !relativePath.trim() ||
         !Array.isArray(positions)
       ) {
         throw new BridgeSecurityError(
           'sessionId, relativePath, and positions array are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      if (theoremName !== undefined && theoremName !== null && typeof theoremName !== 'string') {
+        throw new BridgeSecurityError(
+          'theoremName must be a string or null.',
           'INVALID_INPUT',
           400,
         );
@@ -331,7 +400,12 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
           400,
         );
       }
-      const result = await service.getProofTimeline(sessionId, relativePath, positions);
+      const result = await service.getProofTimeline(
+        sessionId,
+        relativePath,
+        positions,
+        theoremName ?? null,
+      );
       res.json(result);
     } catch (err) {
       next(err);

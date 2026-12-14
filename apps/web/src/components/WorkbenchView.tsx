@@ -19,12 +19,15 @@ import {
   createStaticPedagogicalExplanation,
   type Diagnostic,
   type Document,
+  type DocumentDeclaration,
   type DocumentPosition,
   type EngineConnectionState,
   type LeanEnvironment,
   type Project,
   type ProofSnapshot,
   type ProofTimeline,
+  type SubexprPopupInfo,
+  type TaggedTextNode,
   type VerificationResult,
 } from '@lvl/proof-model';
 import { Button, EmptyState, PanelHeader, StaticExampleNotice, StatusLabel } from '@lvl/ui';
@@ -40,8 +43,13 @@ export interface WorkbenchViewProps {
   editorContent: string;
   cursorPos: DocumentPosition;
   diagnostics: Diagnostic[];
+  declarations?: DocumentDeclaration[];
+  selectedDeclarationId?: string | null;
   proofSnapshot: ProofSnapshot | null;
   proofTimeline: ProofTimeline | null;
+  inspectedSubexpr?: SubexprPopupInfo | null;
+  isInspectingSubexpr?: boolean;
+  subexprUnavailable?: boolean;
   isFileProcessing?: boolean;
   verification: VerificationResult | null;
   logs: BridgeLogRecord[];
@@ -52,6 +60,7 @@ export interface WorkbenchViewProps {
   onRequestTrustApproval: () => void;
   onCloseProject: () => void;
   onSelectFile: (relativePath: string) => void;
+  onSelectDeclaration?: (declaration: DocumentDeclaration) => void;
   onChangeEditorContent: (value: string) => void;
   onCursorChange: (pos: DocumentPosition) => void;
   onSyncDocument: () => void;
@@ -61,6 +70,8 @@ export interface WorkbenchViewProps {
   onRefreshEnvironment: () => void;
   onQueryProofState: () => void;
   onQueryTimeline: () => void;
+  onInspectSubexpr?: (node: TaggedTextNode, exprText: string) => void;
+  onClearSubexpr?: () => void;
 }
 
 type BottomTab = 'diagnostics' | 'verification' | 'logs';
@@ -75,8 +86,13 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   editorContent,
   cursorPos,
   diagnostics,
+  declarations = [],
+  selectedDeclarationId = null,
   proofSnapshot,
   proofTimeline,
+  inspectedSubexpr = null,
+  isInspectingSubexpr = false,
+  subexprUnavailable = false,
   isFileProcessing = false,
   verification,
   logs,
@@ -87,6 +103,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   onRequestTrustApproval,
   onCloseProject,
   onSelectFile,
+  onSelectDeclaration,
   onChangeEditorContent,
   onCursorChange,
   onSyncDocument,
@@ -96,6 +113,8 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   onRefreshEnvironment,
   onQueryProofState,
   onQueryTimeline,
+  onInspectSubexpr,
+  onClearSubexpr,
 }) => {
   const [bottomTab, setBottomTab] = useState<BottomTab>('diagnostics');
   const [rightTab, setRightTab] = useState<RightTab>('state');
@@ -259,6 +278,52 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                     })}
                   </ul>
                 </div>
+
+                {activeDocument ? (
+                  <div className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      {t.outline.heading}
+                    </div>
+                    {!isLeanConnected ? (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                        {t.outline.emptyDisconnected}
+                      </p>
+                    ) : declarations.length === 0 ? (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                        {t.outline.emptyConnected}
+                      </p>
+                    ) : (
+                      <ul className="space-y-1 max-h-44 overflow-y-auto pr-0.5">
+                        {declarations.map((decl) => {
+                          const isSelected = selectedDeclarationId === decl.id;
+                          return (
+                            <li key={decl.id}>
+                              <button
+                                type="button"
+                                onClick={() => onSelectDeclaration?.(decl)}
+                                className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-medium'
+                                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2 min-w-0">
+                                  <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
+                                    {decl.kind}
+                                  </span>
+                                  <span className="truncate font-mono">{decl.name}</span>
+                                </span>
+                                <span className="text-[11px] text-slate-400 font-mono tabular-nums shrink-0">
+                                  L{decl.range.start.line + 1}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                ) : null}
               </>
             )}
 
@@ -547,6 +612,11 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 snapshot={proofSnapshot}
                 leanConnected={isLeanConnected}
                 staticExplanation={staticExplanation}
+                onInspectSubexpr={onInspectSubexpr}
+                inspectedSubexpr={inspectedSubexpr}
+                isInspectingSubexpr={isInspectingSubexpr}
+                subexprUnavailable={subexprUnavailable}
+                onClearSubexpr={onClearSubexpr}
                 t={t}
               />
             ) : (
@@ -556,6 +626,11 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 locale={locale}
                 onSelectStepLine={(line) => onCursorChange({ line, character: 0 })}
                 onQueryTimeline={onQueryTimeline}
+                onInspectSubexpr={onInspectSubexpr}
+                inspectedSubexpr={inspectedSubexpr}
+                isInspectingSubexpr={isInspectingSubexpr}
+                subexprUnavailable={subexprUnavailable}
+                onClearSubexpr={onClearSubexpr}
                 t={t}
               />
             )}

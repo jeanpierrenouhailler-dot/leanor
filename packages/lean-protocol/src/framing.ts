@@ -1,3 +1,4 @@
+import type { TaggedDiffStatus, TaggedTextNode } from '@lvl/proof-model';
 import type { JsonRpcMessage } from './types';
 
 const MAX_CONTENT_LENGTH_BYTES = 16 * 1024 * 1024; // 16 MiB safety cap
@@ -74,6 +75,69 @@ export class LspMessageParser {
     }
     return null;
   }
+}
+
+const VALID_DIFF_STATUSES = new Set<TaggedDiffStatus>([
+  'wasChanged',
+  'willChange',
+  'wasInserted',
+  'willInsert',
+]);
+
+/**
+ * Extracts a structured TaggedTextNode tree from Lean 4 CodeWithInfos payloads,
+ * preserving diffStatus and RPC SubexprInfo references when provided by Lean RPC.
+ */
+export function extractTaggedTextTree(node: unknown): TaggedTextNode {
+  if (typeof node === 'string') {
+    return { kind: 'text', text: node };
+  }
+  if (Array.isArray(node)) {
+    return {
+      kind: 'append',
+      children: node.map((item) => extractTaggedTextTree(item)),
+    };
+  }
+  if (node && typeof node === 'object') {
+    const record = node as Record<string, unknown>;
+    if (typeof record['text'] === 'string') {
+      return { kind: 'text', text: record['text'] };
+    }
+    if (Array.isArray(record['append'])) {
+      return {
+        kind: 'append',
+        children: record['append'].map((item) => extractTaggedTextTree(item)),
+      };
+    }
+    if (Array.isArray(record['tag']) && record['tag'].length >= 2) {
+      const infoRaw = record['tag'][0];
+      const inner = extractTaggedTextTree(record['tag'][1]);
+      let diffStatus: TaggedDiffStatus | null = null;
+      let subexprPos: string | null = null;
+      let rpcInfo: unknown = null;
+
+      if (infoRaw && typeof infoRaw === 'object') {
+        const infoObj = infoRaw as Record<string, unknown>;
+        const diffRaw = infoObj['diffStatus'];
+        if (typeof diffRaw === 'string' && VALID_DIFF_STATUSES.has(diffRaw as TaggedDiffStatus)) {
+          diffStatus = diffRaw as TaggedDiffStatus;
+        }
+        if (typeof infoObj['subexprPos'] === 'string') {
+          subexprPos = infoObj['subexprPos'];
+        }
+        rpcInfo = infoObj['info'] !== undefined ? infoObj['info'] : infoRaw;
+      }
+
+      return {
+        kind: 'tag',
+        children: [inner],
+        diffStatus,
+        subexprPos,
+        rpcInfo,
+      };
+    }
+  }
+  return { kind: 'text', text: '' };
 }
 
 /**

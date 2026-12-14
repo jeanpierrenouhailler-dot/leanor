@@ -96,6 +96,18 @@ export interface TranslationDictionary {
     };
     staticIllustrationTitle: string;
     staticIllustrationNote: string;
+    inspectingSubexpr: string;
+    subexprTypeLabel: string;
+    subexprExplicitLabel: string;
+    subexprDocLabel: string;
+    subexprUnavailable: string;
+    clickToInspectHint: string;
+  };
+  outline: {
+    heading: string;
+    emptyConnected: string;
+    emptyDisconnected: string;
+    analyzeTheorem: string;
   };
   verification: {
     verified_by_lean: string;
@@ -163,6 +175,15 @@ export interface TranslationDictionary {
     noHypotheses: string;
     unavailableTitle: string;
     unavailableBody: string;
+    viewModeTimeline: string;
+    viewModeTree: string;
+    showBranchingShowcase: string;
+    addedHyps: string;
+    removedHyps: string;
+    branchSplitLabel: string;
+    closedGoalLabel: string;
+    openGoalsCount: string;
+    treeUnavailable: string;
   };
   workspaceTrust: {
     modalTitle: string;
@@ -182,7 +203,7 @@ export interface TranslationDictionary {
 export const translations: Record<SupportedLocale, TranslationDictionary> = {
   fr: {
     appName: 'Lean Visual Lab',
-    phaseLabel: 'Phase 1 · Visualisation interactive & Confiance',
+    phaseLabel: 'Phase 2 · Arbre de preuve, symboles & inspection RPC',
     nav: {
       welcome: 'Accueil',
       workbench: 'Espace de travail',
@@ -288,6 +309,19 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       staticIllustrationTitle: 'Exemple statique d’annotation pédagogique',
       staticIllustrationNote:
         'Illustration statique non exécutée par Lean. Ne constitue pas une confirmation formelle.',
+      inspectingSubexpr: 'Inspection de sous-expression',
+      subexprTypeLabel: 'Type',
+      subexprExplicitLabel: 'Forme explicite',
+      subexprDocLabel: 'Documentation',
+      subexprUnavailable: 'Aucune information Lean RPC ou de survol disponible pour ce terme.',
+      clickToInspectHint:
+        'Cliquez sur une sous-expression interactive pour inspecter son type via Lean',
+    },
+    outline: {
+      heading: 'Déclarations du fichier',
+      emptyConnected: 'Aucun théorème ou définition signalé par Lean LSP.',
+      emptyDisconnected: 'Connectez Lean 4 pour charger les déclarations (documentSymbol).',
+      analyzeTheorem: 'Analyser ce théorème',
     },
     verification: {
       verified_by_lean: 'Vérifié par Lean 4 (0 erreur)',
@@ -361,6 +395,15 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       unavailableTitle: 'Chronologie de preuve non disponible',
       unavailableBody:
         'Connectez un moteur Lean 4 pour interroger les états réels ligne par ligne via Lean RPC, ou ouvrez l’illustration statique ci-dessous.',
+      viewModeTimeline: 'Chronologie',
+      viewModeTree: 'Arbre de preuve',
+      showBranchingShowcase: 'Exemple avec branchement (conj_branching_demo)',
+      addedHyps: 'Hypothèses ajoutées',
+      removedHyps: 'Hypothèses consommées',
+      branchSplitLabel: 'Branchement',
+      closedGoalLabel: 'Branche fermée',
+      openGoalsCount: 'but(s)',
+      treeUnavailable: 'Aucun graphe disponible pour cette chronologie.',
     },
     workspaceTrust: {
       modalTitle: 'Approbation de confiance du projet (Workspace Trust)',
@@ -380,7 +423,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
   },
   en: {
     appName: 'Lean Visual Lab',
-    phaseLabel: 'Phase 1 · Interactive Visualization & Workspace Trust',
+    phaseLabel: 'Phase 2 · Proof Tree, Symbols & RPC Inspection',
     nav: {
       welcome: 'Welcome',
       workbench: 'Workbench',
@@ -486,6 +529,18 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       staticIllustrationTitle: 'Static example pedagogical note',
       staticIllustrationNote:
         'Static illustration not executed by Lean. Does not represent formal verification.',
+      inspectingSubexpr: 'Subexpression inspection',
+      subexprTypeLabel: 'Type',
+      subexprExplicitLabel: 'Explicit form',
+      subexprDocLabel: 'Documentation',
+      subexprUnavailable: 'No Lean RPC or hover details returned for this term.',
+      clickToInspectHint: 'Click an interactive subexpression to inspect its Lean type',
+    },
+    outline: {
+      heading: 'File declarations',
+      emptyConnected: 'No theorems or definitions reported by Lean LSP.',
+      emptyDisconnected: 'Connect Lean 4 to load declarations (documentSymbol).',
+      analyzeTheorem: 'Analyze theorem',
     },
     verification: {
       verified_by_lean: 'Verified by Lean 4 (0 errors)',
@@ -559,6 +614,15 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       unavailableTitle: 'Proof timeline unavailable',
       unavailableBody:
         'Connect a Lean 4 engine to inspect real line-by-line proof states via Lean RPC, or open the static example walkthrough below.',
+      viewModeTimeline: 'Timeline',
+      viewModeTree: 'Proof tree',
+      showBranchingShowcase: 'Branching example (conj_branching_demo)',
+      addedHyps: 'Added hypotheses',
+      removedHyps: 'Consumed hypotheses',
+      branchSplitLabel: 'Branching',
+      closedGoalLabel: 'Closed',
+      openGoalsCount: 'goal(s)',
+      treeUnavailable: 'No graph structure available for this timeline.',
     },
     workspaceTrust: {
       modalTitle: 'Workspace Trust Approval',

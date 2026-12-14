@@ -243,6 +243,31 @@ describe('Lean Bridge security controls', () => {
       }),
     });
     expect(timelineRes.status).toBe(400);
+
+    const symbolsRes = await fetch(`${baseUrl}/document-symbols`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ sessionId: '', relativePath: 'a.lean' }),
+    });
+    expect(symbolsRes.status).toBe(400);
+
+    const subexprRes = await fetch(`${baseUrl}/subexpr-info`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        sessionId: 's1',
+        relativePath: 'a.lean',
+        line: -1,
+        character: 0,
+      }),
+    });
+    expect(subexprRes.status).toBe(400);
   });
 
   it('rejects unsafe process arguments and non-loopback host bindings', () => {

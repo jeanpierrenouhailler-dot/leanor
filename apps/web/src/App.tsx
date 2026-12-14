@@ -6,13 +6,17 @@ import {
   deriveVerificationResultFromDiagnostics,
   type Diagnostic,
   type Document,
+  type DocumentDeclaration,
   type DocumentPosition,
+  type DocumentRange,
   type EngineConnectionState,
   type LeanEnvironment,
   type LeanSession,
   type Project,
   type ProofSnapshot,
   type ProofTimeline,
+  type SubexprPopupInfo,
+  type TaggedTextNode,
   type VerificationResult,
 } from '@lvl/proof-model';
 import { BridgeHttpError, LeanBridgeClient, type BridgeLogRecord } from './bridgeClient';
@@ -27,10 +31,17 @@ import { WorkspaceTrustModal } from './components/WorkspaceTrustModal';
 const STORAGE_LOCALE_KEY = 'lvl.locale';
 const STORAGE_THEME_KEY = 'lvl.theme';
 
-function collectTimelinePositions(content: string, fallbackPos: DocumentPosition) {
+function collectTimelinePositions(
+  content: string,
+  fallbackPos: DocumentPosition,
+  range?: DocumentRange,
+) {
   const lines = content.split('\n');
+  const startLine = range ? Math.max(0, range.start.line) : 0;
+  const endLine = range ? Math.min(lines.length - 1, range.end.line) : lines.length - 1;
   const positions: Array<{ line: number; character: number }> = [];
-  for (let idx = 0; idx < lines.length && positions.length < 25; idx += 1) {
+
+  for (let idx = startLine; idx <= endLine && positions.length < 25; idx += 1) {
     const raw = lines[idx] ?? '';
     const trimmed = raw.trim();
     if (!trimmed || trimmed.startsWith('--') || trimmed.startsWith('/-')) {
@@ -41,6 +52,14 @@ function collectTimelinePositions(content: string, fallbackPos: DocumentPosition
       trimmed.startsWith('namespace ') ||
       trimmed.startsWith('end ') ||
       trimmed.startsWith('section ')
+    ) {
+      continue;
+    }
+    if (
+      range &&
+      idx === range.start.line &&
+      range.end.line > range.start.line &&
+      !/\bby\b/.test(trimmed)
     ) {
       continue;
     }
@@ -91,8 +110,13 @@ export function App() {
   const [editorContent, setEditorContent] = useState('');
   const [cursorPos, setCursorPos] = useState<DocumentPosition>({ line: 0, character: 0 });
   const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
+  const [declarations, setDeclarations] = useState<DocumentDeclaration[]>([]);
+  const [selectedDeclarationId, setSelectedDeclarationId] = useState<string | null>(null);
   const [proofSnapshot, setProofSnapshot] = useState<ProofSnapshot | null>(null);
   const [proofTimeline, setProofTimeline] = useState<ProofTimeline | null>(null);
+  const [inspectedSubexpr, setInspectedSubexpr] = useState<SubexprPopupInfo | null>(null);
+  const [isInspectingSubexpr, setIsInspectingSubexpr] = useState(false);
+  const [subexprUnavailable, setSubexprUnavailable] = useState(false);
   const [isFileProcessing, setIsFileProcessing] = useState(false);
   const [verification, setVerification] = useState<VerificationResult | null>(null);
   const [logs, setLogs] = useState<BridgeLogRecord[]>([]);
@@ -253,6 +277,10 @@ export function App() {
   const selectFile = useCallback(
     async (proj: Project, relativePath: string, activeSession: LeanSession | null) => {
       setProofTimeline(null);
+      setDeclarations([]);
+      setSelectedDeclarationId(null);
+      setInspectedSubexpr(null);
+      setSubexprUnavailable(false);
       setIsFileProcessing(false);
       try {
         if (activeSession) {
@@ -263,6 +291,12 @@ export function App() {
           setVerification(res.verification);
           const proof = await bridge.getProofState(activeSession.id, relativePath, 0, 0);
           setProofSnapshot(proof.snapshot);
+          try {
+            const symbols = await bridge.getDocumentSymbols(activeSession.id, relativePath);
+            setDeclarations(symbols);
+          } catch {
+            setDeclarations([]);
+          }
           await refreshLogs();
         } else {
           const doc = await bridge.readProjectFile(proj.rootPath, relativePath);
@@ -394,8 +428,12 @@ export function App() {
     setActiveDocument(null);
     setEditorContent('');
     setDiagnostics([]);
+    setDeclarations([]);
+    setSelectedDeclarationId(null);
     setProofSnapshot(null);
     setProofTimeline(null);
+    setInspectedSubexpr(null);
+    setSubexprUnavailable(false);
     setIsFileProcessing(false);
     setVerification(null);
   }, [bridge, environment, session]);
@@ -471,7 +509,11 @@ export function App() {
       await bridge.stopSession(session.id);
     } finally {
       setSession(null);
+      setDeclarations([]);
+      setSelectedDeclarationId(null);
       setProofTimeline(null);
+      setInspectedSubexpr(null);
+      setSubexprUnavailable(false);
       setIsFileProcessing(false);
       setConnectionState(environment?.lean.installed ? 'ready' : 'not_installed');
       if (activeDocument) {
@@ -511,6 +553,14 @@ export function App() {
         cursorPos.character,
       );
       setProofSnapshot(proof.snapshot);
+      setInspectedSubexpr(null);
+      setSubexprUnavailable(false);
+      try {
+        const symbols = await bridge.getDocumentSymbols(session.id, activeDocument.relativePath);
+        setDeclarations(symbols);
+      } catch {
+        // Keep previous outline if file temporarily has syntax errors
+      }
       await refreshLogs();
     } catch (err) {
       setConnectionError(err instanceof Error ? err.message : 'Failed to sync document');
@@ -529,6 +579,8 @@ export function App() {
       return;
     }
     try {
+      setInspectedSubexpr(null);
+      setSubexprUnavailable(false);
       const proof = await bridge.getProofState(
         session.id,
         activeDocument.relativePath,
@@ -548,15 +600,100 @@ export function App() {
       return;
     }
     try {
-      const positions = collectTimelinePositions(editorContent, cursorPos);
-      const res = await bridge.getProofTimeline(session.id, activeDocument.relativePath, positions);
+      const selectedDecl = declarations.find((d) => d.id === selectedDeclarationId);
+      const positions = collectTimelinePositions(editorContent, cursorPos, selectedDecl?.range);
+      const res = await bridge.getProofTimeline(
+        session.id,
+        activeDocument.relativePath,
+        positions,
+        selectedDecl?.name ?? null,
+      );
       setProofTimeline(res.timeline);
       setVerification(res.verification);
       await refreshLogs();
     } catch (err) {
       setConnectionError(err instanceof Error ? err.message : 'Failed to query proof timeline');
     }
-  }, [activeDocument, bridge, cursorPos, editorContent, refreshLogs, session]);
+  }, [
+    activeDocument,
+    bridge,
+    cursorPos,
+    declarations,
+    editorContent,
+    refreshLogs,
+    selectedDeclarationId,
+    session,
+  ]);
+
+  const handleSelectDeclaration = useCallback(
+    async (decl: DocumentDeclaration) => {
+      setSelectedDeclarationId(decl.id);
+      setInspectedSubexpr(null);
+      setSubexprUnavailable(false);
+      const positions = collectTimelinePositions(
+        editorContent,
+        decl.selectionRange.start,
+        decl.range,
+      );
+      const targetPos = positions[0] ?? decl.selectionRange.start;
+      setCursorPos(targetPos);
+
+      if (!session || !activeDocument) {
+        return;
+      }
+      try {
+        const [proof, timelineRes] = await Promise.all([
+          bridge.getProofState(
+            session.id,
+            activeDocument.relativePath,
+            targetPos.line,
+            targetPos.character,
+          ),
+          bridge.getProofTimeline(session.id, activeDocument.relativePath, positions, decl.name),
+        ]);
+        setProofSnapshot(proof.snapshot);
+        setProofTimeline(timelineRes.timeline);
+        setVerification(timelineRes.verification);
+        await refreshLogs();
+      } catch (err) {
+        setConnectionError(
+          err instanceof Error ? err.message : 'Failed to inspect selected theorem',
+        );
+      }
+    },
+    [activeDocument, bridge, editorContent, refreshLogs, session],
+  );
+
+  const handleInspectSubexpr = useCallback(
+    async (node: TaggedTextNode, exprText: string) => {
+      if (!session || !activeDocument) {
+        return;
+      }
+      setIsInspectingSubexpr(true);
+      setSubexprUnavailable(false);
+      setInspectedSubexpr(null);
+      try {
+        const info = await bridge.getSubexprInfo(
+          session.id,
+          activeDocument.relativePath,
+          cursorPos.line,
+          cursorPos.character,
+          node.rpcInfo,
+          exprText,
+        );
+        if (info) {
+          setInspectedSubexpr(info);
+        } else {
+          setSubexprUnavailable(true);
+        }
+      } catch {
+        setSubexprUnavailable(true);
+      } finally {
+        setIsInspectingSubexpr(false);
+      }
+    },
+    [activeDocument, bridge, cursorPos, session],
+  );
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -607,8 +744,13 @@ export function App() {
             editorContent={editorContent}
             cursorPos={cursorPos}
             diagnostics={diagnostics}
+            declarations={declarations}
+            selectedDeclarationId={selectedDeclarationId}
             proofSnapshot={proofSnapshot}
             proofTimeline={proofTimeline}
+            inspectedSubexpr={inspectedSubexpr}
+            isInspectingSubexpr={isInspectingSubexpr}
+            subexprUnavailable={subexprUnavailable}
             isFileProcessing={isFileProcessing}
             verification={verification}
             logs={logs}
@@ -628,6 +770,7 @@ export function App() {
                 void selectFile(project, rel, session);
               }
             }}
+            onSelectDeclaration={(decl) => void handleSelectDeclaration(decl)}
             onChangeEditorContent={(val) => {
               setEditorContent(val);
               setActiveDocument((prev) => (prev ? { ...prev, isDirty: true } : prev));
@@ -640,6 +783,11 @@ export function App() {
             onRefreshEnvironment={() => void refreshEnvironment()}
             onQueryProofState={() => void handleQueryProofState()}
             onQueryTimeline={() => void handleQueryTimeline()}
+            onInspectSubexpr={(node, exprText) => void handleInspectSubexpr(node, exprText)}
+            onClearSubexpr={() => {
+              setInspectedSubexpr(null);
+              setSubexprUnavailable(false);
+            }}
           />
         ) : null}
 

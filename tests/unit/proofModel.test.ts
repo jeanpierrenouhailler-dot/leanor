@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeStepContextDiff,
+  createStaticBranchingShowcaseProofTimeline,
   createStaticPedagogicalExplanation,
   createStaticShowcaseProofTimeline,
   createUnavailableProofSnapshot,
   createUnavailableProofTimeline,
+  deriveProofGraphFromTimeline,
   deriveVerificationResultFromDiagnostics,
   isAuthoritativeLeanOrigin,
   type Diagnostic,
@@ -113,5 +116,28 @@ describe('@lvl/proof-model authority & contracts', () => {
 
     const showcaseEn = createStaticShowcaseProofTimeline('en');
     expect(showcaseEn.steps[0]?.pedagogicalNote?.language).toBe('en');
+    expect(showcaseEn.graph?.nodes).toHaveLength(4);
+    expect(showcaseEn.steps[1]?.diff?.addedHypotheses).toContain('hP : P');
+  });
+
+  it('computes StepContextDiff and ProofGraph for branching conj_branching_demo showcase (non-formal)', () => {
+    const branching = createStaticBranchingShowcaseProofTimeline('fr');
+    expect(branching.origin).toBe('static-example');
+    expect(branching.theoremName).toBe('conj_branching_demo');
+    expect(branching.graph?.maxBranchWidth).toBe(2);
+    expect(branching.graph?.nodes[1]?.status).toBe('branched');
+    expect(branching.graph?.nodes[3]?.status).toBe('closed');
+    expect(branching.graph?.edges).toHaveLength(3);
+    for (const entry of branching.steps) {
+      expect(entry.pedagogicalNote?.isFormalProof).toBe(false);
+    }
+
+    const diffCheck = computeStepContextDiff(
+      branching.steps[0]?.snapshot ?? null,
+      branching.steps[1]?.snapshot ?? branching.steps[0]!.snapshot,
+    );
+    expect(diffCheck.goalsBefore).toBe(1);
+    expect(diffCheck.goalsAfter).toBe(2);
+    expect(deriveProofGraphFromTimeline([], 'app-derived').nodes).toHaveLength(0);
   });
 });

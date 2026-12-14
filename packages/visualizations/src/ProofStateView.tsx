@@ -1,20 +1,120 @@
 import React from 'react';
-import type { ProofSnapshot, Explanation } from '@lvl/proof-model';
+import { X } from 'lucide-react';
+import type {
+  Explanation,
+  ProofSnapshot,
+  SubexprPopupInfo,
+  TaggedTextNode,
+} from '@lvl/proof-model';
 import type { TranslationDictionary } from '@lvl/i18n';
-import { MathExpression } from '@lvl/math-renderer';
-import { StaticExampleNotice, StatusLabel } from '@lvl/ui';
+import { InteractiveMathTree, MathExpression } from '@lvl/math-renderer';
+import { Button, StaticExampleNotice, StatusLabel } from '@lvl/ui';
 
 export interface ProofStatePanelProps {
   snapshot: ProofSnapshot | null;
   leanConnected: boolean;
   staticExplanation?: Explanation | null;
+  onInspectSubexpr?: (node: TaggedTextNode, exprText: string) => void;
+  inspectedSubexpr?: SubexprPopupInfo | null;
+  isInspectingSubexpr?: boolean;
+  subexprUnavailable?: boolean;
+  onClearSubexpr?: () => void;
   t: TranslationDictionary;
 }
+
+export interface SubexprInspectorCardProps {
+  inspectedSubexpr?: SubexprPopupInfo | null;
+  isInspectingSubexpr?: boolean;
+  subexprUnavailable?: boolean;
+  onClearSubexpr?: () => void;
+  t: TranslationDictionary;
+}
+
+export const SubexprInspectorCard: React.FC<SubexprInspectorCardProps> = ({
+  inspectedSubexpr,
+  isInspectingSubexpr = false,
+  subexprUnavailable = false,
+  onClearSubexpr,
+  t,
+}) => {
+  if (!isInspectingSubexpr && !inspectedSubexpr && !subexprUnavailable) {
+    return null;
+  }
+
+  return (
+    <div
+      className="rounded-lg border border-blue-200 dark:border-blue-900/70 bg-blue-50/50 dark:bg-blue-950/25 p-3 space-y-2 text-xs"
+      role="region"
+      aria-label={t.proof.inspectingSubexpr}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium text-blue-900 dark:text-blue-200">
+          {t.proof.inspectingSubexpr}
+        </span>
+        <div className="flex items-center gap-2">
+          {inspectedSubexpr ? (
+            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              {t.proof.originValues[inspectedSubexpr.origin]}
+            </span>
+          ) : null}
+          {onClearSubexpr ? (
+            <Button variant="ghost" size="sm" onClick={onClearSubexpr} aria-label={t.actions.close}>
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {isInspectingSubexpr ? (
+        <p className="text-slate-600 dark:text-slate-400">{t.verification.checking}</p>
+      ) : inspectedSubexpr ? (
+        <div className="space-y-1.5">
+          {inspectedSubexpr.exprText ? (
+            <div>
+              <MathExpression expression={inspectedSubexpr.exprText} className="font-semibold" />
+            </div>
+          ) : null}
+          {inspectedSubexpr.typeText ? (
+            <div className="flex flex-wrap items-baseline gap-1.5">
+              <span className="text-slate-500 dark:text-slate-400 font-medium">
+                {t.proof.subexprTypeLabel}:
+              </span>
+              <MathExpression expression={inspectedSubexpr.typeText} />
+            </div>
+          ) : null}
+          {inspectedSubexpr.explicitExprText ? (
+            <div className="flex flex-wrap items-baseline gap-1.5">
+              <span className="text-slate-500 dark:text-slate-400 font-medium">
+                {t.proof.subexprExplicitLabel}:
+              </span>
+              <MathExpression expression={inspectedSubexpr.explicitExprText} />
+            </div>
+          ) : null}
+          {inspectedSubexpr.docString ? (
+            <div className="pt-1 border-t border-blue-200/70 dark:border-blue-900/50 text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+              <span className="block text-[11px] text-slate-500 dark:text-slate-400 mb-0.5">
+                {t.proof.subexprDocLabel}
+              </span>
+              {inspectedSubexpr.docString}
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <p className="text-slate-600 dark:text-slate-400">{t.proof.subexprUnavailable}</p>
+      )}
+    </div>
+  );
+};
 
 export const ProofStateView: React.FC<ProofStatePanelProps> = ({
   snapshot,
   leanConnected,
   staticExplanation,
+  onInspectSubexpr,
+  inspectedSubexpr,
+  isInspectingSubexpr = false,
+  subexprUnavailable = false,
+  onClearSubexpr,
   t,
 }) => {
   if (!leanConnected || !snapshot || snapshot.availability === 'unavailable') {
@@ -48,6 +148,10 @@ export const ProofStateView: React.FC<ProofStatePanelProps> = ({
     );
   }
 
+  const hasInteractiveTrees = snapshot.goals.some(
+    (g) => Boolean(g.targetTypeNodes) || g.hypotheses.some((h) => Boolean(h.typeNodes)),
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 pb-2 border-b border-slate-200 dark:border-slate-800">
@@ -57,6 +161,20 @@ export const ProofStateView: React.FC<ProofStatePanelProps> = ({
           {snapshot.position.line + 1}:{snapshot.position.character + 1}
         </span>
       </div>
+
+      {hasInteractiveTrees && onInspectSubexpr ? (
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          {t.proof.clickToInspectHint}
+        </p>
+      ) : null}
+
+      <SubexprInspectorCard
+        inspectedSubexpr={inspectedSubexpr}
+        isInspectingSubexpr={isInspectingSubexpr}
+        subexprUnavailable={subexprUnavailable}
+        onClearSubexpr={onClearSubexpr}
+        t={t}
+      />
 
       {snapshot.goals.length === 0 && !snapshot.termGoalText ? (
         <p className="text-xs text-slate-600 dark:text-slate-400">{t.proof.noGoalsRemaining}</p>
@@ -87,7 +205,11 @@ export const ProofStateView: React.FC<ProofStatePanelProps> = ({
                       {hyp.names.join(' ')}
                     </span>
                     <span className="text-slate-400">:</span>
-                    <MathExpression expression={hyp.typeText} />
+                    <InteractiveMathTree
+                      nodes={hyp.typeNodes}
+                      fallbackText={hyp.typeText}
+                      onSelectNode={onInspectSubexpr}
+                    />
                   </div>
                 ))}
               </div>
@@ -100,7 +222,11 @@ export const ProofStateView: React.FC<ProofStatePanelProps> = ({
             </div>
             <div className="flex items-baseline gap-2">
               <span className="font-mono text-blue-600 dark:text-blue-400 font-semibold">⊢</span>
-              <MathExpression expression={goal.targetTypeText} />
+              <InteractiveMathTree
+                nodes={goal.targetTypeNodes}
+                fallbackText={goal.targetTypeText}
+                onSelectNode={onInspectSubexpr}
+              />
             </div>
           </div>
         </div>

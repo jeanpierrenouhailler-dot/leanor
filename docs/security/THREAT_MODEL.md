@@ -1,4 +1,4 @@
-# Threat Model — Lean Visual Lab (Phase 0 & Phase 1)
+# Threat Model — Lean Visual Lab (Phase 0, Phase 1 & Phase 2)
 
 ## 1. Scope & Assets
 
@@ -15,15 +15,15 @@
 
 ## 3. Threats & Implemented Mitigations
 
-| Threat | Mitigation Implemented (Phase 0 & Phase 1) | Verification |
+| Threat | Mitigation Implemented (Phase 0–2) | Verification |
 | --- | --- | --- |
 | **External website CSRF / DNS rebinding against local bridge** | Origin header allowlist (`isOriginAllowed`) rejecting unauthorized origins with HTTP `403`, strict `Vary: Origin`, and no wildcard `*` CORS. Standalone daemon binds strictly to `127.0.0.1`. | Covered by `tests/security/bridgeSecurity.test.ts` |
 | **Unauthenticated local HTTP & WebSocket requests** | `SessionTokenManager` generates 256-bit ephemeral tokens (`crypto.randomBytes(32)`) with TTL, verified via constant-time `crypto.timingSafeEqual` (`Authorization: Bearer` for HTTP and token validation on WS upgrade). Web client stores tokens only in JS memory (never `localStorage`). | Covered by `tests/security/bridgeSecurity.test.ts` |
-| **Cross-site token bootstrap** | `/api/bridge/bootstrap` rejects requests with `Sec-Fetch-Site: cross-site` (`403`). | Implemented in `httpServer.ts` |
-| **Path traversal & symlink escape** | `resolveSafePath` and `resolveSafeRelativePath` normalize paths, resolve symlinks with `fs.realpathSync`, block null bytes, and verify `resolvedPath.startsWith(rootReal + path.sep)`. | Covered by `tests/security/bridgeSecurity.test.ts` |
+| **Cross-site token bootstrap** | `/api/bridge/bootstrap` rejects requests with `Sec-Fetch-Site: cross-site` (`403`), permitting cross-site only for verified Tauri desktop webview origins (`http://tauri.localhost`, `https://tauri.localhost`, `tauri://localhost`). | Covered by `tests/security/bridgeSecurity.test.ts` |
+| **Path traversal & symlink escape** | `resolveSafePath` and `resolveSafeRelativePath` normalize paths, resolve symlinks with `fs.realpathSync`, block null bytes, and verify `resolvedPath.startsWith(rootReal + path.sep)` across all file, symbol, and subexpression routes. | Covered by `tests/security/bridgeSecurity.test.ts` |
 | **Untrusted `lakefile.lean` / Lean macro execution (Phase 1)** | `WorkspaceTrustRegistry` defaults non-demo projects to `'untrusted'` (read-only). `startSession` enforces trust and returns HTTP `403 PROJECT_NOT_TRUSTED` until explicitly approved via `POST /api/bridge/projects/trust` (`confirmed: true`) from `WorkspaceTrustModal`. | Covered by `tests/security/bridgeSecurity.test.ts` |
 | **Command injection** | Zero shell concatenation (`spawn(..., { shell: false })`); `assertSafeProcessArgs` rejects `\0`, `\r`, `\n`. | Covered by `tests/security/bridgeSecurity.test.ts` |
-| **Resource exhaustion, zombie processes & RPC leaks (Phase 1)** | `maxConcurrentSessions` cap (`2`), per-request timeouts (`lspRequestTimeoutMs`), `AbortController` cancellation, `$/lean/rpc/keepAlive` lifecycle tracking, `$/lean/rpc/release` on document close/shutdown, and `POST /proof-timeline` input bounds (capped at 25 positions with non-negative numeric validation). | Covered by `tests/security/bridgeSecurity.test.ts` & `tests/integration/lspTransport.test.ts` |
+| **Resource exhaustion, zombie processes & RPC leaks (Phase 1–2)** | `maxConcurrentSessions` cap (`2`), per-request timeouts (`lspRequestTimeoutMs`), `AbortController` cancellation, `$/lean/rpc/keepAlive` lifecycle tracking, `$/lean/rpc/release` on document close/shutdown, and strict payload bounds on `POST /proof-timeline`, `POST /document-symbols`, and `POST /subexpr-info`. | Covered by `tests/security/bridgeSecurity.test.ts` & `tests/integration/lspTransport.test.ts` |
 | **Sensitive data leaks in logs** | `sanitizeLogMessage` redacts `Bearer` tokens, long hex tokens, and user `$HOME` directory paths. | Covered by `tests/unit/securityAndProtocol.test.ts` |
 | **Uncontrolled code transmission** | Zero automatic transmission of Lean code to external AI or cloud services. | Enforced by architecture |
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   encodeLspMessage,
   extractPlainTextFromTaggedText,
+  extractTaggedTextTree,
   LspMessageParser,
 } from '@lvl/lean-protocol';
 import { inspectLeanProject, sanitizeLogMessage } from '@lvl/lean-bridge';
@@ -44,15 +45,28 @@ describe('@lvl/lean-protocol framing & serialization', () => {
     expect(() => parser.push(Buffer.from('X-Custom: 12\r\n\r\n{}'))).toThrow(/Content-Length/);
   });
 
-  it('extracts plain text recursively from Lean CodeWithInfos tagged trees', () => {
+  it('extracts plain text and structured TaggedTextNode trees recursively from Lean CodeWithInfos', () => {
     const tagged = {
       append: [
         { text: '∀ ' },
-        { tag: [{ info: 'subexpr' }, { append: [{ text: 'n : ' }, { text: 'Nat' }] }] },
+        {
+          tag: [
+            { diffStatus: 'wasInserted', subexprPos: '/0/1', info: { p: 42 } },
+            { append: [{ text: 'n : ' }, { text: 'Nat' }] },
+          ],
+        },
         { text: ', n + 0 = n' },
       ],
     };
     expect(extractPlainTextFromTaggedText(tagged)).toBe('∀ n : Nat, n + 0 = n');
+
+    const tree = extractTaggedTextTree(tagged);
+    expect(tree.kind).toBe('append');
+    const tagNode = tree.children?.[1];
+    expect(tagNode?.kind).toBe('tag');
+    expect(tagNode?.diffStatus).toBe('wasInserted');
+    expect(tagNode?.subexprPos).toBe('/0/1');
+    expect(tagNode?.rpcInfo).toEqual({ p: 42 });
   });
 
   it('inspects the isolated Phase 0 demo project without modifying files', () => {

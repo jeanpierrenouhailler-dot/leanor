@@ -28,16 +28,25 @@ describe.skipIf(!env.lean.installed)(
         const validResult = await service.openDocument(session.id, 'Phase0Demo/Basic.lean');
         expect(validResult.verification.status).toBe('verified_by_lean');
 
+        const symbols = await service.getDocumentSymbols(session.id, 'Phase0Demo/Basic.lean');
+        expect(symbols.declarations.some((d) => d.name.includes('implication_demo'))).toBe(true);
+
         const proof = await service.getProofInformation(session.id, 'Phase0Demo/Basic.lean', 10, 2);
         expect(proof.snapshot.availability).toBe('available');
 
-        const timelineRes = await service.getProofTimeline(session.id, 'Phase0Demo/Basic.lean', [
-          { line: 10, character: 2, label: 'intro hP' },
-          { line: 11, character: 2, label: 'intro hQ' },
-          { line: 12, character: 2, label: 'exact hP' },
-        ]);
+        const timelineRes = await service.getProofTimeline(
+          session.id,
+          'Phase0Demo/Basic.lean',
+          [
+            { line: 10, character: 2, label: 'intro hP' },
+            { line: 11, character: 2, label: 'intro hQ' },
+            { line: 12, character: 2, label: 'exact hP' },
+          ],
+          'implication_demo',
+        );
         expect(timelineRes.timeline.steps).toHaveLength(3);
         expect(['available', 'partial']).toContain(timelineRes.timeline.availability);
+        expect(timelineRes.timeline.graph?.nodes).toHaveLength(3);
 
         const errResult = await service.openDocument(
           session.id,

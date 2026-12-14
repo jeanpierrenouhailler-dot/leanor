@@ -5,11 +5,13 @@ import { pathToFileURL } from 'node:url';
 import {
   encodeLspMessage,
   extractPlainTextFromTaggedText,
+  extractTaggedTextTree,
   isJsonRpcNotification,
   isJsonRpcRequest,
   isJsonRpcResponse,
   LspMessageParser,
   type FileProgressParams,
+  type InfoToInteractiveResult,
   type InitializeParams,
   type InitializeResult,
   type JsonRpcMessage,
@@ -19,6 +21,8 @@ import {
   type LeanRpcConnectResult,
   type LeanRpcInteractiveGoalsResult,
   type LspDiagnostic,
+  type LspDocumentSymbol,
+  type LspHoverResult,
   type PlainGoalResult,
   type PlainTermGoalResult,
   type PublishDiagnosticsParams,
@@ -26,13 +30,21 @@ import {
 import type {
   Diagnostic,
   DiagnosticSeverity,
+  DocumentDeclaration,
+  DocumentRange,
   Goal,
   Hypothesis,
   ProofSnapshot,
   ProofTimeline,
   ProofTimelineStep,
+  SubexprPopupInfo,
 } from '@lvl/proof-model';
-import { createUnavailableProofSnapshot, createUnavailableProofTimeline } from '@lvl/proof-model';
+import {
+  computeStepContextDiff,
+  createUnavailableProofSnapshot,
+  createUnavailableProofTimeline,
+  deriveProofGraphFromTimeline,
+} from '@lvl/proof-model';
 import { assertSafeProcessArgs } from './security';
 
 export interface LspTransport {
@@ -178,6 +190,12 @@ export class LeanLspClient extends EventEmitter {
           },
           publishDiagnostics: {
             versionSupport: true,
+          },
+          documentSymbol: {
+            hierarchicalDocumentSymbolSupport: true,
+          },
+          hover: {
+            contentFormat: ['markdown', 'plaintext'],
           },
         },
         experimental: {
@@ -381,6 +399,7 @@ export class LeanLspClient extends EventEmitter {
               fvarId: h.fvarIds?.[0] ?? null,
               names: h.names ?? ['_'],
               typeText: extractPlainTextFromTaggedText(h.type),
+              typeNodes: extractTaggedTextTree(h.type),
               valueText: h.val ? extractPlainTextFromTaggedText(h.val) : null,
               isInstance: Boolean(h.isInstance),
               isHidden: Boolean(h.isRemoved),
@@ -394,6 +413,7 @@ export class LeanLspClient extends EventEmitter {
               userName: g.userName ?? null,
               hypotheses,
               targetTypeText,
+              targetTypeNodes: extractTaggedTextTree(g.type),
               rawPrettyText: targetTypeText,
               origin: 'lean-rpc',
             };
@@ -479,11 +499,145 @@ export class LeanLspClient extends EventEmitter {
     });
   }
 
+  /**
+   * Queries Lean 4 LSP `textDocument/documentSymbol` to extract declarations
+   * (theorems, lemmas, defs, examples, structures) without client-side syntax guessing.
+   */
+  public async getDocumentSymbols(uri: string): Promise<DocumentDeclaration[]> {
+    const raw = (await this.sendRequest('textDocument/documentSymbol', {
+      textDocument: { uri },
+    })) as Array<LspDocumentSymbol | Record<string, unknown>> | null;
+
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+
+    const flattened: DocumentDeclaration[] = [];
+    const visit = (item: LspDocumentSymbol | Record<string, unknown>, prefix?: string) => {
+      if (!item || typeof item !== 'object') {
+        return;
+      }
+      const sym = item as LspDocumentSymbol & {
+        location?: { range?: DocumentRange };
+      };
+      const range = sym.range ?? sym.location?.range;
+      const selectionRange = sym.selectionRange ?? range;
+      if (typeof sym.name === 'string' && range && selectionRange) {
+        const declKind = mapSymbolKindToDeclarationKind(sym.kind, sym.name, sym.detail);
+        const qualifiedName = prefix ? `${prefix}.${sym.name}` : sym.name;
+        if (declKind !== 'namespace') {
+          flattened.push({
+            id: `decl-${qualifiedName}-${range.start.line}`,
+            name: qualifiedName,
+            kind: declKind,
+            detail: typeof sym.detail === 'string' ? sym.detail : null,
+            range,
+            selectionRange,
+            origin: 'lean-lsp',
+          });
+        }
+        if (Array.isArray(sym.children) && sym.children.length > 0) {
+          const nextPrefix = declKind === 'namespace' ? qualifiedName : undefined;
+          for (const child of sym.children) {
+            visit(child, nextPrefix ?? prefix);
+          }
+        }
+      }
+    };
+
+    for (const rootSym of raw) {
+      visit(rootSym);
+    }
+    return flattened;
+  }
+
+  /**
+   * Inspects a subexpression via Lean RPC `Lean.Widget.InteractiveDiagnostics.infoToInteractive`
+   * when an RPC reference is available, falling back to `textDocument/hover`.
+   */
+  public async getSubexprInfo(
+    uri: string,
+    line: number,
+    character: number,
+    rpcInfo?: unknown,
+    exprText?: string,
+  ): Promise<SubexprPopupInfo | null> {
+    if (rpcInfo !== undefined && rpcInfo !== null) {
+      try {
+        let rpcSessionId = this.rpcSessionByUri.get(uri);
+        if (!rpcSessionId) {
+          const conn = (await this.sendRequest('$/lean/rpc/connect', {
+            uri,
+          })) as LeanRpcConnectResult;
+          if (conn?.sessionId) {
+            rpcSessionId = conn.sessionId;
+            this.rpcSessionByUri.set(uri, rpcSessionId);
+            this.startRpcKeepAlive(uri, rpcSessionId);
+          }
+        }
+
+        if (rpcSessionId) {
+          const res = (await this.sendRequest('$/lean/rpc/call', {
+            sessionId: rpcSessionId,
+            method: 'Lean.Widget.InteractiveDiagnostics.infoToInteractive',
+            params: rpcInfo,
+            textDocument: { uri },
+            position: { line, character },
+          })) as InfoToInteractiveResult | null;
+
+          if (res && typeof res === 'object') {
+            const typeText = res.type ? extractPlainTextFromTaggedText(res.type) : null;
+            const explicitExprText = res.exprExplicit
+              ? extractPlainTextFromTaggedText(res.exprExplicit)
+              : null;
+            const docString = typeof res.doc === 'string' && res.doc.trim() ? res.doc.trim() : null;
+            if (typeText || explicitExprText || docString) {
+              return {
+                exprText: exprText ?? explicitExprText ?? '',
+                typeText: typeText || null,
+                explicitExprText: explicitExprText || null,
+                docString,
+                origin: 'lean-rpc',
+              };
+            }
+          }
+        }
+      } catch {
+        // Fall through to standard LSP hover when RPC info reference expired or is unavailable
+      }
+    }
+
+    try {
+      const hover = (await this.sendRequest('textDocument/hover', {
+        textDocument: { uri },
+        position: { line, character },
+      })) as LspHoverResult | null;
+
+      if (hover && hover.contents) {
+        const hoverText = extractHoverMarkdownText(hover.contents);
+        if (hoverText) {
+          return {
+            exprText: exprText ?? '',
+            typeText: hoverText,
+            explicitExprText: null,
+            docString: null,
+            origin: 'lean-lsp',
+          };
+        }
+      }
+    } catch {
+      // Hover unavailable at position
+    }
+
+    return null;
+  }
+
   public async getProofTimeline(
     uri: string,
     version: number,
     positions: Array<{ line: number; character: number; label?: string }>,
     documentContent: string,
+    theoremName?: string | null,
   ): Promise<ProofTimeline> {
     const capped = positions.slice(0, 25);
     if (capped.length === 0) {
@@ -493,6 +647,7 @@ export class LeanLspClient extends EventEmitter {
     const lines = documentContent.split('\n');
     const steps: ProofTimelineStep[] = [];
     let previousGoalCount: number | null = null;
+    let previousSnapshot: ProofSnapshot | null = null;
     let authoritativeAvailableCount = 0;
 
     for (let idx = 0; idx < capped.length; idx += 1) {
@@ -504,6 +659,8 @@ export class LeanLspClient extends EventEmitter {
       if (snapshot.availability === 'available') {
         authoritativeAvailableCount += 1;
       }
+
+      const diff = computeStepContextDiff(previousSnapshot, snapshot);
 
       steps.push({
         step: {
@@ -520,9 +677,11 @@ export class LeanLspClient extends EventEmitter {
           origin: snapshot.origin,
         },
         snapshot,
+        diff,
       });
 
       previousGoalCount = goalsAfter;
+      previousSnapshot = snapshot;
     }
 
     const origin =
@@ -534,9 +693,10 @@ export class LeanLspClient extends EventEmitter {
       id: `timeline-${version}-${Date.now()}`,
       documentUri: uri,
       documentVersion: version,
-      theoremName: null,
+      theoremName: theoremName ?? null,
       steps,
       dependencies: [],
+      graph: deriveProofGraphFromTimeline(steps, origin),
       availability:
         authoritativeAvailableCount === steps.length
           ? 'available'
@@ -778,4 +938,51 @@ function parsePlainGoalFallback(rawGoalText: string, index: number): Goal {
     rawPrettyText: rawGoalText,
     origin: 'lean-lsp',
   };
+}
+
+function mapSymbolKindToDeclarationKind(
+  kind: number,
+  name: string,
+  detail?: string,
+): DocumentDeclaration['kind'] {
+  const lowerDetail = (detail ?? '').toLowerCase();
+  if (lowerDetail.includes('theorem') || kind === 6) {
+    return 'theorem';
+  }
+  if (lowerDetail.includes('lemma')) {
+    return 'lemma';
+  }
+  if (lowerDetail.includes('example') || name.startsWith('example')) {
+    return 'example';
+  }
+  if (lowerDetail.includes('inductive') || kind === 10) {
+    return 'inductive';
+  }
+  if (lowerDetail.includes('structure') || kind === 23 || kind === 5) {
+    return 'structure';
+  }
+  if (lowerDetail.includes('namespace') || kind === 3) {
+    return 'namespace';
+  }
+  if (lowerDetail.includes('def') || kind === 12 || kind === 13 || kind === 14) {
+    return 'def';
+  }
+  return 'other';
+}
+
+function extractHoverMarkdownText(contents: LspHoverResult['contents']): string {
+  if (typeof contents === 'string') {
+    return contents.trim();
+  }
+  if (Array.isArray(contents)) {
+    return contents
+      .map((item) => (typeof item === 'string' ? item : item.value))
+      .filter(Boolean)
+      .join('\n')
+      .trim();
+  }
+  if (contents && typeof contents === 'object' && typeof contents.value === 'string') {
+    return contents.value.trim();
+  }
+  return '';
 }

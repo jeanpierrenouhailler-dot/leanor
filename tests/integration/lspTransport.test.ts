@@ -49,16 +49,55 @@ describe('LeanBridgeService LSP transport lifecycle (stdio protocol fixture)', (
     expect(proof.snapshot.availability).toBe('available');
     expect(proof.snapshot.origin).toBe('lean-rpc');
     expect(proof.snapshot.goals[0]?.targetTypeText).toBe('n + 0 = n');
+    expect(proof.snapshot.goals[0]?.targetTypeNodes?.kind).toBe('append');
+    expect(proof.snapshot.goals[0]?.hypotheses[0]?.typeNodes?.kind).toBe('tag');
 
-    const timelineRes = await service.getProofTimeline(session1.id, 'Phase0Demo/Basic.lean', [
-      { line: 4, character: 2, label: 'rw [Nat.add_zero]' },
-      { line: 6, character: 2, label: 'done' },
-    ]);
+    const symbols = await service.getDocumentSymbols(session1.id, 'Phase0Demo/Basic.lean');
+    expect(symbols.declarations).toHaveLength(1);
+    expect(symbols.declarations[0]?.name).toBe('Phase0Demo.implication_demo');
+    expect(symbols.declarations[0]?.kind).toBe('theorem');
+
+    const rpcPopup = await service.getSubexprInfo(
+      session1.id,
+      'Phase0Demo/Basic.lean',
+      4,
+      2,
+      { p: 12 },
+      'n + 0',
+    );
+    expect(rpcPopup.info?.origin).toBe('lean-rpc');
+    expect(rpcPopup.info?.typeText).toBe('Nat');
+    expect(rpcPopup.info?.explicitExprText).toBe('@Nat.add n 0');
+
+    const hoverPopup = await service.getSubexprInfo(
+      session1.id,
+      'Phase0Demo/Basic.lean',
+      4,
+      2,
+      undefined,
+      'Nat',
+    );
+    expect(hoverPopup.info?.origin).toBe('lean-lsp');
+    expect(hoverPopup.info?.typeText).toContain('Nat : Type');
+
+    const timelineRes = await service.getProofTimeline(
+      session1.id,
+      'Phase0Demo/Basic.lean',
+      [
+        { line: 4, character: 2, label: 'rw [Nat.add_zero]' },
+        { line: 6, character: 2, label: 'done' },
+      ],
+      'Phase0Demo.implication_demo',
+    );
     expect(timelineRes.timeline.availability).toBe('available');
     expect(timelineRes.timeline.origin).toBe('lean-rpc');
+    expect(timelineRes.timeline.theoremName).toBe('Phase0Demo.implication_demo');
     expect(timelineRes.timeline.steps).toHaveLength(2);
     expect(timelineRes.timeline.steps[0]?.step.goalsAfterCount).toBe(1);
     expect(timelineRes.timeline.steps[1]?.step.goalsAfterCount).toBe(0);
+    expect(timelineRes.timeline.steps[1]?.diff?.removedHypotheses).toContain('n : Nat');
+    expect(timelineRes.timeline.graph?.nodes).toHaveLength(2);
+    expect(timelineRes.timeline.graph?.nodes[1]?.status).toBe('closed');
 
     const updated = await service.updateDocument(
       session1.id,

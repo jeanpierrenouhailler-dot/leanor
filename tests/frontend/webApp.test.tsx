@@ -208,6 +208,71 @@ describe('Lean Visual Lab Web Frontend', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Suivant' }));
     expect(screen.getByText('Étape 2/4')).toBeInTheDocument();
     expect(screen.getByText('intro hP')).toBeInTheDocument();
+    expect(screen.getByText(/Hypothèses ajoutées/i)).toBeInTheDocument();
+
+    // Switch to ProofTreeGraph view and branching conj_branching_demo showcase
+    fireEvent.click(screen.getByRole('tab', { name: 'Arbre de preuve' }));
+    expect(screen.getByRole('region', { name: 'Arbre de preuve' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'conj_branching_demo' }));
+    expect(screen.getByText('constructor')).toBeInTheDocument();
+    expect(screen.getByText(/Branchement/i)).toBeInTheDocument();
+  });
+
+  it('triggers subexpression inspection from InteractiveMathTree and renders SubexprInspectorCard', () => {
+    const t = getDictionary('fr');
+    const onInspect = vi.fn();
+    const snapshotWithTree: ProofSnapshot = {
+      id: 'snap-tree',
+      documentUri: 'file:///demo/Basic.lean',
+      documentVersion: 1,
+      position: { line: 10, character: 2 },
+      availability: 'available',
+      goals: [
+        {
+          id: 'g0',
+          mvarId: 'm0',
+          userName: null,
+          hypotheses: [],
+          targetTypeText: 'Nat',
+          targetTypeNodes: {
+            kind: 'tag',
+            subexprPos: '/0',
+            rpcInfo: { p: 77 },
+            children: [{ kind: 'text', text: 'Nat' }],
+          },
+          rawPrettyText: '⊢ Nat',
+          origin: 'lean-rpc',
+        },
+      ],
+      termGoalText: null,
+      rawPlainGoal: null,
+      errorMessage: null,
+      origin: 'lean-rpc',
+      capturedAt: new Date().toISOString(),
+    };
+
+    render(
+      <ProofStateView
+        snapshot={snapshotWithTree}
+        leanConnected={true}
+        onInspectSubexpr={onInspect}
+        inspectedSubexpr={{
+          exprText: 'Nat',
+          typeText: 'Type',
+          explicitExprText: 'Nat',
+          docString: 'Natural numbers',
+          origin: 'lean-rpc',
+        }}
+        t={t}
+      />,
+    );
+
+    const inspectBtn = screen.getByRole('button', { name: 'Nat' });
+    fireEvent.click(inspectBtn);
+    expect(onInspect).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('region', { name: 'Inspection de sous-expression' })).toBeInTheDocument();
+    expect(screen.getByText('Natural numbers')).toBeInTheDocument();
   });
 
   it('renders WorkspaceTrustModal for untrusted projects and requires explicit approval action', () => {

@@ -1,11 +1,13 @@
 import type {
   Diagnostic,
   Document,
+  DocumentDeclaration,
   LeanEnvironment,
   LeanSession,
   Project,
   ProofSnapshot,
   ProofTimeline,
+  SubexprPopupInfo,
   VerificationResult,
 } from '@lvl/proof-model';
 
@@ -48,6 +50,14 @@ export interface ProofTimelineResponse {
   verification: VerificationResult;
 }
 
+export interface DocumentSymbolsResponse {
+  declarations: DocumentDeclaration[];
+}
+
+export interface SubexprInfoResponse {
+  info: SubexprPopupInfo | null;
+}
+
 export interface DocumentOperationResult {
   document: Document;
   diagnostics: Diagnostic[];
@@ -77,6 +87,15 @@ export interface LeanBridgeService {
   ): Promise<DocumentOperationResult>;
   closeDocument(sessionId: string, relativePath: string): Promise<void>;
   getDiagnostics(sessionId: string, relativePath?: string): Diagnostic[];
+  getDocumentSymbols(sessionId: string, relativePath: string): Promise<DocumentSymbolsResponse>;
+  getSubexprInfo(
+    sessionId: string,
+    relativePath: string,
+    line: number,
+    character: number,
+    rpcInfo?: unknown,
+    exprText?: string,
+  ): Promise<SubexprInfoResponse>;
   getProofInformation(
     sessionId: string,
     relativePath: string,
@@ -87,6 +106,7 @@ export interface LeanBridgeService {
     sessionId: string,
     relativePath: string,
     positions: TimelineQueryPosition[],
+    theoremName?: string | null,
   ): Promise<ProofTimelineResponse>;
   getLogs(limit?: number): BridgeLogEntry[];
   shutdownAll(): Promise<void>;

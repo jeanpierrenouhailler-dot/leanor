@@ -125,11 +125,41 @@ export interface Diagnostic {
   receivedAt: string;
 }
 
+export type TaggedDiffStatus = 'wasChanged' | 'willChange' | 'wasInserted' | 'willInsert';
+
+export interface TaggedTextNode {
+  kind: 'text' | 'append' | 'tag';
+  text?: string;
+  children?: TaggedTextNode[];
+  diffStatus?: TaggedDiffStatus | null;
+  subexprPos?: string | null;
+  rpcInfo?: unknown;
+}
+
+export interface SubexprPopupInfo {
+  exprText: string;
+  typeText: string | null;
+  explicitExprText: string | null;
+  docString: string | null;
+  origin: 'lean-rpc' | 'lean-lsp' | 'static-example';
+}
+
+export interface DocumentDeclaration {
+  id: string;
+  name: string;
+  kind: 'theorem' | 'lemma' | 'def' | 'example' | 'inductive' | 'structure' | 'namespace' | 'other';
+  detail: string | null;
+  range: DocumentRange;
+  selectionRange: DocumentRange;
+  origin: 'lean-lsp' | 'static-example';
+}
+
 export interface Hypothesis {
   id: string;
   fvarId: string | null;
   names: string[];
   typeText: string;
+  typeNodes?: TaggedTextNode | null;
   valueText: string | null;
   isInstance: boolean;
   isHidden: boolean;
@@ -142,6 +172,7 @@ export interface Goal {
   userName: string | null;
   hypotheses: Hypothesis[];
   targetTypeText: string;
+  targetTypeNodes?: TaggedTextNode | null;
   rawPrettyText: string;
   origin: 'lean-lsp' | 'lean-rpc' | 'static-example';
 }
@@ -171,6 +202,13 @@ export interface ProofStep {
   origin: DataOrigin;
 }
 
+export interface StepContextDiff {
+  addedHypotheses: string[];
+  removedHypotheses: string[];
+  goalsBefore: number | null;
+  goalsAfter: number | null;
+}
+
 export interface Dependency {
   id: string;
   name: string;
@@ -184,7 +222,35 @@ export interface Dependency {
 export interface ProofTimelineStep {
   step: ProofStep;
   snapshot: ProofSnapshot;
+  diff?: StepContextDiff | null;
   pedagogicalNote?: Explanation | null;
+}
+
+export interface ProofGraphNode {
+  id: string;
+  stepIndex: number;
+  label: string;
+  line: number;
+  goalsCount: number | null;
+  primaryTargetText: string | null;
+  status: 'open' | 'branched' | 'closed' | 'unavailable';
+  addedHypotheses: string[];
+  removedHypotheses: string[];
+  origin: DataOrigin;
+}
+
+export interface ProofGraphEdge {
+  id: string;
+  fromNodeId: string;
+  toNodeId: string;
+  label: string;
+}
+
+export interface ProofGraph {
+  nodes: ProofGraphNode[];
+  edges: ProofGraphEdge[];
+  maxBranchWidth: number;
+  origin: DataOrigin;
 }
 
 export interface ProofTimeline {
@@ -194,6 +260,7 @@ export interface ProofTimeline {
   theoremName: string | null;
   steps: ProofTimelineStep[];
   dependencies: Dependency[];
+  graph?: ProofGraph | null;
   availability: AvailabilityStatus;
   origin: DataOrigin;
   capturedAt: string;
