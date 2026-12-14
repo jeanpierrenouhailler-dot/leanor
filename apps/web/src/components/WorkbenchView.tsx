@@ -42,6 +42,7 @@ import {
 } from '@lvl/ui';
 import { ProofFlowVisualizer, ProofStateView } from '@lvl/visualizations';
 import { AiAssistantCard } from './AiAssistantCard';
+import { VerificationBadge } from './VerificationBadge';
 import type { BridgeLogRecord } from '../bridgeClient';
 
 export interface WorkbenchViewProps {
@@ -481,6 +482,18 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                     </Button>
                     <InfoTip text={t.tooltips.edSync} side="bottom" />
                   </span>
+                  {verification ? (
+                    <VerificationBadge
+                      verification={verification}
+                      onClick={() => {
+                        setBottomTab('verification');
+                        document
+                          .querySelector('[data-tour="verification-result"]')
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                      }}
+                      t={t}
+                    />
+                  ) : null}
                 </div>
               ) : null
             }

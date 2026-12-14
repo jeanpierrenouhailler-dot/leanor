@@ -1013,6 +1013,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       edReset: "Restaure le contenu d'origine du fichier du projet démo, en mémoire.",
       edSync:
         "Envoie le contenu de l'éditeur au vrai serveur Lean : diagnostics, symboles et états de preuve sont recalculés par le compilateur.",
+      edVerifBadge:
+        "Statut de vérification du document : vert = vérifié par Lean 4, rouge = erreurs. Cliquez pour ouvrir le détail en bas de l'écran.",
       edCursor:
         "Position du curseur (ligne:colonne). L'état de preuve est interrogé à cette position.",
       edVersion: 'Version du document côté LSP et état de synchronisation avec le serveur Lean.',
@@ -1710,6 +1712,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       edReset: 'Restores the original content of the demo project file, in memory.',
       edSync:
         'Sends the editor content to the real Lean server: diagnostics, symbols and proof states are recomputed by the compiler.',
+      edVerifBadge:
+        'Document verification status: green = verified by Lean 4, red = errors. Click to open the details at the bottom of the screen.',
       edCursor: 'Cursor position (line:column). The proof state is queried at this position.',
       edVersion:
         'Document version on the LSP side and synchronization status with the Lean server.',
