@@ -136,9 +136,45 @@ reconstruit le frontend Vite vers `dist/`). Le bundling est désactivé
 d'installateur. L'app n'a pas été lancée (GUI) ; `cargo check` et le build release passent sans
 erreur ni warning.
 
-## 8. Reste à vérifier
+## 8. App desktop connectée à Lean en conditions réelles (commit `a330024`)
+
+Après la compilation réussie, l'app desktop a été lancée et **connectée à Lean avec succès** :
+« Connecté à Lean 4 » (Lean 4.36.0), projet démo ouvert, document vérifié
+(« Vérifié par Lean 4, 0 erreur »). Quatre problèmes cumulés ont été corrigés (commit `a330024`) :
+
+1. **URL du bridge** : `App.tsx` utilisait `/api/bridge` (relatif), valable uniquement derrière le
+   serveur Express — la webview Tauri ne sert pas ce chemin. Correction : détection de
+   `__TAURI_INTERNALS__` et bascule vers `http://127.0.0.1:43120/api/bridge`.
+2. **CORS/origine** : le middleware de sécurité du bridge rejetait l'origine webview
+   `http://tauri.localhost` (ni loopback, ni protocole `tauri:` dans `isOriginAllowed`).
+   Correction : `spawn_local_bridge` (dans `apps/desktop/src-tauri/src/lib.rs`) transmet
+   `LEAN_BRIDGE_ALLOWED_ORIGINS` avec les variantes Tauri — le bridge reste loopback-only.
+3. **Bootstrap cross-site** : `/bootstrap` refusait tout `Sec-Fetch-Site: cross-site`
+   (protection CSRF navigateur). Or la webview (`http://tauri.localhost`) appelle le bridge
+   (`127.0.0.1:43120`) — structurellement cross-site. Correction
+   (`services/lean-bridge/src/httpServer.ts`) : bootstrap cross-site autorisé **uniquement** pour
+   les origines Tauri vérifiées ; toute autre origine cross-site reste rejetée 403 (vérifié).
+4. **Race au démarrage** : la vérification d'environnement de l'UI s'exécutait avant que le bridge
+   spawné asynchronement (`npx tsx`, 1-2 s) soit à l'écoute, et sans retry — l'UI restait bloquée
+   sur « Service Lean non installé » sans jamais appeler le bridge. Correction
+   (`apps/web/src/App.tsx`) : au montage, `refreshEnvironment` retente jusqu'à 10 fois (1 s
+   d'intervalle) ; le bouton « Vérifier environnement » reste immédiat.
+
+Notes d'environnement pour lancer le binaire :
+
+- Lancer depuis la **racine du projet** : le bridge est spawné avec des chemins relatifs
+  (`services/lean-bridge/src/cli.ts`) ; sinon la fenêtre s'ouvre sans bridge, silencieusement.
+- Dans un shell où `LD_LIBRARY_PATH` pointe vers les bibliothèques embarquées d'une application
+  (cas de Vibe Desktop), lancer avec `env -u LD_LIBRARY_PATH -u LD_PRELOAD …` pour éviter un
+  échec de chargement de `libstdc++.so.6`.
+- Idée d'amélioration UX relevée : le libellé « Service indisponible » correspond en réalité à
+  l'état de veille « prêt, aucune session active » — un libellé plus explicite éviterait la
+  confusion. De même, résoudre le chemin absolu du projet côté Rust rendrait le lancement
+  indépendant du répertoire courant.
+
+## 9. Reste à vérifier
 
 - Le test d'intégration Lean réel reste dépendant de la présence de `lean` dans le PATH : sans
   outilchain, il est ignoré (`skipIf`), ce qui est le comportement attendu.
-- L'exécution de l'app desktop (lancement GUI du binaire) et, le cas échéant, l'activation du
-  bundling (`bundle.active = true`) pour produire des installateurs.
+- Le bundling (`bundle.active = true`) pour produire des installateurs desktop n'a pas été activé ;
+  l'app a été validée en exécutant directement le binaire release.
