@@ -71,7 +71,12 @@ export function App() {
   const [activePage, setActivePage] = useState<ActivePage>('welcome');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const bridge = useMemo(() => new LeanBridgeClient('/api/bridge'), []);
+  const bridge = useMemo(() => {
+    // Inside the Tauri webview the app origin cannot serve /api/bridge: the
+    // desktop shell spawns the bridge on its own loopback port instead.
+    const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+    return new LeanBridgeClient(inTauri ? 'http://127.0.0.1:43120/api/bridge' : '/api/bridge');
+  }, []);
   const t = useMemo(() => getDictionary(locale), [locale]);
 
   const [bridgeAvailable, setBridgeAvailable] = useState(false);
@@ -133,34 +138,43 @@ export function App() {
     }
   }, [bridge]);
 
-  const refreshEnvironment = useCallback(async () => {
-    setCheckingEnv(true);
-    setConnectionError(null);
-    try {
-      const healthy = await bridge.checkHealth();
-      setBridgeAvailable(healthy);
-      if (!healthy) {
-        setConnectionState('unavailable');
-        setEnvironment(null);
-        return;
+  const refreshEnvironment = useCallback(
+    async (bootRetries = 0) => {
+      setCheckingEnv(true);
+      setConnectionError(null);
+      try {
+        let healthy = await bridge.checkHealth();
+        // The desktop shell spawns the bridge asynchronously: give it time to
+        // boot before giving up, otherwise the UI stays stuck with no environment.
+        for (let attempt = 0; !healthy && attempt < bootRetries; attempt += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          healthy = await bridge.checkHealth();
+        }
+        setBridgeAvailable(healthy);
+        if (!healthy) {
+          setConnectionState('unavailable');
+          setEnvironment(null);
+          return;
+        }
+        const env = await bridge.getEnvironment();
+        setEnvironment(env);
+        if (!sessionRef.current) {
+          setConnectionState(env.lean.installed ? 'unavailable' : 'not_installed');
+        }
+        await refreshLogs();
+      } catch (err) {
+        setBridgeAvailable(false);
+        setConnectionState('error');
+        setConnectionError(err instanceof Error ? err.message : 'Environment check failed');
+      } finally {
+        setCheckingEnv(false);
       }
-      const env = await bridge.getEnvironment();
-      setEnvironment(env);
-      if (!sessionRef.current) {
-        setConnectionState(env.lean.installed ? 'unavailable' : 'not_installed');
-      }
-      await refreshLogs();
-    } catch (err) {
-      setBridgeAvailable(false);
-      setConnectionState('error');
-      setConnectionError(err instanceof Error ? err.message : 'Environment check failed');
-    } finally {
-      setCheckingEnv(false);
-    }
-  }, [bridge, refreshLogs]);
+    },
+    [bridge, refreshLogs],
+  );
 
   useEffect(() => {
-    void refreshEnvironment();
+    void refreshEnvironment(10);
   }, [refreshEnvironment]);
 
   // Real-time WebSocket stream for diagnostics, fileProgress, session updates, and sanitized logs

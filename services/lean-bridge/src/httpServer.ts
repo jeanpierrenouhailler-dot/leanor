@@ -57,7 +57,16 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
   // Ephemeral session token bootstrap (for same-origin browser/Tauri memory storage only)
   router.get('/bootstrap', (req: Request, res: Response) => {
     const secFetchSite = req.headers['sec-fetch-site']?.toString();
-    if (secFetchSite === 'cross-site') {
+    // The Tauri desktop webview origin (tauri.localhost) always differs from the
+    // loopback bridge origin, so its fetches are inherently cross-site: allow
+    // bootstrap only for verified Tauri webview origins, keep denying the rest.
+    const origin = req.headers.origin?.toString() ?? '';
+    const tauriWebviewOrigins = [
+      'http://tauri.localhost',
+      'https://tauri.localhost',
+      'tauri://localhost',
+    ];
+    if (secFetchSite === 'cross-site' && !tauriWebviewOrigins.includes(origin)) {
       res.status(403).json({
         error: 'CROSS_SITE_BOOTSTRAP_DENIED',
         message: 'Cross-site token bootstrap is prohibited.',

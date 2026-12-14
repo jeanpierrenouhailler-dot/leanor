@@ -35,6 +35,12 @@ fn spawn_local_bridge(port: u16) -> Option<Child> {
     cmd.args(["tsx", "services/lean-bridge/src/cli.ts"])
         .env("LEAN_BRIDGE_HOST", "127.0.0.1")
         .env("LEAN_BRIDGE_PORT", port.to_string())
+        // The desktop webview origin is not a loopback host: allow the Tauri
+        // origin variants so its fetch/WebSocket calls pass the CORS check.
+        .env(
+            "LEAN_BRIDGE_ALLOWED_ORIGINS",
+            "http://tauri.localhost,https://tauri.localhost,tauri://localhost",
+        )
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
