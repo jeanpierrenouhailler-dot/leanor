@@ -48,8 +48,6 @@ const AutoDemoHarness: React.FC<{
               hasDocument: true,
               connectionState: 'connected',
             }));
-            // LSP symbols arrive slightly later.
-            setTimeout(() => setCtx((c) => ({ ...c, hasDeclarations: true })), 1_500);
           })}
         >
           Connecter Lean
@@ -58,6 +56,16 @@ const AutoDemoHarness: React.FC<{
 
       <button data-tour="nav-workbench" onClick={click('nav-workbench', () => undefined)}>
         Espace de travail
+      </button>
+
+      <button
+        data-tour="sync-document"
+        onClick={click('sync', () => {
+          // LSP symbols arrive slightly after an explicit sync.
+          setTimeout(() => setCtx((c) => ({ ...c, hasDeclarations: true })), 800);
+        })}
+      >
+        Synchroniser avec Lean
       </button>
 
       {ctx.hasProject ? (
@@ -80,8 +88,6 @@ const AutoDemoHarness: React.FC<{
         <button
           onClick={click('open-demo', () => {
             setCtx((c) => ({ ...c, hasProject: true, hasDocument: true }));
-            // LSP symbols arrive slightly later, as in the real app.
-            setTimeout(() => setCtx((c) => ({ ...c, hasDeclarations: true })), 1_500);
           })}
         >
           Ouvrir le projet de démonstration
@@ -188,6 +194,8 @@ describe('OnboardingTour auto demo', () => {
     expect(clicks).toContain('connect');
     // Connecting already opened the project: the demo step navigates instead.
     expect(clicks).toContain('nav-workbench');
+    // No symbols yet: the declarations step forces a sync, then clicks a theorem.
+    expect(clicks).toContain('sync');
     expect(clicks).toContain('decl-1');
     expect(clicks).toContain('subexpr-term');
     expect(clicks).toContain('graph-tab');
@@ -208,8 +216,34 @@ describe('OnboardingTour auto demo', () => {
 
     expect(clicks).toContain('open-demo');
     expect(clicks).not.toContain('connect');
+    expect(clicks).toContain('sync');
     expect(clicks).toContain('decl-1');
     expect(clicks).toContain('graph-tab');
+  });
+
+  it('clicks a theorem directly when declarations are already listed', async () => {
+    const clicks: string[] = [];
+    render(
+      <AutoDemoHarness
+        initial={{
+          hasSession: true,
+          hasProject: true,
+          hasDocument: true,
+          hasDeclarations: true,
+          connectionState: 'connected',
+        }}
+        onClicked={(id) => clicks.push(id)}
+        onClose={() => undefined}
+      />,
+    );
+
+    await runAutoDemoToCompletion((id) => clicks.push(id));
+
+    expect(clicks).not.toContain('connect');
+    expect(clicks).not.toContain('open-demo');
+    expect(clicks).not.toContain('sync');
+    expect(clicks).toContain('decl-1');
+    expect(screen.getByText(t.onboarding.doneTitle)).toBeInTheDocument();
   });
 
   it('finishes on the last step and reports close', async () => {

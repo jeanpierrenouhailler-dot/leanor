@@ -412,6 +412,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                     size="sm"
                     disabled={!isLeanConnected}
                     onClick={onSyncDocument}
+                    data-tour="sync-document"
                   >
                     <span>{t.actions.syncDocument}</span>
                   </Button>

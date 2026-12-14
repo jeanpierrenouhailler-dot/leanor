@@ -66,10 +66,15 @@ function getAutoAction(stepId: string, context: OnboardingContext): AutoAction |
         timeoutMs: 90_000,
       };
     case 'declarations':
+      if (context.hasDeclarations) {
+        return { selectors: ['[data-tour="declarations"] ul button'], timeoutMs: 8_000 };
+      }
+      // Symbols may not have arrived yet (LSP still indexing): force a sync,
+      // then the follow-up action clicks the first theorem once listed.
       return {
-        selectors: ['[data-tour="declarations"] ul button'],
+        selectors: ['[data-tour="sync-document"]'],
         waitFor: (c) => c.hasDeclarations,
-        timeoutMs: 45_000,
+        timeoutMs: 60_000,
       };
     case 'subexpr':
       return {
@@ -236,6 +241,49 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
       return null;
     };
 
+    const performAction = async (action: AutoAction) => {
+      // Locate the element while it appears (page switch, symbols loading...),
+      // stopping early once the expected state is already reached.
+      const deadline = Date.now() + action.timeoutMs;
+      let el: HTMLElement | null = null;
+      while (!cancelled && Date.now() < deadline) {
+        el = findElement(action.selectors);
+        if (el || action.waitFor?.(contextRef.current)) {
+          break;
+        }
+        await sleep(500);
+      }
+      if (cancelled || !el) {
+        return;
+      }
+
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      await sleep(600);
+      if (cancelled) {
+        return;
+      }
+      const box = el.getBoundingClientRect();
+      setCursor({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+      setCursorVisible(true);
+      await sleep(1_200);
+      if (cancelled) {
+        return;
+      }
+      setClickPulse((p) => p + 1);
+      // The anchor may be the interactive element itself or a wrapper around it.
+      const clickTarget = el.closest<HTMLElement>('button, [role="button"]') ?? el;
+      clickTarget.click();
+
+      // Wait for the expected state change before moving on.
+      const waitDeadline = Date.now() + action.timeoutMs;
+      while (!cancelled && action.waitFor && Date.now() < waitDeadline) {
+        if (action.waitFor(contextRef.current)) {
+          break;
+        }
+        await sleep(300);
+      }
+    };
+
     const run = async () => {
       await sleep(400);
       if (cancelled) {
@@ -256,52 +304,23 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
         return;
       }
 
-      // Locate the element while it appears (page switch, symbols loading...),
-      // stopping early once the expected state is already reached.
-      const deadline = Date.now() + action.timeoutMs;
-      let el: HTMLElement | null = null;
-      while (!cancelled && Date.now() < deadline) {
-        el = findElement(action.selectors);
-        if (el || action.waitFor?.(contextRef.current)) {
-          break;
-        }
-        await sleep(500);
-      }
+      await performAction(action);
       if (cancelled) {
         return;
       }
 
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        await sleep(600);
+      // A step may chain a second action once its state changed: e.g. the
+      // declarations step first forces a sync, then clicks the first theorem.
+      const followUp = getAutoAction(currentStep.id, contextRef.current);
+      if (followUp && followUp.selectors.join('|') !== action.selectors.join('|')) {
+        await performAction(followUp);
         if (cancelled) {
           return;
         }
-        const box = el.getBoundingClientRect();
-        setCursor({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
-        setCursorVisible(true);
-        await sleep(1_200);
-        if (cancelled) {
-          return;
-        }
-        setClickPulse((p) => p + 1);
-        // The anchor may be the interactive element itself or a wrapper around it.
-        const clickTarget = el.closest<HTMLElement>('button, [role="button"]') ?? el;
-        clickTarget.click();
-
-        // Wait for the expected state change, then linger so the result is visible.
-        const waitDeadline = Date.now() + action.timeoutMs;
-        while (!cancelled && action.waitFor && Date.now() < waitDeadline) {
-          if (action.waitFor(contextRef.current)) {
-            break;
-          }
-          await sleep(300);
-        }
-        await sleep(2_500);
-      } else {
-        // Element never showed up: brief observation pause, then move on.
-        await sleep(2_000);
       }
+
+      // Linger so the result of the last action is visible, then move on.
+      await sleep(2_500);
       if (!cancelled) {
         advance();
       }

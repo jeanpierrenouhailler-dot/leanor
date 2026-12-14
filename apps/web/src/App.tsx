@@ -309,7 +309,13 @@ export function App() {
           const proof = await bridge.getProofState(activeSession.id, relativePath, 0, 0);
           setProofSnapshot(proof.snapshot);
           try {
-            const symbols = await bridge.getDocumentSymbols(activeSession.id, relativePath);
+            // The LSP is often still indexing right after a session start:
+            // documentSymbol returns empty until then. Retry briefly.
+            let symbols = await bridge.getDocumentSymbols(activeSession.id, relativePath);
+            for (let attempt = 0; attempt < 3 && symbols.length === 0; attempt++) {
+              await new Promise((resolve) => setTimeout(resolve, 3_000));
+              symbols = await bridge.getDocumentSymbols(activeSession.id, relativePath);
+            }
             setDeclarations(symbols);
           } catch {
             setDeclarations([]);
