@@ -121,7 +121,10 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   const [editorMode, setEditorMode] = useState<'edit' | 'formatted'>('edit');
   const [externalPathInput, setExternalPathInput] = useState('');
   const isLeanConnected = connectionState === 'connected';
-  const isBusy = connectionState === 'connecting' || connectionState === 'disconnecting';
+  const isBusy =
+    connectionState === 'starting' ||
+    connectionState === 'connecting' ||
+    connectionState === 'disconnecting';
 
   const codeLines = useMemo(() => editorContent.split('\n'), [editorContent]);
 

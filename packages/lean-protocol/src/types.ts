@@ -77,6 +77,10 @@ export interface InitializeParams {
       hover?: {
         contentFormat?: string[];
       };
+      definition?: {
+        dynamicRegistration?: boolean;
+        linkSupport?: boolean;
+      };
     };
     experimental?: {
       leanRpc?: boolean;
@@ -231,6 +235,18 @@ export interface InfoToInteractiveResult {
   exprExplicit?: unknown;
   type?: unknown;
   doc?: string;
+}
+
+export interface LspLocation {
+  uri: string;
+  range: LspRange;
+}
+
+export interface LspLocationLink {
+  originSelectionRange?: LspRange;
+  targetUri: string;
+  targetRange: LspRange;
+  targetSelectionRange?: LspRange;
 }
 
 export function isJsonRpcResponse(msg: JsonRpcMessage): msg is JsonRpcResponse {

@@ -66,6 +66,7 @@ export interface Document {
 }
 
 export type EngineConnectionState =
+  | 'starting'
   | 'not_installed'
   | 'unavailable'
   | 'ready'
@@ -226,6 +227,14 @@ export interface ProofTimelineStep {
   pedagogicalNote?: Explanation | null;
 }
 
+export interface ProofGraphBranchGoal {
+  goalKey: string;
+  mvarId: string | null;
+  userName: string | null;
+  targetTypeText: string;
+  state: 'spawned' | 'focused' | 'open' | 'closed';
+}
+
 export interface ProofGraphNode {
   id: string;
   stepIndex: number;
@@ -236,19 +245,42 @@ export interface ProofGraphNode {
   status: 'open' | 'branched' | 'closed' | 'unavailable';
   addedHypotheses: string[];
   removedHypotheses: string[];
+  activeGoalKey?: string | null;
+  activeGoalUserName?: string | null;
+  branches?: ProofGraphBranchGoal[];
+  spawnedGoalKeys?: string[];
+  closedGoalKeys?: string[];
   origin: DataOrigin;
 }
+
+export type ProofGraphEdgeKind = 'linear' | 'branch-spawn' | 'branch-continue' | 'branch-close';
 
 export interface ProofGraphEdge {
   id: string;
   fromNodeId: string;
   toNodeId: string;
   label: string;
+  kind?: ProofGraphEdgeKind;
+  goalKey?: string | null;
+  userName?: string | null;
+}
+
+export interface ProofGoalBranch {
+  goalKey: string;
+  mvarId: string | null;
+  userName: string | null;
+  parentGoalKey: string | null;
+  targetTypeText: string;
+  bornAtStepIndex: number;
+  closedAtStepIndex: number | null;
+  stepIndices: number[];
+  status: 'open' | 'closed' | 'unavailable';
 }
 
 export interface ProofGraph {
   nodes: ProofGraphNode[];
   edges: ProofGraphEdge[];
+  branches?: ProofGoalBranch[];
   maxBranchWidth: number;
   origin: DataOrigin;
 }

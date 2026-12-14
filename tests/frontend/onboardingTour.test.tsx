@@ -159,7 +159,7 @@ const AutoDemoHarness: React.FC<{
   );
 };
 
-async function runAutoDemoToCompletion(onClicked: (id: string) => void) {
+async function runAutoDemoToCompletion() {
   // Start the auto demo.
   fireEventClick(screen.getByRole('button', { name: t.onboarding.autoDemo }));
 
@@ -201,7 +201,7 @@ describe('OnboardingTour auto demo', () => {
       />,
     );
 
-    await runAutoDemoToCompletion((id) => clicks.push(id));
+    await runAutoDemoToCompletion();
 
     expect(clicks).toContain('connect');
     // Connecting already opened the project: the demo step navigates instead.
@@ -226,7 +226,7 @@ describe('OnboardingTour auto demo', () => {
       />,
     );
 
-    await runAutoDemoToCompletion((id) => clicks.push(id));
+    await runAutoDemoToCompletion();
 
     expect(clicks).toContain('open-demo');
     expect(clicks).not.toContain('connect');
@@ -253,7 +253,7 @@ describe('OnboardingTour auto demo', () => {
       />,
     );
 
-    await runAutoDemoToCompletion((id) => clicks.push(id));
+    await runAutoDemoToCompletion();
 
     expect(clicks).not.toContain('connect');
     expect(clicks).not.toContain('open-demo');
@@ -274,7 +274,7 @@ describe('OnboardingTour auto demo', () => {
       />,
     );
 
-    await runAutoDemoToCompletion((id) => clicks.push(id));
+    await runAutoDemoToCompletion();
 
     expect(screen.getByText(t.onboarding.doneTitle)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: t.onboarding.finish })).toBeInTheDocument();

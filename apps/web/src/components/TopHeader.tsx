@@ -21,7 +21,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   t,
 }) => {
   const isConnected = connectionState === 'connected';
-  const isBusy = connectionState === 'connecting' || connectionState === 'disconnecting';
+  const isBusy =
+    connectionState === 'starting' ||
+    connectionState === 'connecting' ||
+    connectionState === 'disconnecting';
 
   const navLinkClass = (page: ActivePage) =>
     `text-sm font-medium whitespace-nowrap shrink-0 pb-1 border-b-2 transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 ${

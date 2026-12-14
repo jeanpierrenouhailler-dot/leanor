@@ -23,11 +23,14 @@ import {
   type LspDiagnostic,
   type LspDocumentSymbol,
   type LspHoverResult,
+  type LspLocation,
+  type LspLocationLink,
   type PlainGoalResult,
   type PlainTermGoalResult,
   type PublishDiagnosticsParams,
 } from '@lvl/lean-protocol';
 import type {
+  Dependency,
   Diagnostic,
   DiagnosticSeverity,
   DocumentDeclaration,
@@ -196,6 +199,10 @@ export class LeanLspClient extends EventEmitter {
           },
           hover: {
             contentFormat: ['markdown', 'plaintext'],
+          },
+          definition: {
+            dynamicRegistration: false,
+            linkSupport: true,
           },
         },
         experimental: {
@@ -653,7 +660,10 @@ export class LeanLspClient extends EventEmitter {
     for (let idx = 0; idx < capped.length; idx += 1) {
       const pos = capped[idx]!;
       const snapshot = await this.getProofSnapshot(uri, version, pos.line, pos.character);
-      const lineText = (lines[pos.line] ?? '').trim();
+      const rawLine = lines[pos.line] ?? '';
+      const lineText = rawLine.trim();
+      const firstNonWs = rawLine.search(/\S/);
+      const startCharacter = firstNonWs >= 0 ? firstNonWs : 0;
       const tacticSource = pos.label ?? (lineText || `L${pos.line + 1}`);
       const goalsAfter = snapshot.availability === 'available' ? snapshot.goals.length : null;
       if (snapshot.availability === 'available') {
@@ -667,8 +677,8 @@ export class LeanLspClient extends EventEmitter {
           id: `step-${version}-${idx}`,
           index: idx,
           range: {
-            start: { line: pos.line, character: 0 },
-            end: { line: pos.line, character: (lines[pos.line] ?? '').length },
+            start: { line: pos.line, character: startCharacter },
+            end: { line: pos.line, character: rawLine.length },
           },
           tacticSource,
           goalsBeforeCount: previousGoalCount,
@@ -689,13 +699,15 @@ export class LeanLspClient extends EventEmitter {
       steps.find((s) => s.snapshot.origin === 'lean-lsp')?.snapshot.origin ??
       'app-derived';
 
+    const dependencies = await this.resolveTimelineDependencies(uri, lines, steps);
+
     return {
       id: `timeline-${version}-${Date.now()}`,
       documentUri: uri,
       documentVersion: version,
       theoremName: theoremName ?? null,
       steps,
-      dependencies: [],
+      dependencies,
       graph: deriveProofGraphFromTimeline(steps, origin),
       availability:
         authoritativeAvailableCount === steps.length
@@ -706,6 +718,118 @@ export class LeanLspClient extends EventEmitter {
       origin,
       capturedAt: new Date().toISOString(),
     };
+  }
+
+  /**
+   * Resolves real Lean dependencies referenced on tactic lines using LSP
+   * `textDocument/definition` and `textDocument/hover`. Never invents entries
+   * that Lean LSP did not actually resolve.
+   */
+  private async resolveTimelineDependencies(
+    uri: string,
+    lines: string[],
+    steps: ProofTimelineStep[],
+  ): Promise<Dependency[]> {
+    const localHypNames = new Set<string>();
+    for (const entry of steps) {
+      for (const goal of entry.snapshot.goals) {
+        for (const hyp of goal.hypotheses) {
+          for (const hypName of hyp.names) {
+            localHypNames.add(hypName);
+          }
+        }
+      }
+    }
+
+    const candidates: Array<{ name: string; line: number; character: number }> = [];
+    const seenCandidates = new Set<string>();
+
+    for (const entry of steps) {
+      const lineIdx = entry.step.range.start.line;
+      const rawLine = lines[lineIdx] ?? '';
+      const commentIdx = rawLine.indexOf('--');
+      const codeSlice = commentIdx >= 0 ? rawLine.slice(0, commentIdx) : rawLine;
+      const identRegex = /[A-Za-z_][A-Za-z0-9_.']*/g;
+      let match: RegExpExecArray | null;
+      while ((match = identRegex.exec(codeSlice)) !== null) {
+        const token = match[0];
+        if (
+          !token ||
+          token.length <= 1 ||
+          TACTIC_STOPWORDS.has(token) ||
+          localHypNames.has(token) ||
+          seenCandidates.has(token)
+        ) {
+          continue;
+        }
+        seenCandidates.add(token);
+        candidates.push({ name: token, line: lineIdx, character: match.index });
+        if (candidates.length >= 20) {
+          break;
+        }
+      }
+      if (candidates.length >= 20) {
+        break;
+      }
+    }
+
+    if (candidates.length === 0) {
+      return [];
+    }
+
+    const resolved: Dependency[] = [];
+    const seenNames = new Set<string>();
+
+    for (const candidate of candidates) {
+      try {
+        const defRaw = await this.sendRequest('textDocument/definition', {
+          textDocument: { uri },
+          position: { line: candidate.line, character: candidate.character },
+        });
+        const defLoc = extractFirstDefinitionLocation(defRaw);
+        if (!defLoc) {
+          continue;
+        }
+
+        let hoverText = '';
+        try {
+          const hover = (await this.sendRequest('textDocument/hover', {
+            textDocument: { uri },
+            position: { line: candidate.line, character: candidate.character },
+          })) as LspHoverResult | null;
+          if (hover?.contents) {
+            hoverText = extractHoverMarkdownText(hover.contents);
+          }
+        } catch {
+          // Hover optional; definition alone still proves Lean resolved the symbol
+        }
+
+        const classified = classifyHoverDeclaration(hoverText, candidate.name);
+        if (defLoc.uri === uri && classified.isLocalBinder) {
+          continue;
+        }
+
+        const depName = classified.canonicalName || candidate.name;
+        if (seenNames.has(depName)) {
+          continue;
+        }
+        seenNames.add(depName);
+
+        resolved.push({
+          id: `dep-${depName}-${resolved.length}`,
+          name: depName,
+          kind: classified.kind,
+          moduleName: deriveModuleNameFromLeanUri(defLoc.uri, this.options.projectRoot),
+          range: defLoc.range,
+          availability: 'available',
+          origin: 'lean-lsp',
+        });
+      } catch {
+        // Ignore unavailable definitions for tokens Lean LSP does not resolve
+      }
+    }
+
+    return resolved;
   }
 
   public async shutdown(): Promise<void> {
@@ -985,4 +1109,142 @@ function extractHoverMarkdownText(contents: LspHoverResult['contents']): string 
     return contents.value.trim();
   }
   return '';
+}
+
+const TACTIC_STOPWORDS = new Set([
+  'by',
+  'intro',
+  'intros',
+  'exact',
+  'apply',
+  'refine',
+  'rw',
+  'rewrite',
+  'simp',
+  'dsimp',
+  'cases',
+  'induction',
+  'constructor',
+  'left',
+  'right',
+  'rfl',
+  'trivial',
+  'done',
+  'sorry',
+  'admit',
+  'have',
+  'let',
+  'show',
+  'calc',
+  'match',
+  'with',
+  'fun',
+  'theorem',
+  'lemma',
+  'def',
+  'example',
+  'where',
+  'in',
+  'at',
+  'only',
+  'using',
+  'generalizing',
+  'obtain',
+  'rcases',
+  'rintro',
+  'decide',
+  'omega',
+  'linarith',
+  'ring',
+]);
+
+function extractFirstDefinitionLocation(
+  raw: unknown,
+): { uri: string; range: DocumentRange } | null {
+  if (!raw) {
+    return null;
+  }
+  const first = Array.isArray(raw) ? raw[0] : raw;
+  if (!first || typeof first !== 'object') {
+    return null;
+  }
+  const loc = first as Partial<LspLocation> & Partial<LspLocationLink>;
+  if (typeof loc.targetUri === 'string' && (loc.targetSelectionRange || loc.targetRange)) {
+    return {
+      uri: loc.targetUri,
+      range: (loc.targetSelectionRange ?? loc.targetRange)!,
+    };
+  }
+  if (typeof loc.uri === 'string' && loc.range) {
+    return {
+      uri: loc.uri,
+      range: loc.range,
+    };
+  }
+  return null;
+}
+
+function classifyHoverDeclaration(
+  hoverText: string,
+  fallbackName: string,
+): {
+  kind: Dependency['kind'];
+  canonicalName: string;
+  isLocalBinder: boolean;
+} {
+  const cleaned = hoverText.replace(/```[a-z]*\n?/gi, '').trim();
+  const sigMatch =
+    /^\s*(?:@\[[^\]]+\]\s*)?(theorem|lemma|def|abbrev|axiom|inductive|structure|class)\s+([A-Za-z_][A-Za-z0-9_.']*)/m.exec(
+      cleaned,
+    );
+  if (sigMatch && sigMatch[1]) {
+    const kw = sigMatch[1];
+    const kind: Dependency['kind'] =
+      kw === 'theorem'
+        ? 'theorem'
+        : kw === 'lemma'
+          ? 'lemma'
+          : kw === 'axiom'
+            ? 'axiom'
+            : 'definition';
+    return {
+      kind,
+      canonicalName: sigMatch[2] ?? fallbackName,
+      isLocalBinder: false,
+    };
+  }
+
+  // Local hypothesis / binder hovers look like `hP : P` without a declaration keyword
+  const looksLikeLocalHyp =
+    Boolean(cleaned) &&
+    /^[A-Za-z_][A-Za-z0-9_']*(\s+[A-Za-z_][A-Za-z0-9_']*)*\s*:/.test(cleaned) &&
+    !fallbackName.includes('.');
+
+  return {
+    kind: fallbackName.includes('.') ? 'theorem' : 'unknown',
+    canonicalName: fallbackName,
+    isLocalBinder: looksLikeLocalHyp,
+  };
+}
+
+function deriveModuleNameFromLeanUri(targetUri: string, projectRoot: string): string | null {
+  try {
+    const normalized = decodeURIComponent(targetUri).replace(/^file:\/\//, '');
+    const normalizedRoot = projectRoot.replace(/\\/g, '/').replace(/\/$/, '');
+    if (normalized.startsWith(`${normalizedRoot}/`)) {
+      const rel = normalized.slice(normalizedRoot.length + 1);
+      return rel.replace(/\.lean$/i, '').replace(/[/\\]+/g, '.');
+    }
+    const markerMatch =
+      /(?:\/src\/lean\/|\/lib\/lean\/src\/|\/\.lake\/packages\/[^/]+\/)(.+\.lean)$/i.exec(
+        normalized,
+      );
+    if (markerMatch && markerMatch[1]) {
+      return markerMatch[1].replace(/\.lean$/i, '').replace(/[/\\]+/g, '.');
+    }
+    const baseMatch = /([^/\\]+)\.lean$/i.exec(normalized);
+    return baseMatch && baseMatch[1] ? baseMatch[1] : null;
+  } catch {
+    return null;
+  }
 }

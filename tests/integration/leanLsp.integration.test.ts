@@ -48,6 +48,16 @@ describe.skipIf(!env.lean.installed)(
         expect(['available', 'partial']).toContain(timelineRes.timeline.availability);
         expect(timelineRes.timeline.graph?.nodes).toHaveLength(3);
 
+        const depTimelineRes = await service.getProofTimeline(
+          session.id,
+          'Phase0Demo/Basic.lean',
+          [{ line: 17, character: 19, label: 'rw [Nat.zero_add]' }],
+          'zero_add_demo',
+        );
+        expect(depTimelineRes.timeline.dependencies.some((d) => d.name.includes('zero_add'))).toBe(
+          true,
+        );
+
         const errResult = await service.openDocument(
           session.id,
           'Phase0Demo/ControlledErrors.lean',

@@ -6,6 +6,14 @@ import { attachLeanBridgeWebSocket, createLeanBridgeRouter } from './httpServer'
 import { isLoopbackHost, SessionTokenManager } from './security';
 import type { BridgeConfig } from './types';
 
+function resolveDemoRoot(): string {
+  const override = process.env.LEAN_BRIDGE_DEMO_ROOT?.trim();
+  if (override) {
+    return path.resolve(override);
+  }
+  return path.resolve(process.cwd(), 'lean/examples');
+}
+
 function loadCliConfig(): BridgeConfig {
   const host = process.env.LEAN_BRIDGE_HOST?.trim() || '127.0.0.1';
   if (!isLoopbackHost(host)) {
@@ -15,7 +23,7 @@ function loadCliConfig(): BridgeConfig {
   }
   const port = Number.parseInt(process.env.LEAN_BRIDGE_PORT ?? '43120', 10);
   const workspaceRoot = process.env.LEAN_WORKSPACE_ROOT?.trim();
-  const demoRoot = path.resolve(process.cwd(), 'lean/examples');
+  const demoRoot = resolveDemoRoot();
   const allowedRoots = workspaceRoot ? [demoRoot, path.resolve(workspaceRoot)] : [demoRoot];
   const allowedOrigins = (process.env.LEAN_BRIDGE_ALLOWED_ORIGINS ?? '')
     .split(',')
@@ -36,7 +44,7 @@ function loadCliConfig(): BridgeConfig {
 
 async function main() {
   const config = loadCliConfig();
-  const demoProjectPath = path.resolve(process.cwd(), 'lean/examples/phase0-demo');
+  const demoProjectPath = path.resolve(resolveDemoRoot(), 'phase0-demo');
   const service = new LocalLeanBridgeService({ config, demoProjectPath });
   const tokenManager = new SessionTokenManager(config.tokenTtlMs);
   const { router } = createLeanBridgeRouter({ service, config, tokenManager });

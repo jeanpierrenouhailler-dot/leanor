@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "npm --prefix ../.. run dev",
     "devUrl": "http://localhost:3000",
-    "beforeBuildCommand": "npm --prefix ../.. run build",
+    "beforeBuildCommand": "npm --prefix ../.. run build && npm --prefix ../.. run build:bridge",
     "frontendDist": "../../../dist"
   },
   "app": {
@@ -25,7 +25,17 @@
     }
   },
   "bundle": {
-    "active": false,
-    "targets": "all"
+    "active": true,
+    "targets": "all",
+    "icon": ["icons/icon.png"],
+    "resources": {
+      "../../../dist-bridge/lean-bridge.cjs": "lean-bridge.cjs",
+      "../../../lean/examples/phase0-demo/lean-toolchain": "lean/examples/phase0-demo/lean-toolchain",
+      "../../../lean/examples/phase0-demo/lakefile.toml": "lean/examples/phase0-demo/lakefile.toml",
+      "../../../lean/examples/phase0-demo/lake-manifest.json": "lean/examples/phase0-demo/lake-manifest.json",
+      "../../../lean/examples/phase0-demo/Phase0Demo.lean": "lean/examples/phase0-demo/Phase0Demo.lean",
+      "../../../lean/examples/phase0-demo/Phase0Demo/Basic.lean": "lean/examples/phase0-demo/Phase0Demo/Basic.lean",
+      "../../../lean/examples/phase0-demo/Phase0Demo/ControlledErrors.lean": "lean/examples/phase0-demo/Phase0Demo/ControlledErrors.lean"
+    }
   }
 }

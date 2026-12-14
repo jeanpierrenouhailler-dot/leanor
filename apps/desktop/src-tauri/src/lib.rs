@@ -62,28 +62,53 @@ fn resolve_project_root() -> Option<PathBuf> {
     find_project_root_from(Path::new(env!("CARGO_MANIFEST_DIR")))
 }
 
-fn spawn_local_bridge(port: u16) -> Option<Child> {
-    let project_root = resolve_project_root()?;
-    let bridge_entry = project_root.join(BRIDGE_RELATIVE_ENTRY);
+fn spawn_local_bridge(port: u16, resource_dir: Option<&Path>) -> Option<Child> {
+    if let Some(project_root) = resolve_project_root() {
+        let bridge_entry = project_root.join(BRIDGE_RELATIVE_ENTRY);
 
-    // Spawn local Lean Bridge strictly bound to loopback 127.0.0.1 without shell invocation.
-    let mut cmd = Command::new("npx");
-    cmd.arg("tsx")
-        .arg(bridge_entry)
-        .current_dir(&project_root)
-        .env("LEAN_BRIDGE_HOST", "127.0.0.1")
-        .env("LEAN_BRIDGE_PORT", port.to_string())
-        // The desktop webview origin is not a loopback host: allow the Tauri
-        // origin variants so its fetch/WebSocket calls pass the CORS check.
-        .env(
-            "LEAN_BRIDGE_ALLOWED_ORIGINS",
-            "http://tauri.localhost,https://tauri.localhost,tauri://localhost",
-        )
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
+        // Dev / repository mode: spawn local Lean Bridge strictly bound to loopback 127.0.0.1 without shell invocation.
+        let mut cmd = Command::new("npx");
+        cmd.arg("tsx")
+            .arg(bridge_entry)
+            .current_dir(&project_root)
+            .env("LEAN_BRIDGE_HOST", "127.0.0.1")
+            .env("LEAN_BRIDGE_PORT", port.to_string())
+            // The desktop webview origin is not a loopback host: allow the Tauri
+            // origin variants so its fetch/WebSocket calls pass the CORS check.
+            .env(
+                "LEAN_BRIDGE_ALLOWED_ORIGINS",
+                "http://tauri.localhost,https://tauri.localhost,tauri://localhost",
+            )
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped());
 
-    cmd.spawn().ok()
+        return cmd.spawn().ok();
+    }
+
+    // Packaged installer mode: use the bundled self-contained Node bundle and demo assets.
+    let res_dir = resource_dir?;
+    let bundled_bridge = res_dir.join("lean-bridge.cjs");
+    let bundled_demo_root = res_dir.join("lean/examples");
+    if bundled_bridge.is_file() && bundled_demo_root.join("phase0-demo").is_dir() {
+        let mut cmd = Command::new("node");
+        cmd.arg(&bundled_bridge)
+            .current_dir(res_dir)
+            .env("LEAN_BRIDGE_HOST", "127.0.0.1")
+            .env("LEAN_BRIDGE_PORT", port.to_string())
+            .env("LEAN_BRIDGE_DEMO_ROOT", &bundled_demo_root)
+            .env(
+                "LEAN_BRIDGE_ALLOWED_ORIGINS",
+                "http://tauri.localhost,https://tauri.localhost,tauri://localhost",
+            )
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped());
+
+        return cmd.spawn().ok();
+    }
+
+    None
 }
 
 pub fn run() {
@@ -95,9 +120,10 @@ pub fn run() {
             port: bridge_port,
         })
         .setup(move |app| {
+            let resource_dir = app.path().resource_dir().ok();
             let state = app.state::<BridgeProcessState>();
             if let Ok(mut guard) = state.child.lock() {
-                *guard = spawn_local_bridge(bridge_port);
+                *guard = spawn_local_bridge(bridge_port, resource_dir.as_deref());
             }
             Ok(())
         })

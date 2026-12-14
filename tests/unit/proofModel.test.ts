@@ -140,4 +140,170 @@ describe('@lvl/proof-model authority & contracts', () => {
     expect(diffCheck.goalsAfter).toBe(2);
     expect(deriveProofGraphFromTimeline([], 'app-derived').nodes).toHaveLength(0);
   });
+
+  it('tracks individual subgoal branches by authoritative mvarId across spawn and closure', () => {
+    const now = new Date().toISOString();
+    const graph = deriveProofGraphFromTimeline(
+      [
+        {
+          step: {
+            id: 'm0-step',
+            index: 0,
+            range: { start: { line: 1, character: 2 }, end: { line: 1, character: 10 } },
+            tacticSource: 'by',
+            goalsBeforeCount: 1,
+            goalsAfterCount: 1,
+            availability: 'available',
+            origin: 'lean-rpc',
+          },
+          snapshot: {
+            id: 'm0-snap',
+            documentUri: 'file:///demo/Basic.lean',
+            documentVersion: 1,
+            position: { line: 1, character: 10 },
+            availability: 'available',
+            goals: [
+              {
+                id: 'g0',
+                mvarId: 'mvar-root',
+                userName: null,
+                hypotheses: [],
+                targetTypeText: 'P ∧ Q',
+                rawPrettyText: '⊢ P ∧ Q',
+                origin: 'lean-rpc',
+              },
+            ],
+            termGoalText: null,
+            rawPlainGoal: null,
+            errorMessage: null,
+            origin: 'lean-rpc',
+            capturedAt: now,
+          },
+        },
+        {
+          step: {
+            id: 'm1-step',
+            index: 1,
+            range: { start: { line: 2, character: 2 }, end: { line: 2, character: 13 } },
+            tacticSource: 'constructor',
+            goalsBeforeCount: 1,
+            goalsAfterCount: 2,
+            availability: 'available',
+            origin: 'lean-rpc',
+          },
+          snapshot: {
+            id: 'm1-snap',
+            documentUri: 'file:///demo/Basic.lean',
+            documentVersion: 1,
+            position: { line: 2, character: 13 },
+            availability: 'available',
+            goals: [
+              {
+                id: 'g1',
+                mvarId: 'mvar-left',
+                userName: 'left',
+                hypotheses: [],
+                targetTypeText: 'P',
+                rawPrettyText: '⊢ P',
+                origin: 'lean-rpc',
+              },
+              {
+                id: 'g2',
+                mvarId: 'mvar-right',
+                userName: 'right',
+                hypotheses: [],
+                targetTypeText: 'Q',
+                rawPrettyText: '⊢ Q',
+                origin: 'lean-rpc',
+              },
+            ],
+            termGoalText: null,
+            rawPlainGoal: null,
+            errorMessage: null,
+            origin: 'lean-rpc',
+            capturedAt: now,
+          },
+        },
+        {
+          step: {
+            id: 'm2-step',
+            index: 2,
+            range: { start: { line: 3, character: 2 }, end: { line: 3, character: 10 } },
+            tacticSource: 'exact hP',
+            goalsBeforeCount: 2,
+            goalsAfterCount: 1,
+            availability: 'available',
+            origin: 'lean-rpc',
+          },
+          snapshot: {
+            id: 'm2-snap',
+            documentUri: 'file:///demo/Basic.lean',
+            documentVersion: 1,
+            position: { line: 3, character: 10 },
+            availability: 'available',
+            goals: [
+              {
+                id: 'g3',
+                mvarId: 'mvar-right',
+                userName: 'right',
+                hypotheses: [],
+                targetTypeText: 'Q',
+                rawPrettyText: '⊢ Q',
+                origin: 'lean-rpc',
+              },
+            ],
+            termGoalText: null,
+            rawPlainGoal: null,
+            errorMessage: null,
+            origin: 'lean-rpc',
+            capturedAt: now,
+          },
+        },
+        {
+          step: {
+            id: 'm3-step',
+            index: 3,
+            range: { start: { line: 4, character: 2 }, end: { line: 4, character: 10 } },
+            tacticSource: 'exact hQ',
+            goalsBeforeCount: 1,
+            goalsAfterCount: 0,
+            availability: 'available',
+            origin: 'lean-rpc',
+          },
+          snapshot: {
+            id: 'm3-snap',
+            documentUri: 'file:///demo/Basic.lean',
+            documentVersion: 1,
+            position: { line: 4, character: 10 },
+            availability: 'available',
+            goals: [],
+            termGoalText: null,
+            rawPlainGoal: null,
+            errorMessage: null,
+            origin: 'lean-rpc',
+            capturedAt: now,
+          },
+        },
+      ],
+      'lean-rpc',
+    );
+
+    expect(graph.branches).toHaveLength(3);
+    const root = graph.branches?.find((b) => b.goalKey === 'mvar-root');
+    const left = graph.branches?.find((b) => b.goalKey === 'mvar-left');
+    const right = graph.branches?.find((b) => b.goalKey === 'mvar-right');
+    expect(root?.status).toBe('closed');
+    expect(root?.closedAtStepIndex).toBe(1);
+    expect(left?.parentGoalKey).toBe('mvar-root');
+    expect(left?.closedAtStepIndex).toBe(2);
+    expect(right?.parentGoalKey).toBe('mvar-root');
+    expect(right?.stepIndices).toEqual([1, 2]);
+    expect(right?.closedAtStepIndex).toBe(3);
+
+    expect(graph.nodes[1]?.spawnedGoalKeys).toEqual(['mvar-left', 'mvar-right']);
+    expect(graph.nodes[2]?.closedGoalKeys).toEqual(['mvar-left']);
+    expect(graph.nodes[3]?.closedGoalKeys).toEqual(['mvar-right']);
+    expect(graph.edges[0]?.kind).toBe('branch-spawn');
+    expect(graph.edges[1]?.kind).toBe('branch-close');
+  });
 });

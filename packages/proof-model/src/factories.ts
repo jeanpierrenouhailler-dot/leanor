@@ -5,8 +5,11 @@ import type {
   Explanation,
   Goal,
   Hypothesis,
+  ProofGoalBranch,
   ProofGraph,
+  ProofGraphBranchGoal,
   ProofGraphEdge,
+  ProofGraphEdgeKind,
   ProofGraphNode,
   ProofSnapshot,
   ProofTimeline,
@@ -185,6 +188,33 @@ export function computeStepContextDiff(
   };
 }
 
+function resolveGoalBranchKey(
+  goal: Goal,
+  index: number,
+  stepIndex: number,
+  previousFocusedKey: string | null,
+  previousGoals: Goal[],
+  currentGoals: Goal[],
+): string {
+  if (goal.mvarId && goal.mvarId.trim().length > 0) {
+    return goal.mvarId;
+  }
+  if (goal.userName && goal.userName.trim().length > 0) {
+    return `case:${goal.userName}`;
+  }
+  // Single anonymous goal continuing from a previous single anonymous goal keeps its linear key
+  if (
+    currentGoals.length === 1 &&
+    previousGoals.length === 1 &&
+    !previousGoals[0]?.mvarId &&
+    !previousGoals[0]?.userName &&
+    previousFocusedKey
+  ) {
+    return previousFocusedKey;
+  }
+  return `goal:${stepIndex}:${index}`;
+}
+
 export function deriveProofGraphFromTimeline(
   steps: ProofTimelineStep[],
   origin: DataOrigin,
@@ -192,16 +222,76 @@ export function deriveProofGraphFromTimeline(
   let maxBranchWidth = 1;
   const nodes: ProofGraphNode[] = [];
   const edges: ProofGraphEdge[] = [];
+  const branchMap = new Map<string, ProofGoalBranch>();
+
+  let previousGoals: Goal[] = [];
+  let previousKeys: string[] = [];
+  let previousFocusedKey: string | null = null;
 
   for (let idx = 0; idx < steps.length; idx += 1) {
     const entry = steps[idx]!;
     const prev = idx > 0 ? steps[idx - 1]!.snapshot : null;
     const diff = entry.diff ?? computeStepContextDiff(prev, entry.snapshot);
-    const goalsCount =
-      entry.snapshot.availability === 'available' ? entry.snapshot.goals.length : null;
+    const available = entry.snapshot.availability === 'available';
+    const currGoals = available ? entry.snapshot.goals : [];
+    const goalsCount = available ? currGoals.length : null;
     if (goalsCount !== null && goalsCount > maxBranchWidth) {
       maxBranchWidth = goalsCount;
     }
+
+    const currKeys = currGoals.map((goal, gIdx) =>
+      resolveGoalBranchKey(goal, gIdx, idx, previousFocusedKey, previousGoals, currGoals),
+    );
+    const currKeySet = new Set(currKeys);
+    const prevKeySet = new Set(previousKeys);
+
+    const spawnedGoalKeys = available ? currKeys.filter((k) => !prevKeySet.has(k)) : [];
+    const closedGoalKeys = available ? previousKeys.filter((k) => !currKeySet.has(k)) : [];
+
+    // Update lifecycle records for goals closed before/at this step
+    for (const closedKey of closedGoalKeys) {
+      const rec = branchMap.get(closedKey);
+      if (rec && rec.status === 'open') {
+        rec.status = 'closed';
+        rec.closedAtStepIndex = idx;
+      }
+    }
+
+    // Determine parent branch when new subgoals spawn (usually the focused goal just resolved/refined)
+    const parentForSpawned = closedGoalKeys[0] ?? previousFocusedKey ?? null;
+
+    const stepBranches: ProofGraphBranchGoal[] = currGoals.map((goal, gIdx) => {
+      const goalKey = currKeys[gIdx]!;
+      const isSpawned = !prevKeySet.has(goalKey);
+      let rec = branchMap.get(goalKey);
+      if (!rec) {
+        rec = {
+          goalKey,
+          mvarId: goal.mvarId ?? null,
+          userName: goal.userName ?? null,
+          parentGoalKey: idx === 0 ? null : parentForSpawned,
+          targetTypeText: goal.targetTypeText,
+          bornAtStepIndex: idx,
+          closedAtStepIndex: null,
+          stepIndices: [idx],
+          status: 'open',
+        };
+        branchMap.set(goalKey, rec);
+      } else {
+        rec.targetTypeText = goal.targetTypeText;
+        if (!rec.stepIndices.includes(idx)) {
+          rec.stepIndices.push(idx);
+        }
+      }
+
+      return {
+        goalKey,
+        mvarId: goal.mvarId ?? null,
+        userName: goal.userName ?? null,
+        targetTypeText: goal.targetTypeText,
+        state: gIdx === 0 ? 'focused' : isSpawned ? 'spawned' : 'open',
+      };
+    });
 
     const status: ProofGraphNode['status'] =
       goalsCount === null
@@ -212,6 +302,11 @@ export function deriveProofGraphFromTimeline(
             ? 'branched'
             : 'open';
 
+    const activeGoalKey = currKeys[0] ?? previousFocusedKey ?? null;
+    const activeGoalUserName =
+      currGoals[0]?.userName ??
+      (activeGoalKey ? (branchMap.get(activeGoalKey)?.userName ?? null) : null);
+
     const nodeId = `graph-node-${entry.step.id}`;
     nodes.push({
       id: nodeId,
@@ -219,27 +314,54 @@ export function deriveProofGraphFromTimeline(
       label: entry.step.tacticSource,
       line: entry.step.range.start.line,
       goalsCount,
-      primaryTargetText: entry.snapshot.goals[0]?.targetTypeText ?? null,
+      primaryTargetText: currGoals[0]?.targetTypeText ?? null,
       status,
       addedHypotheses: diff.addedHypotheses,
       removedHypotheses: diff.removedHypotheses,
+      activeGoalKey,
+      activeGoalUserName,
+      branches: stepBranches,
+      spawnedGoalKeys,
+      closedGoalKeys,
       origin,
     });
 
     if (idx > 0) {
       const prevNodeId = `graph-node-${steps[idx - 1]!.step.id}`;
+      let edgeKind: ProofGraphEdgeKind = 'linear';
+      if (
+        spawnedGoalKeys.length > 1 ||
+        (goalsCount !== null && goalsCount > previousGoals.length)
+      ) {
+        edgeKind = 'branch-spawn';
+      } else if (status === 'closed' || closedGoalKeys.length > 0) {
+        edgeKind = 'branch-close';
+      } else if (currKeys.length > 1) {
+        edgeKind = 'branch-continue';
+      }
+
       edges.push({
         id: `graph-edge-${idx - 1}-${idx}`,
         fromNodeId: prevNodeId,
         toNodeId: nodeId,
         label: entry.step.tacticSource,
+        kind: edgeKind,
+        goalKey: activeGoalKey,
+        userName: activeGoalUserName,
       });
+    }
+
+    if (available) {
+      previousGoals = currGoals;
+      previousKeys = currKeys;
+      previousFocusedKey = currKeys[0] ?? null;
     }
   }
 
   return {
     nodes,
     edges,
+    branches: Array.from(branchMap.values()),
     maxBranchWidth,
     origin,
   };

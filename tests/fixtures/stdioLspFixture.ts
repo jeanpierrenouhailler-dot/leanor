@@ -77,33 +77,67 @@ export function createProtocolTestLspTransport(tracker?: ProtocolFixtureTracker)
             );
           } else {
             const line = params?.position?.line ?? 0;
-            const goals =
-              line >= 6
-                ? []
-                : [
+            let goals: Array<Record<string, unknown>>;
+            if (line === 14) {
+              goals = [
+                {
+                  mvarId: 'mvar-conj-root',
+                  hyps: [{ names: ['hP'], type: { text: 'P' } }],
+                  type: { text: 'P ∧ Q' },
+                },
+              ];
+            } else if (line === 15) {
+              goals = [
+                {
+                  mvarId: 'mvar-conj-left',
+                  userName: 'left',
+                  hyps: [{ names: ['hP'], type: { text: 'P' } }],
+                  type: { text: 'P' },
+                },
+                {
+                  mvarId: 'mvar-conj-right',
+                  userName: 'right',
+                  hyps: [{ names: ['hQ'], type: { text: 'Q' } }],
+                  type: { text: 'Q' },
+                },
+              ];
+            } else if (line === 16) {
+              goals = [
+                {
+                  mvarId: 'mvar-conj-right',
+                  userName: 'right',
+                  hyps: [{ names: ['hQ'], type: { text: 'Q' } }],
+                  type: { text: 'Q' },
+                },
+              ];
+            } else if (line >= 6) {
+              goals = [];
+            } else {
+              goals = [
+                {
+                  mvarId: 'mvar-1',
+                  hyps: [
                     {
-                      mvarId: 'mvar-1',
-                      hyps: [
-                        {
-                          names: ['n'],
-                          type: {
-                            tag: [{ subexprPos: '/0', info: { p: 11 } }, { text: 'Nat' }],
-                          },
-                        },
-                      ],
+                      names: ['n'],
                       type: {
-                        append: [
-                          {
-                            tag: [
-                              { diffStatus: 'wasChanged', subexprPos: '/0', info: { p: 12 } },
-                              { text: 'n + 0' },
-                            ],
-                          },
-                          { text: ' = n' },
-                        ],
+                        tag: [{ subexprPos: '/0', info: { p: 11 } }, { text: 'Nat' }],
                       },
                     },
-                  ];
+                  ],
+                  type: {
+                    append: [
+                      {
+                        tag: [
+                          { diffStatus: 'wasChanged', subexprPos: '/0', info: { p: 12 } },
+                          { text: 'n + 0' },
+                        ],
+                      },
+                      { text: ' = n' },
+                    ],
+                  },
+                },
+              ];
+            }
             serverToClient.write(
               encodeLspMessage({
                 jsonrpc: '2.0',
@@ -143,13 +177,48 @@ export function createProtocolTestLspTransport(tracker?: ProtocolFixtureTracker)
               ],
             }),
           );
+        } else if (msg.method === 'textDocument/definition') {
+          const params = msg.params as
+            | { textDocument?: { uri?: string }; position?: { line?: number; character?: number } }
+            | undefined;
+          const line = params?.position?.line ?? 0;
+          const result =
+            line === 17
+              ? [
+                  {
+                    targetUri: 'file:///toolchain/src/lean/Init/Data/Nat/Basic.lean',
+                    targetRange: {
+                      start: { line: 40, character: 0 },
+                      end: { line: 42, character: 20 },
+                    },
+                    targetSelectionRange: {
+                      start: { line: 40, character: 8 },
+                      end: { line: 40, character: 20 },
+                    },
+                  },
+                ]
+              : [];
+          serverToClient.write(
+            encodeLspMessage({
+              jsonrpc: '2.0',
+              id: msg.id,
+              result,
+            }),
+          );
         } else if (msg.method === 'textDocument/hover') {
+          const params = msg.params as { position?: { line?: number } } | undefined;
+          const isZeroAddLine = params?.position?.line === 17;
           serverToClient.write(
             encodeLspMessage({
               jsonrpc: '2.0',
               id: msg.id,
               result: {
-                contents: { kind: 'markdown', value: '```lean\nNat : Type\n```' },
+                contents: {
+                  kind: 'markdown',
+                  value: isZeroAddLine
+                    ? '```lean\ntheorem Nat.zero_add (n : Nat) : 0 + n = n\n```'
+                    : '```lean\nNat : Type\n```',
+                },
               },
             }),
           );

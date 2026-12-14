@@ -23,6 +23,7 @@ export interface TranslationDictionary {
     close: string;
   };
   connectionStates: {
+    starting: string;
     not_installed: string;
     unavailable: string;
     ready: string;
@@ -184,6 +185,15 @@ export interface TranslationDictionary {
     closedGoalLabel: string;
     openGoalsCount: string;
     treeUnavailable: string;
+    mvarBranchesHeading: string;
+    mvarBranchOpen: string;
+    mvarBranchClosed: string;
+    mvarIdLabel: string;
+    dependenciesHeading: string;
+    noDependencies: string;
+    moduleLabel: string;
+    spawnedLabel: string;
+    closedBranchLabel: string;
   };
   workspaceTrust: {
     modalTitle: string;
@@ -234,7 +244,7 @@ export interface TranslationDictionary {
 export const translations: Record<SupportedLocale, TranslationDictionary> = {
   fr: {
     appName: 'Lean Visual Lab',
-    phaseLabel: 'Phase 2 · Arbre de preuve, symboles & inspection RPC',
+    phaseLabel: 'Phase 3 · Dépendances réelles & arbre par mvarId',
     nav: {
       welcome: 'Accueil',
       workbench: 'Espace de travail',
@@ -255,6 +265,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       close: 'Fermer',
     },
     connectionStates: {
+      starting: 'Démarrage du service…',
       not_installed: 'Service Lean non installé',
       unavailable: 'Service indisponible',
       ready: 'Prêt · Aucune session active',
@@ -436,6 +447,15 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       closedGoalLabel: 'Branche fermée',
       openGoalsCount: 'but(s)',
       treeUnavailable: 'Aucun graphe disponible pour cette chronologie.',
+      mvarBranchesHeading: 'Branches de sous-buts (mvarId / case)',
+      mvarBranchOpen: 'Ouvert',
+      mvarBranchClosed: 'Fermé',
+      mvarIdLabel: 'mvarId',
+      dependenciesHeading: 'Dépendances Lean résolues',
+      noDependencies: 'Aucune dépendance externe résolue sur ces étapes tactiques.',
+      moduleLabel: 'Module',
+      spawnedLabel: 'Créé',
+      closedBranchLabel: 'Résolu',
     },
     workspaceTrust: {
       modalTitle: 'Approbation de confiance du projet (Workspace Trust)',
@@ -498,7 +518,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
   },
   en: {
     appName: 'Lean Visual Lab',
-    phaseLabel: 'Phase 2 · Proof Tree, Symbols & RPC Inspection',
+    phaseLabel: 'Phase 3 · Real Dependencies & mvarId Proof Tree',
     nav: {
       welcome: 'Welcome',
       workbench: 'Workbench',
@@ -519,6 +539,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       close: 'Close',
     },
     connectionStates: {
+      starting: 'Starting service…',
       not_installed: 'Lean not installed',
       unavailable: 'Service unavailable',
       ready: 'Ready · No active session',
@@ -699,6 +720,15 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       closedGoalLabel: 'Closed',
       openGoalsCount: 'goal(s)',
       treeUnavailable: 'No graph structure available for this timeline.',
+      mvarBranchesHeading: 'Subgoal branches (mvarId / case)',
+      mvarBranchOpen: 'Open',
+      mvarBranchClosed: 'Closed',
+      mvarIdLabel: 'mvarId',
+      dependenciesHeading: 'Resolved Lean Dependencies',
+      noDependencies: 'No external dependencies resolved across these tactic steps.',
+      moduleLabel: 'Module',
+      spawnedLabel: 'Spawned',
+      closedBranchLabel: 'Closed',
     },
     workspaceTrust: {
       modalTitle: 'Workspace Trust Approval',

@@ -310,4 +310,163 @@ describe('Lean Visual Lab Web Frontend', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approuver et autoriser Lean' }));
     expect(onApprove).toHaveBeenCalledTimes(1);
   });
+
+  it('shows starting state before /health resolves instead of premature unavailable warning', async () => {
+    let resolveHealth!: (value: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveHealth = resolve;
+          }),
+      ),
+    );
+
+    render(<App />);
+    expect(screen.getAllByText('Démarrage du service…').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Service indisponible')).not.toBeInTheDocument();
+
+    resolveHealth(new Response(JSON.stringify({ status: 'unavailable' }), { status: 503 }));
+    await waitFor(() => {
+      expect(screen.getAllByText('Service indisponible').length).toBeGreaterThan(0);
+    });
+  });
+
+  it('displays mvarId subgoal branches and resolved Lean dependencies in ProofFlowVisualizer', () => {
+    const t = getDictionary('fr');
+    const now = new Date().toISOString();
+    const timelineWithDepsAndBranches = {
+      id: 'tl-phase3',
+      documentUri: 'file:///demo/Basic.lean',
+      documentVersion: 1,
+      theoremName: 'Phase0Demo.zero_add_demo',
+      availability: 'available' as const,
+      origin: 'lean-rpc' as const,
+      capturedAt: now,
+      dependencies: [
+        {
+          id: 'dep-0',
+          name: 'Nat.zero_add',
+          kind: 'theorem' as const,
+          moduleName: 'Init.Data.Nat.Basic',
+          range: { start: { line: 40, character: 0 }, end: { line: 40, character: 12 } },
+          availability: 'available' as const,
+          origin: 'lean-lsp' as const,
+        },
+      ],
+      steps: [
+        {
+          step: {
+            id: 's0',
+            index: 0,
+            range: { start: { line: 17, character: 2 }, end: { line: 17, character: 19 } },
+            tacticSource: 'constructor',
+            goalsBeforeCount: 1,
+            goalsAfterCount: 2,
+            availability: 'available' as const,
+            origin: 'lean-rpc' as const,
+          },
+          snapshot: {
+            id: 'snap-0',
+            documentUri: 'file:///demo/Basic.lean',
+            documentVersion: 1,
+            position: { line: 17, character: 19 },
+            availability: 'available' as const,
+            goals: [
+              {
+                id: 'g-l',
+                mvarId: 'mvar-101',
+                userName: 'left',
+                hypotheses: [],
+                targetTypeText: 'P',
+                rawPrettyText: '⊢ P',
+                origin: 'lean-rpc' as const,
+              },
+              {
+                id: 'g-r',
+                mvarId: 'mvar-102',
+                userName: 'right',
+                hypotheses: [],
+                targetTypeText: 'Q',
+                rawPrettyText: '⊢ Q',
+                origin: 'lean-rpc' as const,
+              },
+            ],
+            termGoalText: null,
+            rawPlainGoal: null,
+            errorMessage: null,
+            origin: 'lean-rpc' as const,
+            capturedAt: now,
+          },
+          diff: { addedHypotheses: [], removedHypotheses: [], goalsBefore: 1, goalsAfter: 2 },
+        },
+      ],
+      graph: {
+        nodes: [
+          {
+            id: 'graph-node-s0',
+            stepIndex: 0,
+            label: 'constructor',
+            line: 17,
+            goalsCount: 2,
+            primaryTargetText: 'P',
+            status: 'branched' as const,
+            addedHypotheses: [],
+            removedHypotheses: [],
+            spawnedGoalKeys: ['mvar-101', 'mvar-102'],
+            origin: 'lean-rpc' as const,
+          },
+        ],
+        edges: [],
+        branches: [
+          {
+            goalKey: 'mvar-101',
+            mvarId: 'mvar-101',
+            userName: 'left',
+            parentGoalKey: null,
+            targetTypeText: 'P',
+            bornAtStepIndex: 0,
+            closedAtStepIndex: null,
+            stepIndices: [0],
+            status: 'open' as const,
+          },
+          {
+            goalKey: 'mvar-102',
+            mvarId: 'mvar-102',
+            userName: 'right',
+            parentGoalKey: null,
+            targetTypeText: 'Q',
+            bornAtStepIndex: 0,
+            closedAtStepIndex: null,
+            stepIndices: [0],
+            status: 'open' as const,
+          },
+        ],
+        maxBranchWidth: 2,
+        origin: 'lean-rpc' as const,
+      },
+    };
+
+    render(
+      <ProofFlowVisualizer
+        timeline={timelineWithDepsAndBranches}
+        leanConnected={true}
+        locale="fr"
+        t={t}
+      />,
+    );
+
+    expect(screen.getByText('Dépendances Lean résolues')).toBeInTheDocument();
+    expect(screen.getByText('Nat.zero_add')).toBeInTheDocument();
+    expect(screen.getByText(/Init\.Data\.Nat\.Basic/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Arbre de preuve' }));
+    expect(screen.getByText('Branches de sous-buts (mvarId / case)')).toBeInTheDocument();
+    expect(screen.getByText('mvarId:mvar-102')).toBeInTheDocument();
+
+    // Clicking the right branch switches the flow goal card to `⊢ Q`
+    fireEvent.click(screen.getByRole('button', { name: /mvarId:mvar-102/i }));
+    expect(screen.getAllByText('Q').length).toBeGreaterThan(0);
+  });
 });

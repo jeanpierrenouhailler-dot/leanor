@@ -32,6 +32,13 @@ import { WorkspaceTrustModal } from './components/WorkspaceTrustModal';
 const STORAGE_LOCALE_KEY = 'lvl.locale';
 const STORAGE_THEME_KEY = 'lvl.theme';
 
+function firstNonWhitespaceCol(content: string, lineIndex: number): number {
+  const lines = content.split('\n');
+  const raw = lines[lineIndex] ?? '';
+  const idx = raw.search(/\S/);
+  return idx >= 0 ? idx : 0;
+}
+
 function collectTimelinePositions(
   content: string,
   fallbackPos: DocumentPosition,
@@ -41,6 +48,7 @@ function collectTimelinePositions(
   const startLine = range ? Math.max(0, range.start.line) : 0;
   const endLine = range ? Math.min(lines.length - 1, range.end.line) : lines.length - 1;
   const positions: Array<{ line: number; character: number }> = [];
+  let insideTacticBlock = !range;
 
   for (let idx = startLine; idx <= endLine && positions.length < 25; idx += 1) {
     const raw = lines[idx] ?? '';
@@ -56,14 +64,20 @@ function collectTimelinePositions(
     ) {
       continue;
     }
-    if (
-      range &&
-      idx === range.start.line &&
-      range.end.line > range.start.line &&
-      !/\bby\b/.test(trimmed)
-    ) {
+
+    if (!insideTacticBlock) {
+      // Skip theorem/lemma signature lines up to `by`. Only include the `by` line
+      // itself if an inline tactic immediately follows `by` on the same line.
+      const byInlineMatch = /\bby\s+(.+)$/.exec(trimmed);
+      if (byInlineMatch && byInlineMatch[1] && !byInlineMatch[1].trim().startsWith('--')) {
+        insideTacticBlock = true;
+        positions.push({ line: idx, character: raw.length });
+      } else if (/(?::=\s*by|^by|\sby)(?:\s*--.*)?$/.test(trimmed)) {
+        insideTacticBlock = true;
+      }
       continue;
     }
+
     positions.push({ line: idx, character: raw.length });
   }
   return positions.length > 0 ? positions : [fallbackPos];
@@ -118,7 +132,7 @@ export function App() {
   const [bridgeAvailable, setBridgeAvailable] = useState(false);
   const [environment, setEnvironment] = useState<LeanEnvironment | null>(null);
   const [checkingEnv, setCheckingEnv] = useState(false);
-  const [connectionState, setConnectionState] = useState<EngineConnectionState>('unavailable');
+  const [connectionState, setConnectionState] = useState<EngineConnectionState>('starting');
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [session, setSession] = useState<LeanSession | null>(null);
 
@@ -183,6 +197,9 @@ export function App() {
     async (bootRetries = 0) => {
       setCheckingEnv(true);
       setConnectionError(null);
+      if (!sessionRef.current && bootRetries > 0) {
+        setConnectionState('starting');
+      }
       try {
         let healthy = await bridge.checkHealth();
         // The desktop shell spawns the bridge asynchronously: give it time to
@@ -215,7 +232,8 @@ export function App() {
   );
 
   useEffect(() => {
-    void refreshEnvironment(10);
+    const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+    void refreshEnvironment(inTauri ? 10 : 0);
   }, [refreshEnvironment]);
 
   // Real-time WebSocket stream for diagnostics, fileProgress, session updates, and sanitized logs
@@ -658,7 +676,11 @@ export function App() {
         decl.selectionRange.start,
         decl.range,
       );
-      const targetPos = positions[0] ?? decl.selectionRange.start;
+      const firstLine = positions[0]?.line;
+      const targetPos =
+        firstLine !== undefined
+          ? { line: firstLine, character: firstNonWhitespaceCol(editorContent, firstLine) }
+          : decl.selectionRange.start;
       setCursorPos(targetPos);
 
       if (!session || !activeDocument) {

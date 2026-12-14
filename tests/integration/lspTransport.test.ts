@@ -99,6 +99,39 @@ describe('LeanBridgeService LSP transport lifecycle (stdio protocol fixture)', (
     expect(timelineRes.timeline.graph?.nodes).toHaveLength(2);
     expect(timelineRes.timeline.graph?.nodes[1]?.status).toBe('closed');
 
+    // Phase 3: test mvarId branching & LSP-resolved dependencies (`rw [Nat.zero_add]` at line 17 of Basic.lean)
+    const phase3Timeline = await service.getProofTimeline(
+      session1.id,
+      'Phase0Demo/Basic.lean',
+      [
+        { line: 14, character: 2, label: 'by' },
+        { line: 15, character: 2, label: 'constructor' },
+        { line: 16, character: 2, label: 'exact hP' },
+        { line: 17, character: 19, label: 'rw [Nat.zero_add]' },
+      ],
+      'Phase0Demo.zero_add_demo',
+    );
+    expect(phase3Timeline.timeline.graph?.branches?.map((b) => b.goalKey)).toEqual([
+      'mvar-conj-root',
+      'mvar-conj-left',
+      'mvar-conj-right',
+    ]);
+    expect(phase3Timeline.timeline.graph?.nodes[1]?.spawnedGoalKeys).toEqual([
+      'mvar-conj-left',
+      'mvar-conj-right',
+    ]);
+    expect(phase3Timeline.timeline.graph?.nodes[2]?.closedGoalKeys).toEqual(['mvar-conj-left']);
+    expect(phase3Timeline.timeline.dependencies).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'Nat.zero_add',
+          kind: 'theorem',
+          moduleName: 'Init.Data.Nat.Basic',
+          origin: 'lean-lsp',
+        }),
+      ]),
+    );
+
     const updated = await service.updateDocument(
       session1.id,
       'Phase0Demo/Basic.lean',

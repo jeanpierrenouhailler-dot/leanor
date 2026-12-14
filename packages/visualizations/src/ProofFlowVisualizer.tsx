@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Link2, Pause, Play, RotateCcw } from 'lucide-react';
 import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
 import { InteractiveMathTree } from '@lvl/math-renderer';
 import {
   createStaticBranchingShowcaseProofTimeline,
   createStaticShowcaseProofTimeline,
   deriveProofGraphFromTimeline,
+  type ProofGoalBranch,
   type ProofTimeline,
   type SubexprPopupInfo,
   type TaggedTextNode,
@@ -46,6 +47,7 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
   >('none');
   const [viewMode, setViewMode] = useState<'timeline' | 'tree'>('timeline');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [selectedGoalKey, setSelectedGoalKey] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
   const hasRealTimeline =
@@ -68,6 +70,7 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
 
   useEffect(() => {
     setActiveIndex(0);
+    setSelectedGoalKey(null);
     setIsPlaying(false);
   }, [activeTimeline?.id]);
 
@@ -89,8 +92,19 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
 
   const handleStepSelect = (idx: number) => {
     setActiveIndex(idx);
+    setSelectedGoalKey(null);
     setIsPlaying(false);
     const chosen = steps[idx];
+    if (chosen && onSelectStepLine) {
+      onSelectStepLine(chosen.step.range.start.line);
+    }
+  };
+
+  const handleBranchSelect = (branch: ProofGoalBranch) => {
+    setActiveIndex(branch.bornAtStepIndex);
+    setSelectedGoalKey(branch.goalKey);
+    setIsPlaying(false);
+    const chosen = steps[branch.bornAtStepIndex];
     if (chosen && onSelectStepLine) {
       onSelectStepLine(chosen.step.range.start.line);
     }
@@ -138,10 +152,20 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
 
   const isStatic = activeTimeline.origin === 'static-example';
   const currentGoals = currentEntry?.snapshot.goals ?? [];
-  const primaryGoal = currentGoals[0] ?? null;
+  const primaryGoal =
+    (selectedGoalKey
+      ? currentGoals.find(
+          (g) =>
+            g.mvarId === selectedGoalKey ||
+            (g.userName ? `case:${g.userName}` === selectedGoalKey : false),
+        )
+      : undefined) ??
+    currentGoals[0] ??
+    null;
   const activeGraph =
     activeTimeline.graph ?? deriveProofGraphFromTimeline(steps, activeTimeline.origin);
   const currentDiff = currentEntry?.diff ?? null;
+  const dependencies = activeTimeline.dependencies ?? [];
 
   return (
     <div className="space-y-4">
@@ -288,7 +312,9 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
         <ProofTreeGraph
           graph={activeGraph}
           activeStepIndex={safeIndex}
+          selectedGoalKey={selectedGoalKey}
           onSelectStep={handleStepSelect}
+          onSelectBranch={handleBranchSelect}
           t={t}
         />
       ) : (
@@ -424,6 +450,54 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
           />
         </div>
       ) : null}
+
+      {/* Resolved Lean Dependencies Section (Phase 3) */}
+      <div
+        className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3 space-y-2"
+        role="region"
+        aria-label={t.visualizer.dependenciesHeading}
+      >
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
+            <Link2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+            <span>{t.visualizer.dependenciesHeading}</span>
+          </span>
+          <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+            {dependencies.length}
+          </span>
+        </div>
+
+        {dependencies.length === 0 ? (
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            {t.visualizer.noDependencies}
+          </p>
+        ) : (
+          <ul className="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800">
+            {dependencies.map((dep) => (
+              <li key={dep.id} className="py-2 flex items-center justify-between gap-3 text-xs">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
+                      {dep.kind}
+                    </span>
+                    <code className="font-mono font-medium text-slate-900 dark:text-slate-100 truncate">
+                      {dep.name}
+                    </code>
+                  </div>
+                  {dep.moduleName ? (
+                    <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                      {t.visualizer.moduleLabel}: {dep.moduleName}
+                    </div>
+                  ) : null}
+                </div>
+                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                  {t.proof.originValues[dep.origin]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 };
