@@ -41,6 +41,7 @@ import { WorkspaceTrustModal } from './components/WorkspaceTrustModal';
 
 const STORAGE_LOCALE_KEY = 'lvl.locale';
 const STORAGE_THEME_KEY = 'lvl.theme';
+const VERIFICATION_WATCHDOG_MS = 3 * 60 * 1000;
 
 function firstNonWhitespaceCol(content: string, lineIndex: number): number {
   const lines = content.split('\n');
@@ -183,6 +184,24 @@ export function App() {
   sessionRef.current = session;
   const environmentRef = useRef<LeanEnvironment | null>(null);
   environmentRef.current = environment;
+  // Bounds the "Vérification Lean en cours" spinner: a wedged LSP must never
+  // leave the UI checking forever (Mathlib imports legitimately take minutes,
+  // so the grace period is generous).
+  const verificationWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearVerificationWatchdog = useCallback(() => {
+    if (verificationWatchdogRef.current) {
+      clearTimeout(verificationWatchdogRef.current);
+      verificationWatchdogRef.current = null;
+    }
+  }, []);
+  const armVerificationWatchdog = useCallback(() => {
+    clearVerificationWatchdog();
+    verificationWatchdogRef.current = setTimeout(() => {
+      verificationWatchdogRef.current = null;
+      setIsFileProcessing(false);
+      setConnectionError(t.verification.timeoutNotice);
+    }, VERIFICATION_WATCHDOG_MS);
+  }, [clearVerificationWatchdog, t]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -289,6 +308,7 @@ export function App() {
           }
           setDiagnostics(payload.diagnostics);
           setIsFileProcessing(false);
+          clearVerificationWatchdog();
           setVerification(
             deriveVerificationResultFromDiagnostics({
               documentUri: currentDoc.uri,
@@ -305,6 +325,9 @@ export function App() {
             return;
           }
           setIsFileProcessing(payload.progress.processing.length > 0);
+          if (payload.progress.processing.length === 0) {
+            clearVerificationWatchdog();
+          }
         },
         onLog: (entry) => {
           setLogs((prev) => {
@@ -322,6 +345,7 @@ export function App() {
           if (updatedSession.state === 'stopped' || updatedSession.state === 'error') {
             setSession(null);
             setIsFileProcessing(false);
+            clearVerificationWatchdog();
             setConnectionState(environmentRef.current?.lean.installed ? 'ready' : 'not_installed');
           } else {
             setSession(updatedSession);
@@ -343,7 +367,7 @@ export function App() {
       cancelled = true;
       disconnect?.();
     };
-  }, [bridge, bridgeAvailable]);
+  }, [bridge, bridgeAvailable, clearVerificationWatchdog]);
 
   const selectFile = useCallback(
     async (proj: Project, relativePath: string, activeSession: LeanSession | null) => {
@@ -353,6 +377,7 @@ export function App() {
       setInspectedSubexpr(null);
       setSubexprUnavailable(false);
       setIsFileProcessing(false);
+      clearVerificationWatchdog();
       try {
         if (activeSession) {
           const res = await bridge.openDocument(activeSession.id, relativePath);
@@ -408,7 +433,7 @@ export function App() {
         setConnectionError(err instanceof Error ? err.message : 'Failed to open file');
       }
     },
-    [bridge, refreshLogs],
+    [bridge, clearVerificationWatchdog, refreshLogs],
   );
 
   const handleOpenDemoProject = useCallback(async () => {
@@ -512,8 +537,9 @@ export function App() {
     setInspectedSubexpr(null);
     setSubexprUnavailable(false);
     setIsFileProcessing(false);
+    clearVerificationWatchdog();
     setVerification(null);
-  }, [bridge, environment, session]);
+  }, [bridge, clearVerificationWatchdog, environment, session]);
 
   const handleRenameProject = useCallback(
     async (newName: string) => {
@@ -662,6 +688,7 @@ export function App() {
       setInspectedSubexpr(null);
       setSubexprUnavailable(false);
       setIsFileProcessing(false);
+      clearVerificationWatchdog();
       setConnectionState(environment?.lean.installed ? 'ready' : 'not_installed');
       if (activeDocument) {
         setVerification(
@@ -676,7 +703,7 @@ export function App() {
       }
       await refreshLogs();
     }
-  }, [activeDocument, bridge, environment, refreshLogs, session]);
+  }, [activeDocument, bridge, clearVerificationWatchdog, environment, refreshLogs, session]);
 
   const syncDocumentContent = useCallback(
     async (content: string) => {
@@ -694,6 +721,7 @@ export function App() {
         setActiveDocument(res.document);
         setDiagnostics(res.diagnostics);
         setVerification(res.verification);
+        armVerificationWatchdog();
         const proof = await bridge.getProofState(
           session.id,
           activeDocument.relativePath,
@@ -714,7 +742,7 @@ export function App() {
         setConnectionError(err instanceof Error ? err.message : 'Failed to sync document');
       }
     },
-    [activeDocument, bridge, cursorPos, refreshLogs, session],
+    [activeDocument, armVerificationWatchdog, bridge, cursorPos, refreshLogs, session],
   );
 
   const handleSyncDocument = useCallback(async () => {

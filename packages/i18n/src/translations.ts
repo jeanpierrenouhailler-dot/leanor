@@ -148,6 +148,7 @@ export interface TranslationDictionary {
     authorityLabel: string;
     authorityLean4: string;
     authorityNone: string;
+    timeoutNotice: string;
   };
   diagnostics: {
     emptyConnected: string;
@@ -527,6 +528,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       authorityLabel: 'Autorité',
       authorityLean4: 'Moteur Lean 4',
       authorityNone: 'Aucune autorité formelle',
+      timeoutNotice:
+        "La vérification Lean n'a pas abouti après 3 minutes (les gros imports Mathlib peuvent être longs, mais le moteur semble bloqué). Consultez les journaux techniques, puis relancez « Synchroniser avec Lean ».",
     },
     diagnostics: {
       emptyConnected: 'Aucun diagnostic remonté par Lean 4 pour la version actuelle du document.',
@@ -1054,7 +1057,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Mode lecture : rendu mathématique du code, clic sur une ligne pour y placer le curseur.',
       edReset: "Restaure le contenu d'origine du fichier du projet démo, en mémoire.",
       edSync:
-        "Envoie le contenu de l'éditeur au vrai serveur Lean : diagnostics, symboles et états de preuve sont recalculés par le compilateur.",
+        "Envoie le contenu de l'éditeur au vrai serveur Lean : diagnostics, symboles et états de preuve sont recalculés par le compilateur. Un import Mathlib peut prendre plusieurs minutes au premier lancement.",
       edVerifBadge:
         "Statut de vérification du document : vert = vérifié par Lean 4, rouge = erreurs. Cliquez pour ouvrir le détail en bas de l'écran.",
       edCursor:
@@ -1273,6 +1276,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       authorityLabel: 'Authority',
       authorityLean4: 'Lean 4 Engine',
       authorityNone: 'No formal authority',
+      timeoutNotice:
+        'Lean verification did not complete within 3 minutes (large Mathlib imports can take a while, but the engine appears stuck). Check the technical logs, then run "Sync with Lean" again.',
     },
     diagnostics: {
       emptyConnected: 'No diagnostics reported by Lean 4 for the current document version.',
@@ -1794,7 +1799,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Reading mode: mathematical rendering of the code; click a line to move the cursor there.',
       edReset: 'Restores the original content of the demo project file, in memory.',
       edSync:
-        'Sends the editor content to the real Lean server: diagnostics, symbols and proof states are recomputed by the compiler.',
+        'Sends the editor content to the real Lean server: diagnostics, symbols and proof states are recomputed by the compiler. A Mathlib import can take several minutes on first run.',
       edVerifBadge:
         'Document verification status: green = verified by Lean 4, red = errors. Click to open the details at the bottom of the screen.',
       edCursor: 'Cursor position (line:column). The proof state is queried at this position.',

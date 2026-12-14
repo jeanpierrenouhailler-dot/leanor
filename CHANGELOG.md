@@ -5,6 +5,10 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le proj
 
 ## [Non publié] — Parcours guidé (aide à la décision façon IDE)
 
+### Corrigé
+
+- **« Vérification Lean en cours » ne tourne plus indéfiniment** : avec un projet Mathlib, le premier `import Mathlib.Tactic` peut élaborer plusieurs minutes et, si le serveur LSP restait bloqué, le bouton d'attente ne s'effaçait jamais. Un garde-fou de 3 minutes armé à chaque « Synchroniser avec Lean » affiche désormais un message clair (FR/EN) — gros imports possiblement longs, moteur vraisemblablement bloqué, invitation à consulter les journaux puis relancer — ; le voyant est effacé dès que Lean publie des diagnostics, dès que la file de traitement se vide, et à chaque déconnexion, fermeture de projet ou changement de fichier. L'infobulle du bouton de synchronisation prévient désormais qu'un import Mathlib peut prendre plusieurs minutes au premier lancement.
+
 ### Modifié
 
 - **Zone « Projet & Fichiers » dynamique** : le panneau liste désormais tous les projets Lean de l'espace de travail utilisateur (`LEAN_WORKSPACE_ROOT`) avec une **recherche live**, clic pour ouvrir un projet, **enregistrement sur disque** du fichier en cours (bouton « Enregistrer », projet utilisateur approuvé uniquement), **renommage** du dossier du projet et **suppression** définitive (confirmations explicites ; le projet de démonstration isolé reste protégé et non destructif ; renommer/supprimer exigent la fermeture de la session Lean et réinitialisent l'approbation de confiance).
