@@ -674,9 +674,34 @@ export function App() {
           ),
           bridge.getProofTimeline(session.id, activeDocument.relativePath, positions, decl.name),
         ]);
-        setProofSnapshot(proof.snapshot);
         setProofTimeline(timelineRes.timeline);
         setVerification(timelineRes.verification);
+        // The declaration line itself carries no Lean goal, and end-of-tactic
+        // positions show the AFTER state (often already closed): to display
+        // the actual goal, query the state before the first tactic (line
+        // start), where Lean reports the goal with its hypotheses.
+        let snapshot = proof.snapshot;
+        let snapshotPos = targetPos;
+        const firstStep = timelineRes.timeline.steps[0]?.step;
+        const hasGoals = snapshot.availability === 'available' && snapshot.goals.length > 0;
+        if (!hasGoals && firstStep) {
+          try {
+            const before = await bridge.getProofState(
+              session.id,
+              activeDocument.relativePath,
+              firstStep.range.start.line,
+              firstStep.range.start.character,
+            );
+            if (before.snapshot.availability === 'available' && before.snapshot.goals.length > 0) {
+              snapshot = before.snapshot;
+              snapshotPos = firstStep.range.start;
+            }
+          } catch {
+            // Keep the initial snapshot if the follow-up query fails.
+          }
+        }
+        setProofSnapshot(snapshot);
+        setCursorPos(snapshotPos);
         await refreshLogs();
       } catch (err) {
         setConnectionError(

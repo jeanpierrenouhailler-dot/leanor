@@ -393,6 +393,8 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, context, t
               <span
                 key={clickPulse}
                 className="absolute -left-4 -top-4 h-9 w-9 rounded-full bg-blue-500/40 animate-ping"
+                // A single pulse: an infinite ping reads as repeated clicking.
+                style={{ animationIterationCount: 1 }}
               />
             ) : null}
             <svg
