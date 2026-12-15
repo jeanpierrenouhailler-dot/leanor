@@ -605,8 +605,18 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
 
   router.post('/ai/explain', async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { language, theoremName, tacticSource, goalText, hypotheses, question, targetId } =
-        req.body ?? {};
+      const {
+        language,
+        theoremName,
+        tacticSource,
+        goalText,
+        hypotheses,
+        codeSnippet,
+        diagnostics,
+        verificationStatus,
+        question,
+        targetId,
+      } = req.body ?? {};
       if (language !== 'fr' && language !== 'en') {
         throw new BridgeSecurityError("language must be 'fr' or 'en'.", 'INVALID_INPUT', 400);
       }
@@ -614,6 +624,8 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
         ['theoremName', theoremName, 200],
         ['tacticSource', tacticSource, 300],
         ['goalText', goalText, 2000],
+        ['codeSnippet', codeSnippet, 2500],
+        ['verificationStatus', verificationStatus, 100],
         ['question', question, 1000],
         ['targetId', targetId, 300],
       ] as const) {
@@ -640,6 +652,18 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
           400,
         );
       }
+      if (
+        diagnostics !== undefined &&
+        (!Array.isArray(diagnostics) ||
+          diagnostics.length > 10 ||
+          diagnostics.some((d) => typeof d !== 'string' || d.length > 400))
+      ) {
+        throw new BridgeSecurityError(
+          'diagnostics must be an array of at most 10 strings of 400 characters.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
       const explanation = await openRouter.explain({
         request: {
           language,
@@ -647,6 +671,9 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
           tacticSource: tacticSource ?? null,
           goalText: goalText ?? null,
           hypotheses: Array.isArray(hypotheses) ? (hypotheses as string[]) : [],
+          codeSnippet: codeSnippet ?? null,
+          diagnostics: Array.isArray(diagnostics) ? (diagnostics as string[]) : [],
+          verificationStatus: verificationStatus ?? null,
           question: question ?? null,
         },
         targetId: typeof targetId === 'string' && targetId ? targetId : 'ai-explain',

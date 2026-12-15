@@ -816,214 +816,217 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           </div>
         </section>
 
-        {/* RIGHT COLUMN: Lean Engine Connection & Proof State / Interactive Flow */}
-        <section
-          aria-label={t.panels.proofInformation}
-          data-tour="proof-state"
-          className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
-        >
-          <PanelHeader
-            title={t.panels.proofInformation}
-            subtitle={t.panels.engineConnection}
-            tip={t.tooltips.psPanel}
-            actions={
-              rightTab === 'flow' ? (
-                <span className="inline-flex items-center gap-1">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={!isLeanConnected || !activeDocument}
-                    onClick={onQueryTimeline}
-                  >
-                    <span>{t.visualizer.extractTimeline}</span>
-                  </Button>
-                  <InfoTip text={t.tooltips.psExtractTimeline} side="bottom" />
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={!isLeanConnected || !activeDocument}
-                    onClick={onQueryProofState}
-                    data-tour="query-proof-state"
-                  >
-                    <span>{t.actions.queryProofState}</span>
-                  </Button>
-                  <InfoTip text={t.tooltips.psQueryState} side="bottom" />
-                </span>
-              )
-            }
-          />
+        {/* RIGHT COLUMN: Collapsible AI Assistant above Proof State / Interactive Flow */}
+        <div className="lg:col-span-4 flex flex-col gap-4">
+          {onExplainWithAi ? (
+            <AiAssistantCard
+              explanation={aiExplanation}
+              isBusy={aiBusy}
+              error={aiError}
+              configured={aiConfigured}
+              modelName={aiModel}
+              defaultOpen={false}
+              onExplain={onExplainWithAi}
+              t={t}
+            />
+          ) : null}
 
-          <div className="p-4 flex-1 flex flex-col space-y-4 overflow-auto">
-            {/* Engine Connection Zone */}
-            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3.5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  {t.panels.engineConnection}
-                  <InfoTip text={t.tooltips.psEngine} />
-                </span>
-                <span className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-                  {isFileProcessing && isLeanConnected
-                    ? fileProgressInfo && fileProgressInfo.totalLines > 0
-                      ? t.verification.checkingProgress
-                          .replace('{line}', String(fileProgressInfo.currentLine))
-                          .replace('{total}', String(fileProgressInfo.totalLines))
-                      : t.verification.checking
-                    : t.connectionStates[connectionState]}
-                </span>
-              </div>
-
-              {connectionError ? (
-                <div className="rounded-md border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs text-red-700 dark:text-red-300">
-                  {connectionError}
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap items-center gap-2">
-                {isLeanConnected ? (
+          <section
+            aria-label={t.panels.proofInformation}
+            data-tour="proof-state"
+            className="flex-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
+          >
+            <PanelHeader
+              title={t.panels.proofInformation}
+              subtitle={t.panels.engineConnection}
+              tip={t.tooltips.psPanel}
+              actions={
+                rightTab === 'flow' ? (
                   <span className="inline-flex items-center gap-1">
                     <Button
                       variant="secondary"
                       size="sm"
-                      disabled={isBusy}
-                      onClick={onDisconnectLean}
+                      disabled={!isLeanConnected || !activeDocument}
+                      onClick={onQueryTimeline}
                     >
-                      <Square className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t.actions.disconnectLean}</span>
+                      <span>{t.visualizer.extractTimeline}</span>
                     </Button>
-                    <InfoTip text={t.tooltips.psDisconnect} side="bottom" />
+                    <InfoTip text={t.tooltips.psExtractTimeline} side="bottom" />
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1">
-                    <Button variant="primary" size="sm" disabled={isBusy} onClick={onConnectLean}>
-                      <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t.actions.connectLean}</span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={!isLeanConnected || !activeDocument}
+                      onClick={onQueryProofState}
+                      data-tour="query-proof-state"
+                    >
+                      <span>{t.actions.queryProofState}</span>
                     </Button>
-                    <InfoTip text={t.tooltips.psConnect} side="bottom" />
+                    <InfoTip text={t.tooltips.psQueryState} side="bottom" />
                   </span>
-                )}
-                <span className="inline-flex items-center gap-1">
-                  <Button variant="ghost" size="sm" onClick={onRefreshEnvironment}>
-                    <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{t.actions.recheckEnvironment}</span>
-                  </Button>
-                  <InfoTip text={t.tooltips.psRefreshEnv} side="bottom" />
-                </span>
-              </div>
-            </div>
+                )
+              }
+            />
 
-            {/* Proof State vs Interactive Flow Switcher + Progressive Disclosure Selector */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+            <div className="p-4 flex-1 flex flex-col space-y-4 overflow-auto">
+              {/* Engine Connection Zone */}
+              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    {t.panels.engineConnection}
+                    <InfoTip text={t.tooltips.psEngine} />
+                  </span>
+                  <span className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                    {isFileProcessing && isLeanConnected
+                      ? fileProgressInfo && fileProgressInfo.totalLines > 0
+                        ? t.verification.checkingProgress
+                            .replace('{line}', String(fileProgressInfo.currentLine))
+                            .replace('{total}', String(fileProgressInfo.totalLines))
+                        : t.verification.checking
+                      : t.connectionStates[connectionState]}
+                  </span>
+                </div>
+
+                {connectionError ? (
+                  <div className="rounded-md border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+                    {connectionError}
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {isLeanConnected ? (
+                    <span className="inline-flex items-center gap-1">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={onDisconnectLean}
+                      >
+                        <Square className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t.actions.disconnectLean}</span>
+                      </Button>
+                      <InfoTip text={t.tooltips.psDisconnect} side="bottom" />
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1">
+                      <Button variant="primary" size="sm" disabled={isBusy} onClick={onConnectLean}>
+                        <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t.actions.connectLean}</span>
+                      </Button>
+                      <InfoTip text={t.tooltips.psConnect} side="bottom" />
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1">
+                    <Button variant="ghost" size="sm" onClick={onRefreshEnvironment}>
+                      <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t.actions.recheckEnvironment}</span>
+                    </Button>
+                    <InfoTip text={t.tooltips.psRefreshEnv} side="bottom" />
+                  </span>
+                </div>
+              </div>
+
+              {/* Proof State vs Interactive Flow Switcher + Progressive Disclosure Selector */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <div
+                    role="tablist"
+                    aria-label={t.panels.proofInformation}
+                    data-tour="proof-graph"
+                    className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={rightTab === 'state'}
+                      onClick={() => setRightTab('state')}
+                      className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                        rightTab === 'state'
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                      }`}
+                    >
+                      {t.visualizer.stateTabLabel}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={rightTab === 'flow'}
+                      onClick={() => setRightTab('flow')}
+                      className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                        rightTab === 'flow'
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                      }`}
+                    >
+                      {t.visualizer.tabLabel}
+                    </button>
+                  </div>
+                  <InfoTip
+                    text={rightTab === 'state' ? t.tooltips.psTabState : t.tooltips.psTabFlow}
+                    side="bottom"
+                  />
+                </div>
+
                 <div
-                  role="tablist"
-                  aria-label={t.panels.proofInformation}
-                  data-tour="proof-graph"
+                  role="group"
+                  aria-label={t.proof.disclosureLabel}
                   className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                 >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={rightTab === 'state'}
-                    onClick={() => setRightTab('state')}
-                    className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                      rightTab === 'state'
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                    }`}
-                  >
-                    {t.visualizer.stateTabLabel}
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={rightTab === 'flow'}
-                    onClick={() => setRightTab('flow')}
-                    className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                      rightTab === 'flow'
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                    }`}
-                  >
-                    {t.visualizer.tabLabel}
-                  </button>
+                  {(['discovery', 'intermediate', 'expert'] as const).map((level) => (
+                    <button
+                      key={level}
+                      type="button"
+                      aria-pressed={disclosureLevel === level}
+                      onClick={() => handleChangeDisclosureLevel(level)}
+                      className={`px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                        disclosureLevel === level
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                      }`}
+                    >
+                      {t.proof.disclosureLevels[level]}
+                    </button>
+                  ))}
                 </div>
-                <InfoTip
-                  text={rightTab === 'state' ? t.tooltips.psTabState : t.tooltips.psTabFlow}
-                  side="bottom"
+              </div>
+
+              {rightTab === 'state' ? (
+                <ProofStateView
+                  snapshot={proofSnapshot}
+                  leanConnected={isLeanConnected}
+                  staticExplanation={staticExplanation}
+                  onInspectSubexpr={onInspectSubexpr}
+                  inspectedSubexpr={inspectedSubexpr}
+                  isInspectingSubexpr={isInspectingSubexpr}
+                  subexprUnavailable={subexprUnavailable}
+                  subexprStale={subexprStale}
+                  onClearSubexpr={onClearSubexpr}
+                  disclosureLevel={disclosureLevel}
+                  t={t}
                 />
-              </div>
-
-              <div
-                role="group"
-                aria-label={t.proof.disclosureLabel}
-                className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-              >
-                {(['discovery', 'intermediate', 'expert'] as const).map((level) => (
-                  <button
-                    key={level}
-                    type="button"
-                    aria-pressed={disclosureLevel === level}
-                    onClick={() => handleChangeDisclosureLevel(level)}
-                    className={`px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                      disclosureLevel === level
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                    }`}
-                  >
-                    {t.proof.disclosureLevels[level]}
-                  </button>
-                ))}
-              </div>
+              ) : (
+                <ProofFlowVisualizer
+                  timeline={proofTimeline}
+                  leanConnected={isLeanConnected}
+                  locale={locale}
+                  onSelectStepRange={(range) => handleSelectStepRange(range)}
+                  onQueryTimeline={onQueryTimeline}
+                  onInspectSubexpr={onInspectSubexpr}
+                  inspectedSubexpr={inspectedSubexpr}
+                  isInspectingSubexpr={isInspectingSubexpr}
+                  subexprUnavailable={subexprUnavailable}
+                  subexprStale={subexprStale}
+                  onClearSubexpr={onClearSubexpr}
+                  disclosureLevel={disclosureLevel}
+                  t={t}
+                />
+              )}
             </div>
-
-            {rightTab === 'state' ? (
-              <ProofStateView
-                snapshot={proofSnapshot}
-                leanConnected={isLeanConnected}
-                staticExplanation={staticExplanation}
-                onInspectSubexpr={onInspectSubexpr}
-                inspectedSubexpr={inspectedSubexpr}
-                isInspectingSubexpr={isInspectingSubexpr}
-                subexprUnavailable={subexprUnavailable}
-                subexprStale={subexprStale}
-                onClearSubexpr={onClearSubexpr}
-                disclosureLevel={disclosureLevel}
-                t={t}
-              />
-            ) : (
-              <ProofFlowVisualizer
-                timeline={proofTimeline}
-                leanConnected={isLeanConnected}
-                locale={locale}
-                onSelectStepRange={(range) => handleSelectStepRange(range)}
-                onQueryTimeline={onQueryTimeline}
-                onInspectSubexpr={onInspectSubexpr}
-                inspectedSubexpr={inspectedSubexpr}
-                isInspectingSubexpr={isInspectingSubexpr}
-                subexprUnavailable={subexprUnavailable}
-                subexprStale={subexprStale}
-                onClearSubexpr={onClearSubexpr}
-                disclosureLevel={disclosureLevel}
-                t={t}
-              />
-            )}
-
-            {onExplainWithAi ? (
-              <AiAssistantCard
-                explanation={aiExplanation}
-                isBusy={aiBusy}
-                error={aiError}
-                configured={aiConfigured}
-                modelName={aiModel}
-                onExplain={onExplainWithAi}
-                t={t}
-              />
-            ) : null}
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
 
       {/* BOTTOM ZONE: Diagnostics, Verification Result & Technical Logs */}

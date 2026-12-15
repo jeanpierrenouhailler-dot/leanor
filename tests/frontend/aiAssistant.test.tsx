@@ -3,7 +3,12 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getDictionary } from '@lvl/i18n';
-import { createAiSuggestionExplanation, type Explanation } from '@lvl/proof-model';
+import {
+  createAiSuggestionExplanation,
+  deriveVerificationResultFromDiagnostics,
+  type Explanation,
+} from '@lvl/proof-model';
+import { extractAiProofContext } from '../../apps/web/src/aiContext';
 import { AiAssistantCard } from '../../apps/web/src/components/AiAssistantCard';
 import { SettingsModal } from '../../apps/web/src/components/SettingsModal';
 import type { AiStatusResponse } from '../../apps/web/src/bridgeClient';
@@ -153,5 +158,118 @@ describe('AI assistant UI (OpenRouter free models)', () => {
     );
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports collapsing/expanding details and auto-opens when Explain is clicked', () => {
+    const onExplain = vi.fn();
+    render(
+      <AiAssistantCard
+        explanation={null}
+        isBusy={false}
+        error={null}
+        configured
+        modelName="nvidia/nemotron:free"
+        defaultOpen={false}
+        onExplain={onExplain}
+        t={t}
+      />,
+    );
+
+    const toggle = screen.getByRole('button', {
+      name: (name) => name.includes(t.ai.panelTitle),
+    });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(t.ai.empty)).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(t.ai.empty)).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: t.ai.explainButton }));
+    expect(onExplain).toHaveBeenCalledTimes(1);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('extracts focal Mathlib example and #check diagnostics instead of import boilerplate when cursor is on line 1', () => {
+    const editorContent = [
+      'import Mathlib',
+      'import Mathlib.Tactic',
+      '',
+      'namespace MathlibDemo',
+      '',
+      'end MathlibDemo',
+      '',
+      '-- Mathlib : mul_assoc',
+      '#check @mul_assoc',
+      'example : (2 : ℕ) * 3 * 4 = 2 * (3 * 4) := mul_assoc 2 3 4',
+    ].join('\n');
+
+    const ctx = extractAiProofContext({
+      language: 'fr',
+      editorContent,
+      cursorLine: 0,
+      proofSnapshot: {
+        id: 'snap-0',
+        documentUri: 'file:///MathlibDemo.lean',
+        documentVersion: 2,
+        position: { line: 0, character: 0 },
+        availability: 'available',
+        goals: [],
+        termGoalText: null,
+        rawPlainGoal: null,
+        errorMessage: null,
+        origin: 'lean-lsp',
+        capturedAt: new Date().toISOString(),
+      },
+      declarations: [],
+      selectedDeclarationId: null,
+      diagnostics: [
+        {
+          id: 'diag-1',
+          documentUri: 'file:///MathlibDemo.lean',
+          documentVersion: 2,
+          range: { start: { line: 8, character: 0 }, end: { line: 8, character: 17 } },
+          severity: 'information',
+          source: 'Lean 4',
+          code: null,
+          message:
+            '@mul_assoc : ∀ {G : Type u_1} [inst : Semigroup G] (a b c : G), a * b * c = a * (b * c)',
+          origin: 'lean-lsp',
+          receivedAt: new Date().toISOString(),
+        },
+      ],
+      verification: deriveVerificationResultFromDiagnostics({
+        documentUri: 'file:///MathlibDemo.lean',
+        documentVersion: 2,
+        diagnostics: [
+          {
+            id: 'diag-1',
+            documentUri: 'file:///MathlibDemo.lean',
+            documentVersion: 2,
+            range: { start: { line: 8, character: 0 }, end: { line: 8, character: 17 } },
+            severity: 'information',
+            source: 'Lean 4',
+            code: null,
+            message:
+              '@mul_assoc : ∀ {G : Type u_1} [inst : Semigroup G] (a b c : G), a * b * c = a * (b * c)',
+            origin: 'lean-lsp',
+            receivedAt: new Date().toISOString(),
+          },
+        ],
+        leanConnected: true,
+        hasReceivedLspDiagnostics: true,
+      }),
+    });
+
+    expect(ctx.theoremName).toBe('mul_assoc');
+    expect(ctx.tacticSource).toBe('example : (2 : ℕ) * 3 * 4 = 2 * (3 * 4) := mul_assoc 2 3 4');
+    expect(ctx.codeSnippet).toContain('#check @mul_assoc');
+    expect(ctx.codeSnippet).toContain('mul_assoc 2 3 4');
+    expect(ctx.codeSnippet).not.toContain('import Mathlib');
+    expect(ctx.diagnostics?.[0]).toContain('@mul_assoc :');
+    expect(ctx.verificationStatus).toContain('verified_by_lean');
   });
 });

@@ -229,6 +229,9 @@ export interface TranslationDictionary {
     modelLabel: string;
     transmittedFieldsLabel: string;
     transmittedFieldsValue: string;
+    expandHint: string;
+    collapseHint: string;
+    readyBadge: string;
   };
   visualizer: {
     tabLabel: string;
@@ -652,7 +655,11 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       empty: 'Aucune explication IA demandée pour l’instant.',
       modelLabel: 'Modèle',
       transmittedFieldsLabel: 'Données transmises à OpenRouter',
-      transmittedFieldsValue: 'nom du théorème, ligne tactique, but, hypothèses (max 10), langue',
+      transmittedFieldsValue:
+        'nom du théorème, extrait Lean ciblé, ligne courante, but, hypothèses (max 10), diagnostics Lean (max 5), statut de vérification, langue',
+      expandHint: 'Ouvrir pour voir le détail et l’explication IA',
+      collapseHint: 'Replier l’assistant IA',
+      readyBadge: 'Explication prête',
     },
     visualizer: {
       tabLabel: 'Graphe de preuve',
@@ -1435,7 +1442,11 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       empty: 'No AI explanation requested yet.',
       modelLabel: 'Model',
       transmittedFieldsLabel: 'Data sent to OpenRouter',
-      transmittedFieldsValue: 'theorem name, tactic line, goal, hypotheses (up to 10), language',
+      transmittedFieldsValue:
+        'theorem name, focused Lean snippet, current line, goal, hypotheses (up to 10), Lean diagnostics (up to 5), verification status, language',
+      expandHint: 'Open to view details and AI explanation',
+      collapseHint: 'Collapse AI assistant',
+      readyBadge: 'Explanation ready',
     },
     visualizer: {
       tabLabel: 'Proof Flow',

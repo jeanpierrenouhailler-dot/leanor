@@ -50,6 +50,9 @@ export interface AiExplainRequest {
   tacticSource: string | null;
   goalText: string | null;
   hypotheses: string[];
+  codeSnippet?: string | null;
+  diagnostics?: string[];
+  verificationStatus?: string | null;
   question?: string | null;
   targetId?: string | null;
 }

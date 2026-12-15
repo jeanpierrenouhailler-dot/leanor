@@ -27,6 +27,7 @@ import {
   type AiStatusResponse,
   type MathlibStatusResponse,
 } from './bridgeClient';
+import { extractAiProofContext } from './aiContext';
 import { SettingsModal } from './components/SettingsModal';
 import { GuidedWorkflow, type GuidedWorkflowContext } from './components/GuidedWorkflow';
 import { OnboardingTour } from './components/OnboardingTour';
@@ -1296,34 +1297,24 @@ export function App() {
   );
 
   const handleExplainWithAi = useCallback(async () => {
-    if (!proofSnapshot || aiBusy) {
+    if ((!proofSnapshot && !activeDocument) || aiBusy) {
       return;
     }
     setAiBusy(true);
     setAiError(null);
     setAiExplanation(null);
     try {
-      const goalText =
-        proofSnapshot.goals
-          .map((g) => g.targetTypeText)
-          .join(' ; ')
-          .slice(0, 1500) || null;
-      const hypotheses =
-        proofSnapshot.goals[0]?.hypotheses
-          .slice(0, 10)
-          .map((h) => `${h.names.join(' ')} : ${h.typeText}`.slice(0, 300)) ?? [];
-      const tacticSource =
-        (editorContent.split('\n')[cursorPos.line] ?? '').trim().slice(0, 300) || null;
-      const theoremName = declarations.find((d) => d.id === selectedDeclarationId)?.name ?? null;
-      const explanation = await bridge.explainWithAi({
+      const request = extractAiProofContext({
         language: locale,
-        theoremName,
-        tacticSource,
-        goalText,
-        hypotheses,
-        question: null,
-        targetId: proofSnapshot.id,
+        editorContent,
+        cursorLine: cursorPos.line,
+        proofSnapshot,
+        declarations,
+        selectedDeclarationId,
+        diagnostics,
+        verification,
       });
+      const explanation = await bridge.explainWithAi(request);
       setAiExplanation(explanation);
     } catch (err) {
       setAiError(err instanceof Error ? err.message : 'AI request failed');
@@ -1331,14 +1322,17 @@ export function App() {
       setAiBusy(false);
     }
   }, [
+    activeDocument,
     aiBusy,
     bridge,
     cursorPos.line,
     declarations,
+    diagnostics,
     editorContent,
     locale,
     proofSnapshot,
     selectedDeclarationId,
+    verification,
   ]);
 
   return (

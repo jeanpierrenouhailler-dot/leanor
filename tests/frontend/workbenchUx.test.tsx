@@ -170,8 +170,18 @@ describe('UX progressive disclosure, stale subexpr notice, and Mathlib library s
         onRefreshEnvironment={() => {}}
         onQueryProofState={() => {}}
         onQueryTimeline={() => {}}
+        onExplainWithAi={() => {}}
       />,
     );
+
+    const aiRegion = screen.getByRole('region', { name: t.ai.panelTitle });
+    const proofRegion = screen.getByRole('region', { name: t.panels.proofInformation });
+    expect(
+      Boolean(aiRegion.compareDocumentPosition(proofRegion) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      screen.getByRole('button', { name: (name) => name.includes(t.ai.panelTitle) }),
+    ).toHaveAttribute('aria-expanded', 'false');
 
     for (const level of ['discovery', 'intermediate', 'expert'] as const) {
       fireEvent.click(screen.getByRole('button', { name: t.proof.disclosureLevels[level] }));

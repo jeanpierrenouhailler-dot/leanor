@@ -65,23 +65,39 @@ describe('OpenRouter free-model AI assistant (bridge)', () => {
     expect(extractChatCompletionContent(null)).toBeNull();
   });
 
-  it('builds bilingual explanation messages that never claim formal authority', () => {
+  it('builds bilingual explanation messages that never claim formal authority and focus on goal, proof, and result', () => {
     for (const language of ['fr', 'en'] as const) {
       const messages = buildAiExplanationMessages({
         language,
-        theoremName: 'and_intro_demo',
-        tacticSource: 'constructor',
+        theoremName: 'mul_assoc',
+        tacticSource: 'example : (2 : ℕ) * 3 * 4 = 2 * (3 * 4) := mul_assoc 2 3 4',
         goalText: 'P ∧ Q',
         hypotheses: ['hP : P', 'hQ : Q'],
+        codeSnippet:
+          '-- Mathlib : mul_assoc\n#check @mul_assoc\nexample : (2 : ℕ) * 3 * 4 = 2 * (3 * 4) := mul_assoc 2 3 4',
+        diagnostics: [
+          '[information L9] @mul_assoc : ∀ {G : Type u_1} [inst : Semigroup G] (a b c : G), a * b * c = a * (b * c)',
+        ],
+        verificationStatus: 'verified_by_lean (errors: 0, warnings: 0)',
         question: 'Pourquoi deux buts ?',
       });
       expect(messages).toHaveLength(2);
       expect(messages[0]?.role).toBe('system');
       expect(messages[0]?.content).toContain('NEVER claim to verify or confirm');
       expect(messages[0]?.content).toContain(language === 'fr' ? 'français' : 'English');
-      expect(messages[1]?.content).toContain('Theorem: and_intro_demo');
+      expect(messages[0]?.content).toContain(
+        language === 'fr' ? "Ce que l'on essaie de prouver" : 'What we are trying to prove',
+      );
+      expect(messages[0]?.content).toContain(language === 'fr' ? 'La preuve :' : 'The proof:');
+      expect(messages[0]?.content).toContain(language === 'fr' ? 'Le résultat :' : 'The result:');
+      expect(messages[1]?.content).toContain('Theorem: mul_assoc');
+      expect(messages[1]?.content).toContain('Focused Lean code:');
+      expect(messages[1]?.content).toContain('#check @mul_assoc');
       expect(messages[1]?.content).toContain('Goal reported by Lean 4: P ∧ Q');
       expect(messages[1]?.content).toContain('hP : P');
+      expect(messages[1]?.content).toContain('Lean diagnostics:');
+      expect(messages[1]?.content).toContain('Semigroup G');
+      expect(messages[1]?.content).toContain('Lean verification status: verified_by_lean');
       expect(messages[1]?.content).toContain('Pourquoi deux buts ?');
     }
   });
