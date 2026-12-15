@@ -1,7 +1,7 @@
 # Rapport de session — Interface, garde-fous et parcours guidé
 
 **Date :** 15 décembre 2026
-**Commits couverts :** `a862a78` → `77e232f` (5 commits, tous poussés sur `origin/main`)
+**Commits couverts :** `a862a78` → `45e65d7` (7 commits, tous poussés sur `origin/main` ; `5d5b725` — amélioration du parsing de la frise — est d'un autre auteur, rebasé dans la série)
 **Auteur :** Mistral Vibe (session agent), à la demande de l'utilisateur
 **Public visé :** agent reprenant le projet (cloud ou local) — ce document récapitule tout ce qui a été fait, pourquoi, comment le vérifier et ce qu'il reste à savoir.
 
@@ -71,6 +71,28 @@ Correction de régression importante (à retenir) :
 - Zone « Service Lean » de l'atelier : les trois lignes `lean:`/`lake:`/`elan:` sont supprimées ; la prop `environment` a été retirée de `WorkbenchViewProps` (l'import `LeanEnvironment` aussi) — les composants appelants ont été mis à jour.
 - Paramètres → « État du système » (`SettingsModal.tsx`) : nouvelle prop optionnelle `project?: Project | null` (passée depuis `App.tsx`) qui ajoute la chaîne d'outils et le statut Mathlib du projet ouvert aux versions outils déjà affichées.
 
+### 2.6 `45e65d7` — Récupération quand le worker Lean perd le fichier (la vraie cause du spinner)
+
+**Contexte.** Après le garde-fou de 2.4, l'utilisateur a reproduit un blocage réel : changement de projet puis « Synchroniser avec Lean » → « Vérification Lean en cours » sans jamais de résultat, alors que le fichier était trivial et répondait en ~2 s avant.
+
+**Enquête (reproduction E2E via l'API bridge + observation WS et `/proc`).**
+- Serveur Lean vivant, Mathlib chargé (1,25 Go RSS) mais **endormi** : rien à élaborer, **zéro événement** `fileProgress`/`diagnostics` diffusé pendant 2 minutes d'écoute WS.
+- Les journaux du bridge montraient l'indice clé à 08:41:18, ~11 s après le démarrage de la nouvelle session : `LSP error -32801: Cannot process request to closed file 'file://~/…/MathlibDemo.lean'`.
+- Repro clean en session isolée : ouverture → info « ⚠ [6665/6665] Ran setup-file » (Lake prépare les imports) → diagnostics en ~2 s. Le chemin sain n'a jamais été cassé.
+
+**Cause racine.** Le worker Lean LSP **redémarre quand Lake reconstruit les imports du fichier** (typique au premier `import Mathlib.Tactic`) et **oublie tous les fichiers ouverts**. Le `textDocument/didChange` de la synchronisation vers un fichier perdu est **ignoré en silence** (c'est une notification, pas une requête) : aucun diagnostic ne sort jamais, et re-synchroniser ne sert à rien — l'utilisateur était dans une impasse, le garde-fou ne faisait que cacher le symptôme.
+
+**Correctif (`services/lean-bridge/src/lspClient.ts` + `bridgeService.ts`).**
+- `LspClient` suit désormais les URI ouverts (`openDocumentUris`) et l'horodatage du dernier `$/lean/fileProgress` par URI (`fileProgressAtByUri`).
+- `updateDocument` : si une mise à jour ne produit **aucune activité LSP** (ni diagnostics, ni fileProgress) après le `didChange` + 2,5 s d'attente, le bridge **rouvre le document** (`didOpen` avec le contenu courant) pour ré-enregistrer le fichier et relancer l'élaboration, puis attend à nouveau ; un avertissement est journalisé.
+- Si l'URI n'est pas connu comme ouvert, `updateDocument` envoie directement un `didOpen` au lieu d'un `didChange` inutile.
+- `getProofInformation` (interrogation de l'état de preuve) : si la requête échoue avec l'erreur `-32801` / « closed file », le bridge rouvre le document et retente une fois au lieu d'abandonner.
+- **Vérifié** : lint, 60 tests frontend + 26 unit + 14 security, builds web + bridge, repro E2E sain (open → setup → sync → diagnostics OK) après redéploiement ; l'utilisateur a confirmé que tout fonctionne (« Vérifié par Lean 4 (0 erreur) » sur mathlib-demo).
+
+### 2.7 `5d5b725` — (autre auteur, présent dans la série)
+
+Amélioration du parsing de la frise de preuve et passage du bridge en phase 3 ; rebasé sans conflit.
+
 ---
 
 ## 3. État des tests et vérifications
@@ -100,6 +122,7 @@ Deux tests frontend ont été ajustés (`tests/frontend/fileKinds.test.tsx`, `te
 - **Port du bridge :** `43120` ; santé : `GET /api/bridge/health`. Les endpoints exigeant le jeton demandent le **bootstrap token** et l'origine `http://tauri.localhost`.
 - **Limite de sessions :** `maxConcurrentSessions: 2` — si des sessions de test sont oubliées, erreur `SESSION_LIMIT_REACHED` ; les arrêter via `POST /sessions/stop`.
 - **Diagnostics :** `POST /diagnostics` avec `sessionId` + `relativePath` optionnels ; `getDiagnostics()` sans chemin retourne tout le store (fichiers vides = fichier propre, c'est normal).
+- **Comportement LSP à connaître :** le worker Lean redémarre quand Lake reconstruit les imports d'un fichier (premier `import Mathlib.Tactic`) et oublie les fichiers ouverts. Symptôme historique : `-32801 Cannot process request to closed file` + absence totale d'événements WS. Le bridge rouvre désormais le fichier automatiquement (voir 2.6) — ne retirez pas cette récupération.
 - **Mathlib rc2 :** les oleans existent (`mathlib-demo/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib/Tactic.olean`) ; l'élaboration du premier import est réellement longue — le spinner restant quelques minutes n'est pas un bug, le garde-fou ne parle qu'après 3 min.
 - **Lancement desktop (requis, sinon crash Wayland) :**
   ```
@@ -112,6 +135,7 @@ Deux tests frontend ont été ajustés (`tests/frontend/fileKinds.test.tsx`, `te
 
 ## 5. Limites connues / suites possibles
 
-- Le garde-fou est un filet : si l'import Mathlib prend légitimement plus de 3 min (machine lente, cache froid), le message s'affiche quand même — l'utilisateur peut relancer la synchronisation, rien n'est cassé. Une amélioration possible serait d'écouter un signal de progrès LSP granulaire (`$/lean/fileProgress` avec pourcentage) pour distinguer « travaille » de « bloqué ».
+- Le garde-fou est un filet : si l'import Mathlib prend légitimement plus de 3 min (machine lente, cache froid), le message s'affiche quand même — l'utilisateur peut relancer la synchronisation, et depuis le fix 2.6 cette relance se récupère réellement. Une amélioration possible serait d'écouter un signal de progrès LSP granulaire pour distinguer « travaille » de « bloqué ».
+- La récupération « fichier perdu » se déclenche sur absence totale d'activité LSP après un update (2,5 s) ; elle ne couvre pas (encore) `getDocumentSymbols` et `getProofTimeline`, dont les échecs -32801 restent silencieux (contour degénéré) — une généralisation du helper `isClosedFileError` est possible.
 - La recherche de projets scanne `LEAN_WORKSPACE_ROOT` à plat ; un projet niché dans un sous-dossier profond n'apparaît pas.
 - `window.prompt`/`window.confirm` sont encore utilisés pour renommer/supprimer un projet (fonctionnel, mais une modale dédiée serait plus cohérente avec le reste de l'UI).
