@@ -479,11 +479,28 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
 
     rec.documents.set(relativePath, document);
     rec.session.lastActivityAt = document.updatedAt;
+    const activityBefore = rec.client.getLastFileProgressAt(document.uri);
     rec.client.updateDocument(document.uri, content, version);
-    const diagnostics = await rec.client.waitForDiagnostics(document.uri, 2500);
+    let diagnostics = await rec.client.waitForDiagnostics(document.uri, 2500);
+    if (
+      !rec.client.hasReceivedDiagnosticsFor(document.uri) &&
+      rec.client.getLastFileProgressAt(document.uri) <= activityBefore
+    ) {
+      // The LSP worker lost the file (it restarts when Lake rebuilds the
+      // imports, e.g. the first Mathlib import): the didChange above was
+      // silently ignored, and without recovery every later sync would hang
+      // the UI. Re-open the file to re-register and re-elaborate it.
+      this.appendLog(
+        'warn',
+        'lsp',
+        `No LSP activity for ${relativePath} after update — the worker likely dropped the file; re-opening it to recover.`,
+      );
+      rec.client.openDocument(document.uri, content, version);
+      diagnostics = await rec.client.waitForDiagnostics(document.uri, 2500);
+    }
     const verification = deriveVerificationResultFromDiagnostics({
       documentUri: document.uri,
-      documentVersion: document.version,
+      documentVersion: version,
       diagnostics,
       leanConnected: true,
       hasReceivedLspDiagnostics: rec.client.hasReceivedDiagnosticsFor(document.uri),
@@ -573,7 +590,13 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       return { snapshot, verification };
     }
 
-    const snapshot = await rec.client.getProofSnapshot(doc.uri, doc.version, line, character);
+    const snapshot = await this.getProofSnapshotWithRecovery(
+      rec,
+      relativePath,
+      doc,
+      line,
+      character,
+    );
     const diagnostics = rec.client.getDiagnostics(doc.uri);
     const verification = deriveVerificationResultFromDiagnostics({
       documentUri: doc.uri,
@@ -583,6 +606,42 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       hasReceivedLspDiagnostics: rec.client.hasReceivedDiagnosticsFor(doc.uri),
     });
     return { snapshot, verification };
+  }
+
+  /**
+   * The Lean LSP worker restarts when Lake rebuilds the file's imports (typical
+   * on the first Mathlib import) and forgets every open file: subsequent
+   * requests fail with -32801 "Cannot process request to closed file". Detect
+   * that case, re-open the document (which re-registers and re-elaborates it)
+   * and retry the proof-state query once instead of leaving the file lost.
+   */
+  private async getProofSnapshotWithRecovery(
+    rec: { client: LeanLspClient },
+    relativePath: string,
+    doc: Document,
+    line: number,
+    character: number,
+  ): Promise<ProofSnapshot> {
+    try {
+      return await rec.client.getProofSnapshot(doc.uri, doc.version, line, character);
+    } catch (err) {
+      if (!LocalLeanBridgeService.isClosedFileError(err)) {
+        throw err;
+      }
+      this.appendLog(
+        'warn',
+        'lsp',
+        `LSP reported ${relativePath} as closed (worker restart) — re-opening the document to recover.`,
+      );
+      rec.client.openDocument(doc.uri, doc.content, doc.version);
+      await rec.client.waitForDiagnostics(doc.uri, 1500);
+      return rec.client.getProofSnapshot(doc.uri, doc.version, line, character);
+    }
+  }
+
+  private static isClosedFileError(err: unknown): boolean {
+    const message = err instanceof Error ? err.message : String(err);
+    return message.includes('-32801') || message.includes('closed file');
   }
 
   public async getProofTimeline(

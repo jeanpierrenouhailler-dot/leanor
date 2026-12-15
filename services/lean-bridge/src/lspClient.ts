@@ -98,6 +98,8 @@ export class LeanLspClient extends EventEmitter {
   private readonly diagnosticsByUri = new Map<string, Diagnostic[]>();
   private readonly diagnosticVersionsByUri = new Map<string, number | null>();
   private readonly fileProgressDoneByUri = new Set<string>();
+  private readonly fileProgressAtByUri = new Map<string, number>();
+  private readonly openDocumentUris = new Set<string>();
   private readonly rpcSessionByUri = new Map<string, string>();
   private readonly rpcKeepAliveTimers = new Map<string, NodeJS.Timeout>();
   private transport: LspTransport | null = null;
@@ -221,6 +223,7 @@ export class LeanLspClient extends EventEmitter {
   public openDocument(uri: string, text: string, version = 1): void {
     this.diagnosticVersionsByUri.delete(uri);
     this.fileProgressDoneByUri.delete(uri);
+    this.openDocumentUris.add(uri);
     this.sendNotification('textDocument/didOpen', {
       textDocument: {
         uri,
@@ -234,6 +237,13 @@ export class LeanLspClient extends EventEmitter {
   public updateDocument(uri: string, text: string, version: number): void {
     this.diagnosticVersionsByUri.delete(uri);
     this.fileProgressDoneByUri.delete(uri);
+    // A didChange for a file the server no longer knows (its worker restarted,
+    // e.g. during a Lake import setup) is silently ignored: recover by sending
+    // a full didOpen instead, which re-registers and re-elaborates the file.
+    if (!this.openDocumentUris.has(uri)) {
+      this.openDocument(uri, text, version);
+      return;
+    }
     this.sendNotification('textDocument/didChange', {
       textDocument: { uri, version },
       contentChanges: [{ text }],
@@ -245,6 +255,7 @@ export class LeanLspClient extends EventEmitter {
     this.diagnosticsByUri.delete(uri);
     this.diagnosticVersionsByUri.delete(uri);
     this.fileProgressDoneByUri.delete(uri);
+    this.openDocumentUris.delete(uri);
     this.sendNotification('textDocument/didClose', {
       textDocument: { uri },
     });
@@ -293,6 +304,11 @@ export class LeanLspClient extends EventEmitter {
 
   public hasReceivedDiagnosticsFor(uri: string): boolean {
     return this.diagnosticVersionsByUri.has(uri);
+  }
+
+  /** Timestamp of the last `$/lean/fileProgress` event for the URI (0 if none). */
+  public getLastFileProgressAt(uri: string): number {
+    return this.fileProgressAtByUri.get(uri) ?? 0;
   }
 
   public async waitForDiagnostics(uri: string, timeoutMs = 4000): Promise<Diagnostic[]> {
@@ -1050,6 +1066,7 @@ export class LeanLspClient extends EventEmitter {
         } else {
           this.fileProgressDoneByUri.delete(params.textDocument.uri);
         }
+        this.fileProgressAtByUri.set(params.textDocument.uri, Date.now());
         this.emit('fileProgress', params);
       }
     }
