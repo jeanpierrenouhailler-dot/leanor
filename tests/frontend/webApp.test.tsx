@@ -28,7 +28,10 @@ describe('Lean Visual Lab Web Frontend', () => {
         }
         if (url.endsWith('/bootstrap')) {
           return new Response(
-            JSON.stringify({ token: 'tok-12345678901234567890123456789012', expiresAt: new Date(Date.now() + 60000).toISOString() }),
+            JSON.stringify({
+              token: 'tok-12345678901234567890123456789012',
+              expiresAt: new Date(Date.now() + 60000).toISOString(),
+            }),
             { status: 200 },
           );
         }
@@ -187,7 +190,9 @@ describe('Lean Visual Lab Web Frontend', () => {
         t={t}
       />,
     );
-    expect(screen.getByText('Source formelle : réponse directe du serveur Lean 4')).toBeInTheDocument();
+    expect(
+      screen.getByText('Source formelle : réponse directe du serveur Lean 4'),
+    ).toBeInTheDocument();
     expect(screen.getByText('P Q')).toBeInTheDocument();
   });
 
@@ -271,7 +276,9 @@ describe('Lean Visual Lab Web Frontend', () => {
     const inspectBtn = screen.getByRole('button', { name: 'Nat' });
     fireEvent.click(inspectBtn);
     expect(onInspect).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('region', { name: 'Inspection de sous-expression' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Inspection de sous-expression' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Natural numbers')).toBeInTheDocument();
   });
 
@@ -468,5 +475,31 @@ describe('Lean Visual Lab Web Frontend', () => {
     // Clicking the right branch switches the flow goal card to `⊢ Q`
     fireEvent.click(screen.getByRole('button', { name: /mvarId:mvar-102/i }));
     expect(screen.getAllByText('Q').length).toBeGreaterThan(0);
+  });
+
+  it('collectTimelinePositions excludes doc comments, block comments, and := by headers', async () => {
+    const { collectTimelinePositions } = await import('../../apps/web/src/App');
+    const source = [
+      '/-- Doc comment -/',
+      'theorem sample (P Q : Prop) :',
+      '    P → Q → P := by',
+      '  /- multi-line',
+      '     comment -/',
+      '  intro hP',
+      '  intro hQ',
+      '  exact hP',
+    ].join('\n');
+
+    const positions = collectTimelinePositions(
+      source,
+      { line: 0, character: 0 },
+      { start: { line: 0, character: 0 }, end: { line: 7, character: 10 } },
+    );
+
+    expect(positions).toEqual([
+      { line: 5, character: 10 },
+      { line: 6, character: 10 },
+      { line: 7, character: 10 },
+    ]);
   });
 });

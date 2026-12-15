@@ -50,7 +50,7 @@ function firstNonWhitespaceCol(content: string, lineIndex: number): number {
   return idx >= 0 ? idx : 0;
 }
 
-function collectTimelinePositions(
+export function collectTimelinePositions(
   content: string,
   fallbackPos: DocumentPosition,
   range?: DocumentRange,
@@ -60,11 +60,24 @@ function collectTimelinePositions(
   const endLine = range ? Math.min(lines.length - 1, range.end.line) : lines.length - 1;
   const positions: Array<{ line: number; character: number }> = [];
   let insideTacticBlock = !range;
+  let inBlockComment = false;
 
   for (let idx = startLine; idx <= endLine && positions.length < 25; idx += 1) {
     const raw = lines[idx] ?? '';
     const trimmed = raw.trim();
-    if (!trimmed || trimmed.startsWith('--') || trimmed.startsWith('/-')) {
+    if (inBlockComment) {
+      if (trimmed.includes('-/')) {
+        inBlockComment = false;
+      }
+      continue;
+    }
+    if (trimmed.startsWith('/-')) {
+      if (!trimmed.includes('-/')) {
+        inBlockComment = true;
+      }
+      continue;
+    }
+    if (!trimmed || trimmed.startsWith('--')) {
       continue;
     }
     if (

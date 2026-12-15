@@ -64,7 +64,7 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
 
   // Public health endpoint (no sensitive state)
   router.get('/health', (_req: Request, res: Response) => {
-    res.json({ status: 'ok', service: 'lean-bridge', phase: 2 });
+    res.json({ status: 'ok', service: 'lean-bridge', phase: 3 });
   });
 
   // Ephemeral session token bootstrap (for same-origin browser/Tauri memory storage only)

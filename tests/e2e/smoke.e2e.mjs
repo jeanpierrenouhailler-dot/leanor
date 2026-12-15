@@ -15,7 +15,7 @@ async function main() {
   const healthRes = await fetch(`${BASE_URL}/api/bridge/health`);
   assert.equal(healthRes.status, 200, 'Lean Bridge health endpoint should return 200');
   const health = await healthRes.json();
-  assert.equal(health.phase, 2, 'Lean Bridge should report phase 2');
+  assert.equal(health.phase, 3, 'Lean Bridge should report phase 3');
 
   const bootRes = await fetch(`${BASE_URL}/api/bridge/bootstrap`);
   assert.equal(bootRes.status, 200, 'Bridge bootstrap should issue ephemeral token');
