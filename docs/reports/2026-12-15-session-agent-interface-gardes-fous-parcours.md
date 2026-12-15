@@ -1,8 +1,8 @@
 # Rapport de session — Interface, garde-fous et parcours guidé
 
 **Date :** 15 décembre 2026
-**Commits couverts :** `a862a78` → `45e65d7` (7 commits, tous poussés sur `origin/main` ; `5d5b725` — amélioration du parsing de la frise — est d'un autre auteur, rebasé dans la série)
-**Auteur :** Mistral Vibe (session agent), à la demande de l'utilisateur
+**Commits couverts :** `a862a78` → `3b5c2e6` (local agent) — inclut la série de l'agent Cloud (`5d5b725` à `68189fc`) et la décision licence (`3b5c2e6`)
+**Auteur :** Mistral Vibe (session agent locale), à la demande de l'utilisateur
 **Public visé :** agent reprenant le projet (cloud ou local) — ce document récapitule tout ce qui a été fait, pourquoi, comment le vérifier et ce qu'il reste à savoir.
 
 ---
@@ -89,9 +89,24 @@ Correction de régression importante (à retenir) :
 - `getProofInformation` (interrogation de l'état de preuve) : si la requête échoue avec l'erreur `-32801` / « closed file », le bridge rouvre le document et retente une fois au lieu d'abandonner.
 - **Vérifié** : lint, 60 tests frontend + 26 unit + 14 security, builds web + bridge, repro E2E sain (open → setup → sync → diagnostics OK) après redéploiement ; l'utilisateur a confirmé que tout fonctionne (« Vérifié par Lean 4 (0 erreur) » sur mathlib-demo).
 
-### 2.7 `5d5b725` — (autre auteur, présent dans la série)
+### 2.7 `5d5b725` → `68189fc` — (agent Cloud, tirés puis rebasés localement)
 
-Amélioration du parsing de la frise de preuve et passage du bridge en phase 3 ; rebasé sans conflit.
+L'agent Cloud a livré un audit complet (P0 → P2) documenté dans `docs/reports/IMPROVEMENT_AUDIT.md` et `docs/reports/IMPROVEMENT_IMPLEMENTATION.md` : généralisation de la récupération `-32801` à toutes les routes, cohérence stricte version/diagnostics (`not_verified` si `isDirty`), durcissement HTTP/FS (DNS rebinding, `WORKSPACE_ROOT_PROTECTED`, `.git`/`.lake`), visualisations (zoom arbre, navigation clavier, divulgation progressive), assistant IA balisé, exemples Lean progressifs (`ProgressiveExamples.lean`), CI Bun, gouvernance OSS. Tirés sur le poste local, **toutes les vérifications repassent** : lint, 72 tests frontend, 29 unit, 17 security, builds web + bridge, bridge en phase 3, app desktop reconstruite et relancée.
+
+### 2.8 Validations locales des travaux de l'agent Cloud (ce poste, équipé Lean 4 + Rust)
+
+Le conteneur Cloud n'avait ni lean/lake ni rust/cargo : les validations restantes ont été exécutées ici, toutes **PASSÉES** :
+
+| Validation | Résultat |
+|---|---|
+| `cd lean/examples/phase0-demo && lake build` | `Built Phase0Demo.ProgressiveExamples` — compilation réelle OK |
+| `npm run test:integration` | **4/4** contre le vrai `lean --server`, dont un test qui valide la récupération `-32801` généralisée |
+| Build Tauri + ressources | AppImage reconstruite post-tirage ; `ProgressiveExamples.lean` vérifié embarqué dans `…/AppDir/usr/lib/…/lean/examples/phase0-demo/Phase0Demo/` |
+| `node tests/e2e/smoke.e2e.mjs` | `E2E smoke check passed` (serveur local `:3000`, bridge phase 3, bootstrap, environnement, projets) |
+
+### 2.9 `3b5c2e6` — Licence MIT choisie par le mainteneur
+
+Résout le point **bloquant** de l'audit : fichier `LICENSE` (MIT) commité à la racine, `"license": "MIT"` déclaré dans `package.json` et `tauri.conf.json`, statuts mis à jour dans `docs/RELEASE_READINESS.md` et `docs/reports/REMAINING_ISSUES.md`. Le projet est gouvernance-ready pour une diffusion publique.
 
 ---
 
@@ -122,7 +137,8 @@ Deux tests frontend ont été ajustés (`tests/frontend/fileKinds.test.tsx`, `te
 - **Port du bridge :** `43120` ; santé : `GET /api/bridge/health`. Les endpoints exigeant le jeton demandent le **bootstrap token** et l'origine `http://tauri.localhost`.
 - **Limite de sessions :** `maxConcurrentSessions: 2` — si des sessions de test sont oubliées, erreur `SESSION_LIMIT_REACHED` ; les arrêter via `POST /sessions/stop`.
 - **Diagnostics :** `POST /diagnostics` avec `sessionId` + `relativePath` optionnels ; `getDiagnostics()` sans chemin retourne tout le store (fichiers vides = fichier propre, c'est normal).
-- **Comportement LSP à connaître :** le worker Lean redémarre quand Lake reconstruit les imports d'un fichier (premier `import Mathlib.Tactic`) et oublie les fichiers ouverts. Symptôme historique : `-32801 Cannot process request to closed file` + absence totale d'événements WS. Le bridge rouvre désormais le fichier automatiquement (voir 2.6) — ne retirez pas cette récupération.
+- **Comportement LSP à connaître :** le worker Lean redémarre quand Lake reconstruit les imports d'un fichier (premier `import Mathlib.Tactic`) et oublie les fichiers ouverts. Symptôme historique : `-32801 Cannot process request to closed file` + absence totale d'événements WS. Le bridge rouvre désormais le fichier automatiquement — récupération d'abord limitée à update + proof-state (2.6), puis **généralisée à toutes les routes par l'agent Cloud** (getDocumentSymbols, getProofTimeline, getSubexprInfo) avec borne d'1 tentative et purge RPC/versions. Ne retirez pas cette récupération.
+- **Smoke e2e :** `node tests/e2e/smoke.e2e.mjs` cible `http://127.0.0.1:3000` (le serveur dev `npx tsx server.ts`, qui sert le web ET le bridge) — pas le port 43120 du bridge desktop seul.
 - **Mathlib rc2 :** les oleans existent (`mathlib-demo/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib/Tactic.olean`) ; l'élaboration du premier import est réellement longue — le spinner restant quelques minutes n'est pas un bug, le garde-fou ne parle qu'après 3 min.
 - **Lancement desktop (requis, sinon crash Wayland) :**
   ```
@@ -136,6 +152,7 @@ Deux tests frontend ont été ajustés (`tests/frontend/fileKinds.test.tsx`, `te
 ## 5. Limites connues / suites possibles
 
 - Le garde-fou est un filet : si l'import Mathlib prend légitimement plus de 3 min (machine lente, cache froid), le message s'affiche quand même — l'utilisateur peut relancer la synchronisation, et depuis le fix 2.6 cette relance se récupère réellement. Une amélioration possible serait d'écouter un signal de progrès LSP granulaire pour distinguer « travaille » de « bloqué ».
-- La récupération « fichier perdu » se déclenche sur absence totale d'activité LSP après un update (2,5 s) ; elle ne couvre pas (encore) `getDocumentSymbols` et `getProofTimeline`, dont les échecs -32801 restent silencieux (contour degénéré) — une généralisation du helper `isClosedFileError` est possible.
+- ~~La récupération « fichier perdu » ne couvre pas `getDocumentSymbols` et `getProofTimeline`~~ — **généralisée par l'agent Cloud** (5ca602a/68189fc) : les échecs `-32801` sur toutes les routes rouvrent et retentent (borne 1 tentative).
+- ~~`window.prompt`/`window.confirm` sont encore utilisés pour renommer/supprimer un projet~~ — **remplacés par des modales dédiées** (`ProjectActionModal.tsx`, commit `5ca602a` de l'agent Cloud).
 - La recherche de projets scanne `LEAN_WORKSPACE_ROOT` à plat ; un projet niché dans un sous-dossier profond n'apparaît pas.
-- `window.prompt`/`window.confirm` sont encore utilisés pour renommer/supprimer un projet (fonctionnel, mais une modale dédiée serait plus cohérente avec le reste de l'UI).
+- Recommandations Phase 4+ de l'agent Cloud (à reprendre) : filiation structurelle des sous-buts via infotrees Lean (ProofWidgets4), jeton de session via IPC Tauri Rust → WebView (suppression du bootstrap HTTP), suite Playwright headless avec Lean 4.
