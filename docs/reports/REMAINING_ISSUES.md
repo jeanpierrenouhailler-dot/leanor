@@ -8,10 +8,11 @@ Ce document liste de manière transparente les éléments bloquants, les validat
 
 ## 1. Décision bloquante avant diffusion publique
 
-### 1.1 Absence de fichier `LICENSE` à la racine du dépôt (**BLOQUANT**)
-- **Constat** : Aucun fichier `LICENSE` n'est présent à la racine du projet.
+### 1.1 Absence de fichier `LICENSE` à la racine du dépôt (**BLOQUANT** — RÉSOLU le 2026-12-15)
+- **Constat initial** : Aucun fichier `LICENSE` n'était présent à la racine du projet.
 - **Impact** : Sans licence explicite, le dépôt reste juridiquement sous régime « tous droits réservés » et ne peut pas être redistribué, packagé ou réutilisé comme logiciel open source.
 - **Action requise** : Le mainteneur du projet doit choisir et commiter un fichier `LICENSE` (ex. Apache-2.0, MIT, etc.) avant toute publication ou release publique. Aucune licence n'a été choisie ni inventée automatiquement.
+- **Résolution** : Le mainteneur a choisi la licence **MIT** ; le fichier `LICENSE` est commité à la racine et `package.json` / `tauri.conf.json` déclarent `"license": "MIT"`. Ce point n'est plus bloquant.
 
 ---
 

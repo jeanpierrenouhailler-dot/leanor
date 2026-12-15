@@ -3,6 +3,7 @@
   "productName": "Lean Visual Lab",
   "version": "0.1.0",
   "identifier": "org.leanvisuallab.desktop",
+  "license": "MIT",
   "build": {
     "beforeDevCommand": "npm --prefix ../.. run dev",
     "devUrl": "http://localhost:3000",

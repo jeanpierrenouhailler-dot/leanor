@@ -4,7 +4,7 @@ This document tracks what is verified before publishing a public release of Lean
 
 ## 1. Blocking Maintainer Decision Before Public Release
 
-- **Missing `LICENSE` file (BLOCKING)**: No `LICENSE` file currently exists at the repository root. Under copyright law, repositories without an explicit license remain "all rights reserved" and cannot be legally redistributed or packaged as open-source software by third parties. The project maintainer must explicitly select and commit a license (e.g., Apache-2.0, MIT, etc.) before public tagging or distribution.
+- **~~Missing `LICENSE` file (BLOCKING)~~ RESOLVED (2026-12-15)**: the maintainer selected the **MIT** license; the `LICENSE` file is committed at the repository root, and `package.json` / `tauri.conf.json` declare `"license": "MIT"`. This item no longer blocks a public release.
 
 ## 2. Automated Checks (Container / CI)
 
