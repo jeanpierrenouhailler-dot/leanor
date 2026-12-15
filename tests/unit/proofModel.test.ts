@@ -77,6 +77,55 @@ describe('@lvl/proof-model authority & contracts', () => {
     expect(result.errorCount).toBe(0);
   });
 
+  it('never marks dirty or version-mismatched documents as verified_by_lean', () => {
+    const dirtyResult = deriveVerificationResultFromDiagnostics({
+      documentUri: 'file:///demo/Basic.lean',
+      documentVersion: 2,
+      diagnosticVersion: 2,
+      diagnostics: [],
+      leanConnected: true,
+      hasReceivedLspDiagnostics: true,
+      documentDirty: true,
+    });
+    expect(dirtyResult.status).toBe('not_verified');
+    expect(dirtyResult.authority).toBe('none');
+
+    const staleVersionParam = deriveVerificationResultFromDiagnostics({
+      documentUri: 'file:///demo/Basic.lean',
+      documentVersion: 3,
+      diagnosticVersion: 2,
+      diagnostics: [],
+      leanConnected: true,
+      hasReceivedLspDiagnostics: true,
+    });
+    expect(staleVersionParam.status).toBe('checking');
+    expect(staleVersionParam.authority).toBe('none');
+
+    const mismatchedDiagItem = deriveVerificationResultFromDiagnostics({
+      documentUri: 'file:///demo/Basic.lean',
+      documentVersion: 3,
+      diagnosticVersion: 3,
+      diagnostics: [
+        {
+          id: 'old-diag',
+          documentUri: 'file:///demo/Basic.lean',
+          documentVersion: 2,
+          range: { start: { line: 1, character: 0 }, end: { line: 1, character: 4 } },
+          severity: 'warning',
+          message: 'stale warning',
+          code: null,
+          source: 'lean4',
+          origin: 'lean-lsp',
+          receivedAt: new Date().toISOString(),
+        },
+      ],
+      leanConnected: true,
+      hasReceivedLspDiagnostics: true,
+    });
+    expect(mismatchedDiagItem.status).toBe('checking');
+    expect(mismatchedDiagItem.authority).toBe('none');
+  });
+
   it('creates explicit unavailable snapshots and non-formal pedagogical explanations', () => {
     const snapshot = createUnavailableProofSnapshot({
       documentUri: 'file:///demo/Basic.lean',

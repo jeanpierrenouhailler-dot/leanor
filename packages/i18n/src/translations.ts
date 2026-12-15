@@ -138,6 +138,13 @@ export interface TranslationDictionary {
     subexprDocLabel: string;
     subexprUnavailable: string;
     clickToInspectHint: string;
+    subexprStale: string;
+    disclosureLabel: string;
+    disclosureLevels: {
+      discovery: string;
+      intermediate: string;
+      expert: string;
+    };
   };
   outline: {
     heading: string;
@@ -220,6 +227,8 @@ export interface TranslationDictionary {
     disclaimerBody: string;
     empty: string;
     modelLabel: string;
+    transmittedFieldsLabel: string;
+    transmittedFieldsValue: string;
   };
   visualizer: {
     tabLabel: string;
@@ -267,6 +276,16 @@ export interface TranslationDictionary {
     stepsLabel: string;
     signatureLabel: string;
     unresolvedDependency: string;
+    beforeTacticHint: string;
+    keyboardNavHint: string;
+    zoomOut: string;
+    zoomIn: string;
+    zoomReset: string;
+    collapseBranch: string;
+    expandBranch: string;
+    compactModeLabel: string;
+    heuristicParentBadge: string;
+    activePathLabel: string;
   };
   workspaceTrust: {
     modalTitle: string;
@@ -334,10 +353,14 @@ export interface TranslationDictionary {
     stateReady: string;
     stateBusy: string;
     stateError: string;
+    stateIncompatibleToolchain: string;
     stateNotCreated: string;
     stateUnknown: string;
     installButton: string;
+    cancelButton: string;
     installHint: string;
+    incompatibleToolchainHint: string;
+    catalogProvenanceNote: string;
     errorPrefix: string;
     pathLabel: string;
     toolchainLabel: string;
@@ -527,6 +550,13 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       subexprUnavailable: 'Aucune information Lean RPC ou de survol disponible pour ce terme.',
       clickToInspectHint:
         'Cliquez sur une sous-expression interactive pour inspecter son type via Lean',
+      subexprStale: 'Obsolète — déplacez le curseur ou resynchronisez le document',
+      disclosureLabel: 'Niveau',
+      disclosureLevels: {
+        discovery: 'Découverte',
+        intermediate: 'Intermédiaire',
+        expert: 'Expert',
+      },
     },
     outline: {
       heading: 'Déclarations du fichier',
@@ -621,6 +651,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Ce texte est généré par un modèle de langage (origine ai-proposal, isFormalProof: false). Seul le moteur Lean 4 confirme la validité d’une preuve.',
       empty: 'Aucune explication IA demandée pour l’instant.',
       modelLabel: 'Modèle',
+      transmittedFieldsLabel: 'Données transmises à OpenRouter',
+      transmittedFieldsValue: 'nom du théorème, ligne tactique, but, hypothèses (max 10), langue',
     },
     visualizer: {
       tabLabel: 'Graphe de preuve',
@@ -670,6 +702,16 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       stepsLabel: 'Étapes',
       signatureLabel: 'Signature Lean',
       unresolvedDependency: 'Non résolu (échec LSP)',
+      beforeTacticHint: 'État des buts avant exécution de la tactique',
+      keyboardNavHint: 'Clavier : ←/→ ou ↑/↓, Origine/Fin',
+      zoomOut: 'Réduire le zoom',
+      zoomIn: 'Agrandir le zoom',
+      zoomReset: 'Réinitialiser le zoom',
+      collapseBranch: 'Replier la branche',
+      expandBranch: 'Déplier la branche',
+      compactModeLabel: 'Vue compacte',
+      heuristicParentBadge: 'parent positionnel',
+      activePathLabel: 'Chemin actif',
     },
     workspaceTrust: {
       modalTitle: 'Approbation de confiance du projet (Workspace Trust)',
@@ -942,11 +984,17 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       stateReady: 'Mathlib prêt',
       stateBusy: 'Installation en cours',
       stateError: "Échec de l'installation",
+      stateIncompatibleToolchain: 'Toolchain incompatible',
       stateNotCreated: 'Mathlib non installé',
       stateUnknown: 'État inconnu (bridge injoignable)',
       installButton: 'Installer Mathlib (~2 Go, une seule fois)',
+      cancelButton: 'Annuler la préparation',
       installHint:
         "Téléchargement en cours (jusqu'à ~2 Go, une seule fois). La progression détaillée s'affiche dans l'onglet « Journaux techniques » de l'atelier.",
+      incompatibleToolchainHint:
+        'La version Lean locale ne correspond pas à la toolchain du projet mathlib-demo et elan est introuvable.',
+      catalogProvenanceNote:
+        'Catalogue pédagogique local d’exemples Mathlib. Chaque théorème est vérifié par le vrai moteur Lean 4 (#check) après rapatriement.',
       errorPrefix: 'Échec',
       pathLabel: 'Projet isolé',
       toolchainLabel: 'Toolchain',
@@ -1285,6 +1333,13 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       subexprDocLabel: 'Documentation',
       subexprUnavailable: 'No Lean RPC or hover details returned for this term.',
       clickToInspectHint: 'Click an interactive subexpression to inspect its Lean type',
+      subexprStale: 'Stale — move cursor or resync document',
+      disclosureLabel: 'Detail',
+      disclosureLevels: {
+        discovery: 'Discovery',
+        intermediate: 'Intermediate',
+        expert: 'Expert',
+      },
     },
     outline: {
       heading: 'File declarations',
@@ -1379,6 +1434,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'This text is generated by a language model (origin ai-proposal, isFormalProof: false). Only the Lean 4 engine confirms proof validity.',
       empty: 'No AI explanation requested yet.',
       modelLabel: 'Model',
+      transmittedFieldsLabel: 'Data sent to OpenRouter',
+      transmittedFieldsValue: 'theorem name, tactic line, goal, hypotheses (up to 10), language',
     },
     visualizer: {
       tabLabel: 'Proof Flow',
@@ -1428,6 +1485,16 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       stepsLabel: 'Steps',
       signatureLabel: 'Lean signature',
       unresolvedDependency: 'Unresolved (LSP failure)',
+      beforeTacticHint: 'Goal state before tactic executes',
+      keyboardNavHint: 'Keys: ←/→ or ↑/↓, Home/End',
+      zoomOut: 'Zoom out',
+      zoomIn: 'Zoom in',
+      zoomReset: 'Reset zoom',
+      collapseBranch: 'Collapse branch',
+      expandBranch: 'Expand branch',
+      compactModeLabel: 'Compact view',
+      heuristicParentBadge: 'positional parent',
+      activePathLabel: 'Active path',
     },
     workspaceTrust: {
       modalTitle: 'Workspace Trust Approval',
@@ -1700,11 +1767,17 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       stateReady: 'Mathlib ready',
       stateBusy: 'Installation in progress',
       stateError: 'Installation failed',
+      stateIncompatibleToolchain: 'Incompatible toolchain',
       stateNotCreated: 'Mathlib not installed',
       stateUnknown: 'Unknown state (bridge unreachable)',
       installButton: 'Install Mathlib (~2 GB, once)',
+      cancelButton: 'Cancel setup',
       installHint:
         'Download in progress (up to ~2 GB, once). Detailed progress appears in the workbench\'s "Technical logs" tab.',
+      incompatibleToolchainHint:
+        'Installed Lean version differs from the mathlib-demo toolchain and elan was not found.',
+      catalogProvenanceNote:
+        'Local curated Mathlib examples catalog. Each theorem is verified by the real Lean 4 engine (#check) after import.',
       errorPrefix: 'Failure',
       pathLabel: 'Isolated project',
       toolchainLabel: 'Toolchain',

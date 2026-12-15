@@ -1,6 +1,6 @@
 # Specification — Phase 3: Real Lean Dependencies, mvarId Proof Tree & Interactive Branches
 
-> Status: **Delivered (2026-12-14)**. Sections 1–2 were implemented in commit `2adaee0`; the remaining scope (§3) was implemented and validated against a real Lean 4.36.0 toolchain + Tauri 2 desktop build (branching theorem `and_intro_demo`, branch interaction, dependency signatures/unresolved state, label guard — see CHANGELOG `[Phase 3]`).
+> Status: **Delivered (2026-12-14)**. Sections 1–2 were implemented in commit `2adaee0`; the remaining scope (§3) was implemented and validated against a real Lean 4.36.0 toolchain + Tauri 2 desktop build (branching theorem `and_intro_demo`, branch interaction, dependency signatures/unresolved state, label guard — see `CHANGELOG.md` `[Phase 3]`). Post-Phase 3 features (Mathlib library, optional OpenRouter `:free` assistant, `GuidedWorkflow`, progressive disclosure, tree zoom/collapse, and audit hardening) are documented separately in `docs/architecture/OVERVIEW.md` and `docs/reports/IMPROVEMENT_IMPLEMENTATION.md`.
 
 ## 1. Objectives
 

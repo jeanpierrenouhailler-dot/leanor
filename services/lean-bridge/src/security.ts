@@ -20,10 +20,31 @@ export function isLoopbackHost(host: string): boolean {
   return normalized === '127.0.0.1' || normalized === 'localhost' || normalized === '::1';
 }
 
+export function isAllowedLoopbackRequestHost(hostHeader: string | undefined): boolean {
+  if (!hostHeader) {
+    return true;
+  }
+  const trimmed = hostHeader.trim().toLowerCase();
+  if (!trimmed) {
+    return false;
+  }
+  try {
+    const parsed = new URL(`http://${trimmed}`);
+    return (
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '[::1]'
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function isOriginAllowed(
   originHeader: string | undefined,
   allowedOrigins: string[],
   requestHostHeader?: string,
+  trustHostMatch = false,
 ): boolean {
   if (!originHeader) {
     // Non-browser local CLI / native Tauri backend calls without Origin header are allowed only if authenticated
@@ -59,8 +80,9 @@ export function isOriginAllowed(
     return true;
   }
 
-  // Allow same-host origin when behind a reverse proxy (e.g., Cloud Run preview host)
-  if (requestHostHeader && parsedOrigin.host === requestHostHeader) {
+  // Allow same-host origin only when explicitly behind a trusted reverse proxy
+  // (or when the Host itself is loopback).
+  if (trustHostMatch && requestHostHeader && parsedOrigin.host === requestHostHeader) {
     return true;
   }
 
@@ -100,6 +122,32 @@ export function resolveSafePath(targetPath: string, allowedRoots: string[]): str
 }
 
 /**
+ * Resolves a project directory path and guarantees it is a strict descendant
+ * of the allowed workspace roots (never an allowed root or protected directory itself).
+ */
+export function resolveStrictProjectPath(
+  targetPath: string,
+  allowedRoots: string[],
+  protectedRoots: string[] = [],
+): string {
+  const candidateReal = resolveSafePath(targetPath, allowedRoots);
+  const allProtected = [...allowedRoots, ...protectedRoots].map((root) => {
+    const abs = path.resolve(root);
+    return fs.existsSync(abs) ? fs.realpathSync(abs) : abs;
+  });
+  for (const protectedReal of allProtected) {
+    if (candidateReal === protectedReal) {
+      throw new BridgeSecurityError(
+        'Access denied: cannot rename or delete a workspace root directory.',
+        'WORKSPACE_ROOT_PROTECTED',
+        403,
+      );
+    }
+  }
+  return candidateReal;
+}
+
+/**
  * Resolves a relative file path inside an already-validated project root.
  */
 export function resolveSafeRelativePath(projectRoot: string, relativePath: string): string {
@@ -131,13 +179,28 @@ export interface SessionTokenRecord {
 export class SessionTokenManager {
   private readonly tokens = new Map<string, SessionTokenRecord>();
   private readonly ttlMs: number;
+  private readonly maxActiveTokens: number;
 
-  public constructor(ttlMs = 30 * 60 * 1000) {
+  public constructor(ttlMs = 30 * 60 * 1000, maxActiveTokens = 500) {
     this.ttlMs = ttlMs;
+    this.maxActiveTokens = Math.max(1, maxActiveTokens);
   }
 
   public issueToken(): { token: string; expiresAt: string } {
     this.pruneExpired();
+    if (this.tokens.size >= this.maxActiveTokens) {
+      let oldestId: string | null = null;
+      let oldestIssued = Infinity;
+      for (const [id, rec] of this.tokens.entries()) {
+        if (rec.issuedAtMs < oldestIssued) {
+          oldestIssued = rec.issuedAtMs;
+          oldestId = id;
+        }
+      }
+      if (oldestId) {
+        this.tokens.delete(oldestId);
+      }
+    }
     const token = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(token, 'utf8').digest();
     const now = Date.now();

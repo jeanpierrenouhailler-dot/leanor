@@ -1,5 +1,12 @@
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
+import {
+  encodeLspMessage,
+  isJsonRpcNotification,
+  isJsonRpcRequest,
+  LspMessageParser,
+} from '@lvl/lean-protocol';
 import { LocalLeanBridgeService, type BridgeConfig } from '@lvl/lean-bridge';
 import {
   createProtocolTestLspTransport,
@@ -160,6 +167,225 @@ describe('LeanBridgeService LSP transport lifecycle (stdio protocol fixture)', (
     const session2 = await service.startSession(demoProjectPath);
     expect(session2.id).not.toBe(session1.id);
     expect(session2.state).toBe('ready');
+    await service.shutdownAll();
+  });
+
+  it('recovers automatically from -32801 closed-file errors in getDocumentSymbols and getProofTimeline and ignores stale diagnostics', async () => {
+    const demoRoot = path.resolve(process.cwd(), 'lean/examples');
+    const demoProjectPath = path.resolve(demoRoot, 'phase0-demo');
+    const config: BridgeConfig = {
+      host: '127.0.0.1',
+      port: 0,
+      allowedRoots: [demoRoot],
+      allowedOrigins: [],
+      maxConcurrentSessions: 2,
+      commandTimeoutMs: 3000,
+      lspRequestTimeoutMs: 3000,
+      tokenTtlMs: 60000,
+    };
+
+    let didOpenCount = 0;
+    let symbolRequests = 0;
+    let timelineRequests = 0;
+
+    const service = new LocalLeanBridgeService({
+      config,
+      demoProjectPath,
+      customTransportFactory: () => {
+        const clientToServer = new PassThrough();
+        const serverToClient = new PassThrough();
+        const parser = new LspMessageParser();
+        const exitListeners: Array<(code: number | null, signal: NodeJS.Signals | null) => void> =
+          [];
+        let exited = false;
+        const emitExit = (code: number | null, signal: NodeJS.Signals | null) => {
+          if (exited) return;
+          exited = true;
+          for (const cb of exitListeners) cb(code, signal);
+        };
+
+        clientToServer.on('data', (chunk: Buffer) => {
+          for (const msg of parser.push(chunk)) {
+            if (isJsonRpcRequest(msg)) {
+              if (msg.method === 'initialize') {
+                serverToClient.write(
+                  encodeLspMessage({
+                    jsonrpc: '2.0',
+                    id: msg.id,
+                    result: { capabilities: { textDocumentSync: 1 } },
+                  }),
+                );
+              } else if (msg.method === 'textDocument/documentSymbol') {
+                symbolRequests += 1;
+                if (symbolRequests === 1) {
+                  serverToClient.write(
+                    encodeLspMessage({
+                      jsonrpc: '2.0',
+                      id: msg.id,
+                      error: { code: -32801, message: 'Cannot process request to closed file' },
+                    }),
+                  );
+                } else {
+                  serverToClient.write(
+                    encodeLspMessage({
+                      jsonrpc: '2.0',
+                      id: msg.id,
+                      result: [
+                        {
+                          name: 'recovered_thm',
+                          kind: 6,
+                          detail: 'theorem',
+                          range: {
+                            start: { line: 0, character: 0 },
+                            end: { line: 2, character: 5 },
+                          },
+                          selectionRange: {
+                            start: { line: 0, character: 8 },
+                            end: { line: 0, character: 21 },
+                          },
+                        },
+                      ],
+                    }),
+                  );
+                }
+              } else if (msg.method === '$/lean/rpc/connect') {
+                serverToClient.write(
+                  encodeLspMessage({
+                    jsonrpc: '2.0',
+                    id: msg.id,
+                    error: { code: -32801, message: 'Cannot process request to closed file' },
+                  }),
+                );
+              } else if (msg.method === '$/lean/plainGoal') {
+                timelineRequests += 1;
+                if (timelineRequests === 1) {
+                  serverToClient.write(
+                    encodeLspMessage({
+                      jsonrpc: '2.0',
+                      id: msg.id,
+                      error: { code: -32801, message: 'Cannot process request to closed file' },
+                    }),
+                  );
+                } else {
+                  serverToClient.write(
+                    encodeLspMessage({
+                      jsonrpc: '2.0',
+                      id: msg.id,
+                      result: { goals: ['⊢ True'], rendered: '⊢ True' },
+                    }),
+                  );
+                }
+              } else if (
+                msg.method === '$/lean/plainTermGoal' ||
+                msg.method === 'textDocument/definition'
+              ) {
+                serverToClient.write(
+                  encodeLspMessage({ jsonrpc: '2.0', id: msg.id, result: null }),
+                );
+              } else if (msg.method === 'shutdown') {
+                serverToClient.write(
+                  encodeLspMessage({ jsonrpc: '2.0', id: msg.id, result: null }),
+                );
+              }
+            } else if (isJsonRpcNotification(msg)) {
+              if (
+                msg.method === 'textDocument/didOpen' ||
+                msg.method === 'textDocument/didChange'
+              ) {
+                if (msg.method === 'textDocument/didOpen') {
+                  didOpenCount += 1;
+                }
+                const params = msg.params as { textDocument: { uri: string; version: number } };
+                const uri = params.textDocument.uri;
+                const version = params.textDocument.version;
+                // Emit an intentionally stale diagnostic (version < current) to verify filtering.
+                if (version > 1) {
+                  serverToClient.write(
+                    encodeLspMessage({
+                      jsonrpc: '2.0',
+                      method: 'textDocument/publishDiagnostics',
+                      params: {
+                        uri,
+                        version: version - 1,
+                        diagnostics: [
+                          {
+                            range: {
+                              start: { line: 0, character: 0 },
+                              end: { line: 0, character: 4 },
+                            },
+                            severity: 1,
+                            message: 'stale error from previous version',
+                          },
+                        ],
+                      },
+                    }),
+                  );
+                }
+                serverToClient.write(
+                  encodeLspMessage({
+                    jsonrpc: '2.0',
+                    method: 'textDocument/publishDiagnostics',
+                    params: { uri, version, diagnostics: [] },
+                  }),
+                );
+                serverToClient.write(
+                  encodeLspMessage({
+                    jsonrpc: '2.0',
+                    method: '$/lean/fileProgress',
+                    params: { textDocument: { uri, version }, processing: [] },
+                  }),
+                );
+              } else if (msg.method === 'exit') {
+                emitExit(0, null);
+              }
+            }
+          }
+        });
+
+        return {
+          stdin: clientToServer,
+          stdout: serverToClient,
+          pid: 54321,
+          kill: (sig) => {
+            emitExit(null, sig ?? 'SIGTERM');
+            return true;
+          },
+          onExit: (cb) => {
+            exitListeners.push(cb);
+          },
+        };
+      },
+    });
+
+    const session = await service.startSession(demoProjectPath);
+    await service.openDocument(session.id, 'Phase0Demo/Basic.lean');
+    expect(didOpenCount).toBe(1);
+
+    const symbols = await service.getDocumentSymbols(session.id, 'Phase0Demo/Basic.lean');
+    expect(symbolRequests).toBe(2);
+    expect(didOpenCount).toBe(2);
+    expect(symbols.declarations[0]?.name).toBe('recovered_thm');
+
+    const timelineRes = await service.getProofTimeline(
+      session.id,
+      'Phase0Demo/Basic.lean',
+      [{ line: 5, character: 2, label: 'rfl' }],
+      'recovered_thm',
+    );
+    expect(timelineRequests).toBe(2);
+    expect(didOpenCount).toBe(3);
+    expect(timelineRes.timeline.availability).toBe('available');
+    expect(timelineRes.timeline.steps[0]?.snapshot.goals[0]?.targetTypeText).toBe('True');
+
+    const updated = await service.updateDocument(
+      session.id,
+      'Phase0Demo/Basic.lean',
+      'theorem ok : True := by trivial',
+      2,
+    );
+    expect(updated.diagnostics).toHaveLength(0);
+    expect(updated.verification.status).toBe('verified_by_lean');
+
     await service.shutdownAll();
   });
 });

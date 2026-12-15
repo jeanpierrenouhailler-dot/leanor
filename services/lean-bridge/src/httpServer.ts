@@ -1,7 +1,13 @@
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { BridgeSecurityError, isOriginAllowed, SessionTokenManager } from './security';
+import {
+  BridgeSecurityError,
+  isAllowedLoopbackRequestHost,
+  isLoopbackHost,
+  isOriginAllowed,
+  SessionTokenManager,
+} from './security';
 import { isOpenRouterFreeModelId, OpenRouterClient, OpenRouterError } from './openRouter';
 import { MathlibProjectManager, MathlibSetupError } from './mathlib';
 import type { LocalLeanBridgeService } from './bridgeService';
@@ -18,6 +24,7 @@ export interface CreateBridgeServerOptions {
 export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
   router: Router;
   tokenManager: SessionTokenManager;
+  mathlibManager: MathlibProjectManager;
 } {
   const { service, config } = options;
   const tokenManager = options.tokenManager ?? new SessionTokenManager(config.tokenTtlMs);
@@ -34,12 +41,32 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
 
   router.use(express.json({ limit: '1mb' }));
 
-  // Origin check & strict CORS (no wildcard)
+  // Origin & Host check (DNS rebinding + strict CORS, no wildcard)
   router.use((req: Request, res: Response, next: NextFunction) => {
-    const origin = req.headers.origin;
-    const hostHeader = req.headers['x-forwarded-host']?.toString() ?? req.headers.host;
+    const trustProxy = Boolean(config.trustProxy);
+    if (
+      !trustProxy &&
+      isLoopbackHost(config.host) &&
+      !isAllowedLoopbackRequestHost(req.headers.host)
+    ) {
+      service.appendLog(
+        'warn',
+        'security',
+        `Rejected request with unexpected Host header: ${req.headers.host}`,
+      );
+      res.status(403).json({
+        error: 'HOST_NOT_ALLOWED',
+        message: 'Requests with non-loopback Host headers are rejected.',
+      });
+      return;
+    }
 
-    if (!isOriginAllowed(origin, config.allowedOrigins, hostHeader)) {
+    const origin = req.headers.origin;
+    const hostHeader = trustProxy
+      ? (req.headers['x-forwarded-host']?.toString() ?? req.headers.host)
+      : req.headers.host;
+
+    if (!isOriginAllowed(origin, config.allowedOrigins, hostHeader, trustProxy)) {
       service.appendLog('warn', 'security', `Rejected request from unauthorized origin: ${origin}`);
       res.status(403).json({
         error: 'ORIGIN_NOT_ALLOWED',
@@ -83,6 +110,21 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
       res.status(403).json({
         error: 'CROSS_SITE_BOOTSTRAP_DENIED',
         message: 'Cross-site token bootstrap is prohibited.',
+      });
+      return;
+    }
+    const trustProxy = Boolean(config.trustProxy);
+    const hostHeader = trustProxy
+      ? (req.headers['x-forwarded-host']?.toString() ?? req.headers.host)
+      : req.headers.host;
+    if (
+      origin &&
+      !tauriWebviewOrigins.includes(origin) &&
+      !isOriginAllowed(origin, config.allowedOrigins, hostHeader, trustProxy)
+    ) {
+      res.status(403).json({
+        error: 'ORIGIN_NOT_ALLOWED',
+        message: 'Token bootstrap origin is not allowed.',
       });
       return;
     }
@@ -503,6 +545,11 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
       });
   });
 
+  router.post('/mathlib/cancel', (_req: Request, res: Response) => {
+    const cancelled = mathlibManager.cancel();
+    res.json({ cancelled, status: mathlibManager.getStatus() });
+  });
+
   // ── Pedagogical AI assistant (OpenRouter, free models only) ──────────────
 
   router.get('/ai/status', async (_req: Request, res: Response, next: NextFunction) => {
@@ -632,7 +679,7 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
     res.status(500).json({ error: 'BRIDGE_ERROR', message });
   });
 
-  return { router, tokenManager };
+  return { router, tokenManager, mathlibManager };
 }
 
 export function attachLeanBridgeWebSocket(params: {
@@ -654,9 +701,22 @@ export function attachLeanBridgeWebSocket(params: {
       return;
     }
 
+    const trustProxy = Boolean(params.config.trustProxy);
+    if (
+      !trustProxy &&
+      isLoopbackHost(params.config.host) &&
+      !isAllowedLoopbackRequestHost(request.headers.host)
+    ) {
+      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
     const origin = request.headers.origin;
-    const hostHeader = request.headers['x-forwarded-host']?.toString() ?? request.headers.host;
-    if (!isOriginAllowed(origin, params.config.allowedOrigins, hostHeader)) {
+    const hostHeader = trustProxy
+      ? (request.headers['x-forwarded-host']?.toString() ?? request.headers.host)
+      : request.headers.host;
+    if (!isOriginAllowed(origin, params.config.allowedOrigins, hostHeader, trustProxy)) {
       socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
       socket.destroy();
       return;

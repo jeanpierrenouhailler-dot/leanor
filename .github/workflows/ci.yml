@@ -1,4 +1,4 @@
-name: Lean Visual Lab CI (Phase 0)
+name: Lean Visual Lab CI
 
 on:
   push:
@@ -8,18 +8,22 @@ on:
 
 jobs:
   web-and-bridge-checks:
-    name: Typecheck, Format, Unit/Security/Frontend Tests & Web Build
+    name: Typecheck, Format, Security Audit, Unit/Security/Frontend Tests & Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      - uses: oven-sh/setup-bun@v2
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
-      - name: Install dependencies
-        run: npm ci || npm install
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
+
+      - name: Dependency vulnerability audit
+        run: bun audit
 
       - name: TypeScript strict check
         run: npm run lint
@@ -33,8 +37,10 @@ jobs:
           npm run test:security
           npm run test:frontend
 
-      - name: Build Web application
-        run: npm run build
+      - name: Build Web application and Lean Bridge bundle
+        run: |
+          npm run build
+          npm run build:bridge
 
   lean-integration:
     name: Real Lean 4 LSP & Lake Integration
@@ -42,10 +48,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: oven-sh/setup-bun@v2
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Install Elan & Lean 4 toolchain
         run: |
@@ -56,8 +63,8 @@ jobs:
         working-directory: lean/examples/phase0-demo
         run: lake build
 
-      - name: Install Node dependencies
-        run: npm ci || npm install
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
 
       - name: Run Lean integration tests against real lean --server
         run: npm run test:integration
@@ -72,10 +79,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: oven-sh/setup-bun@v2
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -85,10 +93,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
-      - name: Install Node dependencies & build Web dist
+      - name: Install dependencies & build Web + Bridge dist
         run: |
-          npm ci || npm install
+          bun install --frozen-lockfile
           npm run build
+          npm run build:bridge
 
       - name: Check Tauri Rust crate
         working-directory: apps/desktop/src-tauri

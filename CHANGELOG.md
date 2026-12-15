@@ -1,7 +1,26 @@
 # Changelog
 
 Toutes les évolutions notables de Lean Visual Lab sont documentées ici.
-Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le projet n'a pas encore de versionnement sémantique publié (développement continu sur `main`, phases de spécification `docs/specifications/`).
+Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le projet n'a pas encore de versionnement sémantique publié ni de fichier `LICENSE` (décision du mainteneur requise avant publication, voir `docs/RELEASE_READINESS.md`).
+
+## [Non publié] — Audit global, stabilisation P0/P1/P2 et ergonomie avancée
+
+### Ajouté
+
+- **Affichage progressif à 3 niveaux** (`discovery` / `intermediate` / `expert`) mémorisé dans `localStorage` (`WorkbenchView`, `ProofStateView`, `ProofTreeGraph`, `ProofFlowVisualizer`) : masque les identifiants `mvarId`, formes explicites et coordonnées colonne en mode découverte tout en conservant toujours le bandeau d'autorité Lean 4.
+- **Arbre de preuve avancé (`ProofTreeGraph`)** : contrôles de zoom (`75%`, `100%`, `125%`, `150%` + réinitialisation), pliage/dépliage par branche parente, mode compact automatique pour les grands graphes (`> 10` branches ou `> 16` nœuds), surlignage du chemin actif et badge explicite `parent heuristique` lorsqu'un regroupement n'a pas de `mvarId`.
+- **Navigation clavier et contexte temporel (`ProofFlowVisualizer`)** : flèches, `Home` et `End` (ignorés dans les champs de saisie), et précision « état avant tactique » dans l'en-tête d'étape.
+- **Annulation et vérification de toolchain Mathlib** (`services/lean-bridge/src/mathlib.ts`, `POST /api/bridge/mathlib/cancel`, `MathlibLibraryView`) : bouton d'annulation pendant l'installation, sonde d'outils hôtes et état explicite `incompatible_toolchain` sans `elan`, mention de provenance du catalogue curaté.
+- **Exemples Lean progressifs** (`lean/examples/phase0-demo/Phase0Demo/ProgressiveExamples.lean`, importé dans `Phase0Demo.lean` et embarqué dans `tauri.conf.json`) : 4 théorèmes progressifs (arithmétique, branchement, quantificateurs, récurrence) sans modifier `Basic.lean`.
+- **Gouvernance OSS & CI** : création de `CONTRIBUTING.md`, `SECURITY.md`, `docs/RELEASE_READINESS.md` (signalement bloquant de l'absence de `LICENSE`), et workflow `.github/workflows/ci.yml` complété (`bun install --frozen-lockfile`, `bun audit`, `npm run build:bridge`).
+- **Rapports d'audit & tests de non-régression** : `docs/reports/{IMPROVEMENT_AUDIT,IMPROVEMENT_IMPLEMENTATION,TEST_RESULTS,REMAINING_ISSUES}.md` et couverture étendue (versionnage LSP, `-32801`, DNS rebinding, mutations, OpenRouter XML, UX/accessibilité).
+
+### Corrigé
+
+- **Cohérence stricte de version des diagnostics et états de preuve** (`packages/proof-model`, `services/lean-bridge`, `apps/web`) : un buffer sale (`documentDirty`) renvoie `not_verified`, un décalage de version renvoie `checking`, les notifications LSP obsolètes ou pour fichier fermé sont rejetées, les requêtes frontend concurrentes utilisent des gardes séquentiels (`fileOpSeqRef`, `proofQuerySeqRef`, `timelineSeqRef`, `subexprSeqRef`), et les fiches de sous-expression devenues obsolètes après édition affichent un avertissement explicite.
+- **Récupération `-32801` généralisée** (`bridgeService.ts`, `lspClient.ts`) : la réouverture automatique après redémarrage du worker Lean couvre désormais `getDocumentSymbols`, `getProofTimeline`, `getSubexprInfo` et `getProofInformation` (1 réessai borné).
+- **Durcissement sécurité bridge & IA** : rejet des en-têtes `Host` non-loopback (`403 HOST_NOT_ALLOWED`), `X-Forwarded-Host` ignoré hors `trustProxy: true`, capacité bornée de `SessionTokenManager` (`500` jetons), interdiction de supprimer/renommer `LEAN_WORKSPACE_ROOT` (`403 WORKSPACE_ROOT_PROTECTED`), sauvegarde `saveProjectFile` bornée à `1 MiB` hors symlinks et dossiers `.git`/`.lake`/cachés, isolement XML `<lean_context>`/`<learner_question>` et lectures JSON bornées dans `openRouter.ts`.
+- **Transparence IA & accessibilité** : fermeture de `SettingsModal` via `Échap`, affichage du modèle actif et des champs exacts transmis dans `AiAssistantCard`, suppression des pastilles `rounded-full` dans les composants audités, suppression de la dépendance inutilisée `@google/genai`.
 
 ## [Non publié] — Parcours guidé (aide à la décision façon IDE)
 

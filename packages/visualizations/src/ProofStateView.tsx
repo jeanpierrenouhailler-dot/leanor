@@ -10,6 +10,8 @@ import type { TranslationDictionary } from '@lvl/i18n';
 import { InteractiveMathTree, MathExpression } from '@lvl/math-renderer';
 import { Button, StaticExampleNotice, StatusLabel } from '@lvl/ui';
 
+export type DisclosureLevel = 'discovery' | 'intermediate' | 'expert';
+
 export interface ProofStatePanelProps {
   snapshot: ProofSnapshot | null;
   leanConnected: boolean;
@@ -18,7 +20,9 @@ export interface ProofStatePanelProps {
   inspectedSubexpr?: SubexprPopupInfo | null;
   isInspectingSubexpr?: boolean;
   subexprUnavailable?: boolean;
+  subexprStale?: boolean;
   onClearSubexpr?: () => void;
+  disclosureLevel?: DisclosureLevel;
   t: TranslationDictionary;
 }
 
@@ -26,7 +30,9 @@ export interface SubexprInspectorCardProps {
   inspectedSubexpr?: SubexprPopupInfo | null;
   isInspectingSubexpr?: boolean;
   subexprUnavailable?: boolean;
+  subexprStale?: boolean;
   onClearSubexpr?: () => void;
+  disclosureLevel?: DisclosureLevel;
   t: TranslationDictionary;
 }
 
@@ -34,7 +40,9 @@ export const SubexprInspectorCard: React.FC<SubexprInspectorCardProps> = ({
   inspectedSubexpr,
   isInspectingSubexpr = false,
   subexprUnavailable = false,
+  subexprStale = false,
   onClearSubexpr,
+  disclosureLevel = 'intermediate',
   t,
 }) => {
   if (!isInspectingSubexpr && !inspectedSubexpr && !subexprUnavailable) {
@@ -65,6 +73,15 @@ export const SubexprInspectorCard: React.FC<SubexprInspectorCardProps> = ({
         </div>
       </div>
 
+      {subexprStale ? (
+        <div
+          role="status"
+          className="rounded-md border border-amber-300 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/30 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-200"
+        >
+          {t.proof.subexprStale}
+        </div>
+      ) : null}
+
       {isInspectingSubexpr ? (
         <p className="text-slate-600 dark:text-slate-400">{t.verification.checking}</p>
       ) : inspectedSubexpr ? (
@@ -82,7 +99,7 @@ export const SubexprInspectorCard: React.FC<SubexprInspectorCardProps> = ({
               <MathExpression expression={inspectedSubexpr.typeText} />
             </div>
           ) : null}
-          {inspectedSubexpr.explicitExprText ? (
+          {disclosureLevel !== 'discovery' && inspectedSubexpr.explicitExprText ? (
             <div className="flex flex-wrap items-baseline gap-1.5">
               <span className="text-slate-500 dark:text-slate-400 font-medium">
                 {t.proof.subexprExplicitLabel}:
@@ -114,7 +131,9 @@ export const ProofStateView: React.FC<ProofStatePanelProps> = ({
   inspectedSubexpr,
   isInspectingSubexpr = false,
   subexprUnavailable = false,
+  subexprStale = false,
   onClearSubexpr,
+  disclosureLevel = 'intermediate',
   t,
 }) => {
   if (!leanConnected || !snapshot || snapshot.availability === 'unavailable') {
@@ -158,7 +177,8 @@ export const ProofStateView: React.FC<ProofStatePanelProps> = ({
         <StatusLabel tone="success" label={t.proof.authorityBannerLean} />
         <span className="font-mono tabular-nums">
           {t.proof.originLabel}: {t.proof.originValues[snapshot.origin]} · L
-          {snapshot.position.line + 1}:{snapshot.position.character + 1}
+          {snapshot.position.line + 1}
+          {disclosureLevel === 'discovery' ? '' : `:${snapshot.position.character + 1}`}
         </span>
       </div>
 
@@ -172,7 +192,9 @@ export const ProofStateView: React.FC<ProofStatePanelProps> = ({
         inspectedSubexpr={inspectedSubexpr}
         isInspectingSubexpr={isInspectingSubexpr}
         subexprUnavailable={subexprUnavailable}
+        subexprStale={subexprStale}
         onClearSubexpr={onClearSubexpr}
+        disclosureLevel={disclosureLevel}
         t={t}
       />
 
@@ -190,7 +212,9 @@ export const ProofStateView: React.FC<ProofStatePanelProps> = ({
               {t.proof.goalsHeading} #{idx + 1}
               {goal.userName ? ` · ${goal.userName}` : ''}
             </span>
-            <span>{t.proof.originValues[goal.origin]}</span>
+            {disclosureLevel !== 'discovery' ? (
+              <span>{t.proof.originValues[goal.origin]}</span>
+            ) : null}
           </div>
 
           {goal.hypotheses.length > 0 ? (

@@ -50,6 +50,8 @@ export function deriveVerificationResultFromDiagnostics(params: {
   diagnostics: Diagnostic[];
   leanConnected: boolean;
   hasReceivedLspDiagnostics: boolean;
+  documentDirty?: boolean;
+  diagnosticVersion?: number | null;
 }): VerificationResult {
   const now = new Date().toISOString();
 
@@ -69,14 +71,48 @@ export function deriveVerificationResultFromDiagnostics(params: {
     };
   }
 
-  const authoritativeDiagnostics = params.diagnostics.filter((d) =>
-    isAuthoritativeLeanOrigin(d.origin),
+  if (params.documentDirty) {
+    return {
+      id: `verify-${params.documentVersion}-${Date.now()}`,
+      documentUri: params.documentUri,
+      documentVersion: params.documentVersion,
+      status: 'not_verified',
+      authority: 'none',
+      errorCount: 0,
+      warningCount: 0,
+      infoCount: 0,
+      checkedAt: now,
+      summary: 'Document has unsynchronized local edits; synchronize with Lean 4 to verify.',
+      origin: 'app-derived',
+    };
+  }
+
+  const versionMismatchFromParam =
+    params.diagnosticVersion !== undefined &&
+    params.diagnosticVersion !== null &&
+    params.diagnosticVersion !== params.documentVersion;
+
+  const hasMismatchedDiagnosticItem = params.diagnostics.some(
+    (d) =>
+      isAuthoritativeLeanOrigin(d.origin) &&
+      d.documentVersion !== null &&
+      d.documentVersion !== params.documentVersion,
+  );
+
+  const authoritativeDiagnostics = params.diagnostics.filter(
+    (d) =>
+      isAuthoritativeLeanOrigin(d.origin) &&
+      (d.documentVersion === null || d.documentVersion === params.documentVersion),
   );
   const errorCount = authoritativeDiagnostics.filter((d) => d.severity === 'error').length;
   const warningCount = authoritativeDiagnostics.filter((d) => d.severity === 'warning').length;
   const infoCount = authoritativeDiagnostics.filter((d) => d.severity === 'information').length;
 
-  if (!params.hasReceivedLspDiagnostics) {
+  if (
+    !params.hasReceivedLspDiagnostics ||
+    versionMismatchFromParam ||
+    hasMismatchedDiagnosticItem
+  ) {
     return {
       id: `verify-${params.documentVersion}-${Date.now()}`,
       documentUri: params.documentUri,
@@ -87,7 +123,10 @@ export function deriveVerificationResultFromDiagnostics(params: {
       warningCount,
       infoCount,
       checkedAt: now,
-      summary: 'Waiting for Lean 4 LSP publishDiagnostics result.',
+      summary:
+        versionMismatchFromParam || hasMismatchedDiagnosticItem
+          ? 'Diagnostics belong to a different document version; waiting for current Lean 4 LSP result.'
+          : 'Waiting for Lean 4 LSP publishDiagnostics result.',
       origin: 'lean-lsp',
     };
   }

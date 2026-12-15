@@ -247,6 +247,11 @@ export function App() {
   environmentRef.current = environment;
   const editorContentRef = useRef<string>('');
   editorContentRef.current = editorContent;
+  const hasUnsyncedEditsRef = useRef(false);
+  const fileOpSeqRef = useRef(0);
+  const proofQuerySeqRef = useRef(0);
+  const timelineSeqRef = useRef(0);
+  const subexprSeqRef = useRef(0);
   // Bounds the "Vérification Lean en cours" spinner: resets when Lean emits
   // advancing `$/lean/fileProgress` updates (up to VERIFICATION_MAX_TOTAL_MS)
   // and fires after VERIFICATION_INACTIVITY_MS of silence/stagnation.
@@ -408,7 +413,21 @@ export function App() {
       .connectEventStream({
         onDiagnostics: (payload) => {
           const currentDoc = activeDocumentRef.current;
-          if (!currentDoc || payload.uri !== currentDoc.uri) {
+          if (!currentDoc || payload.uri !== currentDoc.uri || hasUnsyncedEditsRef.current) {
+            return;
+          }
+          if (
+            payload.version !== undefined &&
+            payload.version !== null &&
+            payload.version !== currentDoc.version
+          ) {
+            return;
+          }
+          if (
+            payload.diagnostics.some(
+              (d) => d.documentVersion !== null && d.documentVersion !== currentDoc.version,
+            )
+          ) {
             return;
           }
           setDiagnostics(payload.diagnostics);
@@ -419,6 +438,7 @@ export function App() {
             deriveVerificationResultFromDiagnostics({
               documentUri: currentDoc.uri,
               documentVersion: currentDoc.version,
+              diagnosticVersion: payload.version ?? null,
               diagnostics: payload.diagnostics,
               leanConnected: Boolean(sessionRef.current),
               hasReceivedLspDiagnostics: true,
@@ -428,6 +448,12 @@ export function App() {
         onFileProgress: (payload) => {
           const currentDoc = activeDocumentRef.current;
           if (!currentDoc || payload.progress.textDocument.uri !== currentDoc.uri) {
+            return;
+          }
+          if (
+            typeof payload.progress.textDocument.version === 'number' &&
+            payload.progress.textDocument.version < currentDoc.version
+          ) {
             return;
           }
           const totalLines = editorContentRef.current.split('\n').length;
@@ -483,6 +509,11 @@ export function App() {
 
   const selectFile = useCallback(
     async (proj: Project, relativePath: string, activeSession: LeanSession | null) => {
+      const seq = ++fileOpSeqRef.current;
+      proofQuerySeqRef.current += 1;
+      timelineSeqRef.current += 1;
+      subexprSeqRef.current += 1;
+      hasUnsyncedEditsRef.current = false;
       setProofTimeline(null);
       setDeclarations([]);
       setSelectedDeclarationId(null);
@@ -494,27 +525,46 @@ export function App() {
       try {
         if (activeSession) {
           const res = await bridge.openDocument(activeSession.id, relativePath);
+          if (seq !== fileOpSeqRef.current) {
+            return;
+          }
           setActiveDocument(res.document);
           setEditorContent(res.document.content);
           setDiagnostics(res.diagnostics);
           setVerification(res.verification);
           const proof = await bridge.getProofState(activeSession.id, relativePath, 0, 0);
+          if (seq !== fileOpSeqRef.current) {
+            return;
+          }
           setProofSnapshot(proof.snapshot);
           try {
             // The LSP is often still indexing right after a session start:
             // documentSymbol returns empty until then. Retry briefly.
             let symbols = await bridge.getDocumentSymbols(activeSession.id, relativePath);
             for (let attempt = 0; attempt < 3 && symbols.length === 0; attempt++) {
+              if (seq !== fileOpSeqRef.current) {
+                return;
+              }
               await new Promise((resolve) => setTimeout(resolve, 3_000));
+              if (seq !== fileOpSeqRef.current) {
+                return;
+              }
               symbols = await bridge.getDocumentSymbols(activeSession.id, relativePath);
             }
-            setDeclarations(symbols);
+            if (seq === fileOpSeqRef.current) {
+              setDeclarations(symbols);
+            }
           } catch {
-            setDeclarations([]);
+            if (seq === fileOpSeqRef.current) {
+              setDeclarations([]);
+            }
           }
           await refreshLogs();
         } else {
           const doc = await bridge.readProjectFile(proj.rootPath, relativePath);
+          if (seq !== fileOpSeqRef.current) {
+            return;
+          }
           setActiveDocument(doc);
           setEditorContent(doc.content);
           setDiagnostics([]);
@@ -541,9 +591,13 @@ export function App() {
             }),
           );
         }
-        setCursorPos({ line: 0, character: 0 });
+        if (seq === fileOpSeqRef.current) {
+          setCursorPos({ line: 0, character: 0 });
+        }
       } catch (err) {
-        setConnectionError(err instanceof Error ? err.message : 'Failed to open file');
+        if (seq === fileOpSeqRef.current) {
+          setConnectionError(err instanceof Error ? err.message : 'Failed to open file');
+        }
       }
     },
     [bridge, clearVerificationWatchdog, refreshLogs],
@@ -573,6 +627,10 @@ export function App() {
 
   const handleInspectExternalProject = useCallback(
     async (projectPath: string) => {
+      const seq = ++fileOpSeqRef.current;
+      proofQuerySeqRef.current += 1;
+      timelineSeqRef.current += 1;
+      subexprSeqRef.current += 1;
       setConnectionError(null);
       try {
         if (session) {
@@ -582,11 +640,17 @@ export function App() {
           } catch {
             // Ignore stop error before switching workspace
           }
+          if (seq !== fileOpSeqRef.current) {
+            return;
+          }
           setSession(null);
           setConnectionState(environment?.lean.installed ? 'ready' : 'not_installed');
         }
 
         const inspected = await bridge.inspectProject(projectPath);
+        if (seq !== fileOpSeqRef.current) {
+          return;
+        }
         setProject(inspected);
         const firstLean = inspected.files.find((f) => f.extension === '.lean');
         if (firstLean) {
@@ -605,7 +669,9 @@ export function App() {
         }
         await refreshLogs();
       } catch (err) {
-        setConnectionError(err instanceof Error ? err.message : 'Unable to inspect project path');
+        if (seq === fileOpSeqRef.current) {
+          setConnectionError(err instanceof Error ? err.message : 'Unable to inspect project path');
+        }
       }
     },
     [bridge, environment, refreshLogs, selectFile, session],
@@ -629,6 +695,11 @@ export function App() {
   }, [bridge, pendingTrustProject, refreshLogs]);
 
   const handleCloseProject = useCallback(async () => {
+    fileOpSeqRef.current += 1;
+    proofQuerySeqRef.current += 1;
+    timelineSeqRef.current += 1;
+    subexprSeqRef.current += 1;
+    hasUnsyncedEditsRef.current = false;
     if (session) {
       setConnectionState('disconnecting');
       try {
@@ -847,36 +918,56 @@ export function App() {
       if (!session || !activeDocument) {
         return;
       }
+      const seq = ++fileOpSeqRef.current;
+      const targetPath = activeDocument.relativePath;
       const nextVersion = activeDocument.version + 1;
       try {
-        const res = await bridge.updateDocument(
-          session.id,
-          activeDocument.relativePath,
-          content,
-          nextVersion,
-        );
+        const res = await bridge.updateDocument(session.id, targetPath, content, nextVersion);
+        if (seq !== fileOpSeqRef.current) {
+          return;
+        }
+        const editedDuringFlight = editorContentRef.current !== content;
+        hasUnsyncedEditsRef.current = editedDuringFlight;
         setActiveDocument(res.document);
         setDiagnostics(res.diagnostics);
-        setVerification(res.verification);
+        setVerification(
+          editedDuringFlight
+            ? deriveVerificationResultFromDiagnostics({
+                documentUri: res.document.uri,
+                documentVersion: res.document.version,
+                diagnostics: [],
+                leanConnected: true,
+                hasReceivedLspDiagnostics: false,
+                documentDirty: true,
+              })
+            : res.verification,
+        );
         armVerificationWatchdog();
         const proof = await bridge.getProofState(
           session.id,
-          activeDocument.relativePath,
+          targetPath,
           cursorPos.line,
           cursorPos.character,
         );
+        if (seq !== fileOpSeqRef.current) {
+          return;
+        }
         setProofSnapshot(proof.snapshot);
         setInspectedSubexpr(null);
         setSubexprUnavailable(false);
         try {
-          const symbols = await bridge.getDocumentSymbols(session.id, activeDocument.relativePath);
-          setDeclarations(symbols);
+          const symbols = await bridge.getDocumentSymbols(session.id, targetPath);
+          if (seq === fileOpSeqRef.current) {
+            setDeclarations(symbols);
+          }
         } catch {
           // Keep previous outline if file temporarily has syntax errors
         }
         await refreshLogs();
       } catch (err) {
-        setConnectionError(err instanceof Error ? err.message : 'Failed to sync document');
+        if (seq === fileOpSeqRef.current) {
+          setConnectionError(err instanceof Error ? err.message : 'Failed to sync document');
+        }
       }
     },
     [activeDocument, armVerificationWatchdog, bridge, cursorPos, refreshLogs, session],
@@ -909,6 +1000,15 @@ export function App() {
       setMathlibStatus(res);
     } catch (err) {
       setConnectionError(err instanceof Error ? err.message : 'Unable to start Mathlib setup');
+    }
+  }, [bridge]);
+
+  const handleCancelMathlib = useCallback(async () => {
+    try {
+      const res = await bridge.cancelMathlibSetup();
+      setMathlibStatus(res);
+    } catch (err) {
+      setConnectionError(err instanceof Error ? err.message : 'Unable to cancel Mathlib setup');
     }
   }, [bridge]);
 
@@ -981,20 +1081,29 @@ export function App() {
     if (!session || !activeDocument) {
       return;
     }
+    const seq = ++proofQuerySeqRef.current;
+    const docPath = activeDocument.relativePath;
     try {
       setInspectedSubexpr(null);
       setSubexprUnavailable(false);
       const proof = await bridge.getProofState(
         session.id,
-        activeDocument.relativePath,
+        docPath,
         cursorPos.line,
         cursorPos.character,
       );
+      if (seq !== proofQuerySeqRef.current) {
+        return;
+      }
       setProofSnapshot(proof.snapshot);
-      setVerification(proof.verification);
+      if (!hasUnsyncedEditsRef.current) {
+        setVerification(proof.verification);
+      }
       await refreshLogs();
     } catch (err) {
-      setConnectionError(err instanceof Error ? err.message : 'Failed to query proof state');
+      if (seq === proofQuerySeqRef.current) {
+        setConnectionError(err instanceof Error ? err.message : 'Failed to query proof state');
+      }
     }
   }, [activeDocument, bridge, cursorPos, refreshLogs, session]);
 
@@ -1002,20 +1111,29 @@ export function App() {
     if (!session || !activeDocument) {
       return;
     }
+    const seq = ++timelineSeqRef.current;
+    const docPath = activeDocument.relativePath;
     try {
       const selectedDecl = declarations.find((d) => d.id === selectedDeclarationId);
       const positions = collectTimelinePositions(editorContent, cursorPos, selectedDecl?.range);
       const res = await bridge.getProofTimeline(
         session.id,
-        activeDocument.relativePath,
+        docPath,
         positions,
         selectedDecl?.name ?? null,
       );
+      if (seq !== timelineSeqRef.current) {
+        return;
+      }
       setProofTimeline(res.timeline);
-      setVerification(res.verification);
+      if (!hasUnsyncedEditsRef.current) {
+        setVerification(res.verification);
+      }
       await refreshLogs();
     } catch (err) {
-      setConnectionError(err instanceof Error ? err.message : 'Failed to query proof timeline');
+      if (seq === timelineSeqRef.current) {
+        setConnectionError(err instanceof Error ? err.message : 'Failed to query proof timeline');
+      }
     }
   }, [
     activeDocument,
@@ -1030,6 +1148,9 @@ export function App() {
 
   const handleSelectDeclaration = useCallback(
     async (decl: DocumentDeclaration) => {
+      const proofSeq = ++proofQuerySeqRef.current;
+      const timelineSeq = ++timelineSeqRef.current;
+      subexprSeqRef.current += 1;
       setSelectedDeclarationId(decl.id);
       setInspectedSubexpr(null);
       setSubexprUnavailable(false);
@@ -1048,18 +1169,19 @@ export function App() {
       if (!session || !activeDocument) {
         return;
       }
+      const docPath = activeDocument.relativePath;
       try {
         const [proof, timelineRes] = await Promise.all([
-          bridge.getProofState(
-            session.id,
-            activeDocument.relativePath,
-            targetPos.line,
-            targetPos.character,
-          ),
-          bridge.getProofTimeline(session.id, activeDocument.relativePath, positions, decl.name),
+          bridge.getProofState(session.id, docPath, targetPos.line, targetPos.character),
+          bridge.getProofTimeline(session.id, docPath, positions, decl.name),
         ]);
+        if (proofSeq !== proofQuerySeqRef.current || timelineSeq !== timelineSeqRef.current) {
+          return;
+        }
         setProofTimeline(timelineRes.timeline);
-        setVerification(timelineRes.verification);
+        if (!hasUnsyncedEditsRef.current) {
+          setVerification(timelineRes.verification);
+        }
         // No Lean goal exists at the declaration line, nor at the start of the
         // ':= by' line: plainGoal only reports goals on tactic lines, before
         // the tactic runs. Walk the timeline steps and query each step's start
@@ -1069,13 +1191,19 @@ export function App() {
         const hasGoals = snapshot.availability === 'available' && snapshot.goals.length > 0;
         if (!hasGoals) {
           for (const step of timelineRes.timeline.steps) {
+            if (proofSeq !== proofQuerySeqRef.current) {
+              return;
+            }
             try {
               const before = await bridge.getProofState(
                 session.id,
-                activeDocument.relativePath,
+                docPath,
                 step.step.range.start.line,
                 step.step.range.start.character,
               );
+              if (proofSeq !== proofQuerySeqRef.current) {
+                return;
+              }
               if (
                 before.snapshot.availability === 'available' &&
                 before.snapshot.goals.length > 0
@@ -1089,13 +1217,18 @@ export function App() {
             }
           }
         }
+        if (proofSeq !== proofQuerySeqRef.current) {
+          return;
+        }
         setProofSnapshot(snapshot);
         setCursorPos(snapshotPos);
         await refreshLogs();
       } catch (err) {
-        setConnectionError(
-          err instanceof Error ? err.message : 'Failed to inspect selected theorem',
-        );
+        if (proofSeq === proofQuerySeqRef.current) {
+          setConnectionError(
+            err instanceof Error ? err.message : 'Failed to inspect selected theorem',
+          );
+        }
       }
     },
     [activeDocument, bridge, editorContent, refreshLogs, session],
@@ -1106,6 +1239,7 @@ export function App() {
       if (!session || !activeDocument) {
         return;
       }
+      const seq = ++subexprSeqRef.current;
       setIsInspectingSubexpr(true);
       setSubexprUnavailable(false);
       setInspectedSubexpr(null);
@@ -1118,15 +1252,22 @@ export function App() {
           node.rpcInfo,
           exprText,
         );
+        if (seq !== subexprSeqRef.current) {
+          return;
+        }
         if (info) {
           setInspectedSubexpr(info);
         } else {
           setSubexprUnavailable(true);
         }
       } catch {
-        setSubexprUnavailable(true);
+        if (seq === subexprSeqRef.current) {
+          setSubexprUnavailable(true);
+        }
       } finally {
-        setIsInspectingSubexpr(false);
+        if (seq === subexprSeqRef.current) {
+          setIsInspectingSubexpr(false);
+        }
       }
     },
     [activeDocument, bridge, cursorPos, session],
@@ -1141,10 +1282,10 @@ export function App() {
   }, [bridge]);
 
   useEffect(() => {
-    if (settingsOpen) {
+    if (bridgeAvailable || settingsOpen) {
       void refreshAiStatus();
     }
-  }, [settingsOpen, refreshAiStatus]);
+  }, [bridgeAvailable, settingsOpen, refreshAiStatus]);
 
   const handleSaveAiConfig = useCallback(
     async (apiKey: string | null, model: string | null) => {
@@ -1302,10 +1443,35 @@ export function App() {
             }}
             onSelectDeclaration={(decl) => void handleSelectDeclaration(decl)}
             onChangeEditorContent={(val) => {
+              hasUnsyncedEditsRef.current = true;
+              subexprSeqRef.current += 1;
               setEditorContent(val);
+              setInspectedSubexpr(null);
+              setSubexprUnavailable(false);
               setActiveDocument((prev) => (prev ? { ...prev, isDirty: true } : prev));
+              if (activeDocument) {
+                setVerification(
+                  deriveVerificationResultFromDiagnostics({
+                    documentUri: activeDocument.uri,
+                    documentVersion: activeDocument.version,
+                    diagnostics: [],
+                    leanConnected: Boolean(session),
+                    hasReceivedLspDiagnostics: false,
+                    documentDirty: true,
+                  }),
+                );
+              }
             }}
-            onCursorChange={(pos) => setCursorPos(pos)}
+            onCursorChange={(pos) => {
+              setCursorPos((prev) => {
+                if (prev.line !== pos.line || prev.character !== pos.character) {
+                  subexprSeqRef.current += 1;
+                  setInspectedSubexpr(null);
+                  setSubexprUnavailable(false);
+                }
+                return pos;
+              });
+            }}
             onSyncDocument={() => void handleSyncDocument()}
             onResetDocument={() => void handleResetDocument()}
             onConnectLean={() => void handleConnectLean()}
@@ -1322,6 +1488,8 @@ export function App() {
             aiBusy={aiBusy}
             aiError={aiError}
             aiConfigured={aiStatus?.configured ?? false}
+            aiModel={aiStatus?.model ?? null}
+            subexprStale={Boolean(inspectedSubexpr && activeDocument?.isDirty)}
             onExplainWithAi={() => void handleExplainWithAi()}
           />
         ) : null}
@@ -1333,6 +1501,7 @@ export function App() {
             status={mathlibStatus}
             importingId={importingId}
             onInstall={() => void handleInstallMathlib()}
+            onCancel={() => void handleCancelMathlib()}
             onImport={(entry) => void handleImportMathlib(entry)}
             t={t}
             locale={locale}

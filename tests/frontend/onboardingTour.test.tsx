@@ -188,7 +188,9 @@ const AutoDemoHarness: React.FC<{
 
 async function runAutoDemoToCompletion() {
   // Start the auto demo.
-  fireEventClick(screen.getByRole('button', { name: t.onboarding.autoDemo }));
+  act(() => {
+    fireEventClick(screen.getByRole('button', { name: t.onboarding.autoDemo }));
+  });
 
   // Advance simulated time until the tour leaves auto mode (stop button gone).
   for (let i = 0; i < 400; i++) {

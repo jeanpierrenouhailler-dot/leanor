@@ -350,11 +350,11 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
           type="button"
           onClick={toggleCollapsed}
           title={t.workflow.expandTip}
-          className="inline-flex items-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 shadow-lg cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 shadow-lg cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
         >
           <Compass className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
           <span>{t.workflow.title}</span>
-          <span className="rounded-full bg-blue-50 dark:bg-blue-950 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+          <span className="rounded-md bg-blue-50 dark:bg-blue-950 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
             {doneCount}/{steps.length}
           </span>
         </button>
@@ -375,7 +375,7 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 pointer-events-none">
               {t.workflow.title}
             </h2>
-            <span className="rounded-full bg-blue-50 dark:bg-blue-950 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300 pointer-events-none">
+            <span className="rounded-md bg-blue-50 dark:bg-blue-950 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300 pointer-events-none">
               {doneCount}/{steps.length}
             </span>
             <span className="ml-auto inline-flex items-center gap-1">

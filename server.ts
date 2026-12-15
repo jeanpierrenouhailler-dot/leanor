@@ -46,6 +46,8 @@ async function startServer() {
     tokenTtlMs: 30 * 60 * 1000,
     openRouterApiKey: process.env.OPENROUTER_API_KEY?.trim() || null,
     openRouterModel: process.env.OPENROUTER_MODEL?.trim() || null,
+    mathlibWorkspaceRoot: customWorkspace ? path.resolve(customWorkspace) : null,
+    trustProxy: Boolean(appUrl),
   };
 
   const bridgeService = new LocalLeanBridgeService({
@@ -53,14 +55,15 @@ async function startServer() {
     demoProjectPath,
   });
   const tokenManager = new SessionTokenManager(config.tokenTtlMs);
-  const { router: bridgeRouter } = createLeanBridgeRouter({
+  const { router: bridgeRouter, mathlibManager } = createLeanBridgeRouter({
     service: bridgeService,
     config,
     tokenManager,
+    mathlibWorkspaceRoot: config.mathlibWorkspaceRoot ?? null,
   });
 
   const app = express();
-  app.set('trust proxy', true);
+  app.set('trust proxy', appUrl ? 1 : false);
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'lean-visual-lab', phase: 0 });
@@ -95,6 +98,7 @@ async function startServer() {
   }
 
   const cleanup = async () => {
+    mathlibManager.stop();
     await bridgeService.shutdownAll();
     httpServer.close(() => process.exit(0));
   };

@@ -33,6 +33,8 @@ export interface BridgeConfig {
   openRouterModel?: string | null;
   /** Optional user workspace root for on-demand Mathlib projects. */
   mathlibWorkspaceRoot?: string | null;
+  /** Trust reverse-proxy forwarded host headers (disabled by default for local loopback). */
+  trustProxy?: boolean;
 }
 
 export interface LeanInstallationInfo {

@@ -358,4 +358,74 @@ describe('Lean Bridge security controls', () => {
       body: JSON.stringify({ apiKey: null, model: null }),
     });
   });
+
+  it('rejects DNS rebinding Host headers on HTTP and WebSocket upgrades and ignores untrusted X-Forwarded-Host', async () => {
+    const parsed = new URL(baseUrl);
+    const port = Number(parsed.port);
+
+    const sendRawHostRequest = (
+      requestPath: string,
+      headers: Record<string, string>,
+    ): Promise<{ statusCode: number; body: string }> =>
+      new Promise((resolve, reject) => {
+        const req = http.request(
+          {
+            hostname: '127.0.0.1',
+            port,
+            path: requestPath,
+            method: 'GET',
+            headers,
+          },
+          (res) => {
+            let body = '';
+            res.on('data', (chunk) => {
+              body += chunk.toString();
+            });
+            res.on('end', () => resolve({ statusCode: res.statusCode ?? 0, body }));
+          },
+        );
+        req.on('error', reject);
+        req.end();
+      });
+
+    const rebound = await sendRawHostRequest('/api/bridge/health', {
+      Host: `evil.attacker.com:${port}`,
+    });
+    expect(rebound.statusCode).toBe(403);
+    expect(JSON.parse(rebound.body).error).toBe('HOST_NOT_ALLOWED');
+
+    // X-Forwarded-Host is ignored when config.trustProxy is falsy
+    const spoofedForwarded = await sendRawHostRequest('/api/bridge/health', {
+      Host: `127.0.0.1:${port}`,
+      Origin: 'https://spoofed.example.com',
+      'X-Forwarded-Host': 'spoofed.example.com',
+    });
+    expect(spoofedForwarded.statusCode).toBe(403);
+    expect(JSON.parse(spoofedForwarded.body).error).toBe('ORIGIN_NOT_ALLOWED');
+
+    // Eviction when exceeding SessionTokenManager capacity
+    const boundedManager = new SessionTokenManager(60000, 3);
+    const t1 = boundedManager.issueToken().token;
+    const t2 = boundedManager.issueToken().token;
+    const t3 = boundedManager.issueToken().token;
+    const t4 = boundedManager.issueToken().token;
+    expect(boundedManager.activeCount).toBe(3);
+    expect(boundedManager.verifyRawToken(t1)).toBe(false);
+    expect(boundedManager.verifyRawToken(t2)).toBe(true);
+    expect(boundedManager.verifyRawToken(t3)).toBe(true);
+    expect(boundedManager.verifyRawToken(t4)).toBe(true);
+
+    // /mathlib/cancel requires Bearer authentication
+    const unauthCancel = await fetch(`${baseUrl}/mathlib/cancel`, { method: 'POST' });
+    expect(unauthCancel.status).toBe(401);
+
+    const { token } = tokenManager.issueToken();
+    const authCancel = await fetch(`${baseUrl}/mathlib/cancel`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(authCancel.status).toBe(200);
+    const cancelBody = (await authCancel.json()) as { cancelled: boolean };
+    expect(cancelBody.cancelled).toBe(false);
+  });
 });

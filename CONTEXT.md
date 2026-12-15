@@ -22,8 +22,8 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 - `packages/proof-model` — types partagés (`ProofTimeline`, `ProofStep`, `Goal`, `ProofGraph`, `ProofGoalBranch`…).
 - `packages/i18n` — traductions bilingues **FR/EN** (parité et longueur des infobulles vérifiées par `tests/frontend/docsAndTooltips.test.tsx`).
 - `packages/ui`, `packages/visualizations`, `packages/math-renderer`, `packages/lean-protocol` — composants (`InfoTip`), visualiseurs (`ProofFlowVisualizer`, `ProofTreeGraph`), rendu mathématique, protocole LSP/RPC.
-- `lean/examples/phase0-demo` — projet Lean de démonstration isolé (`trusted-demo`) ; les théorèmes pédagogiques sont dans `Phase0Demo/Basic.lean` (l'entrée `Phase0Demo.lean` n'a aucun symbole).
-- `docs/` — spécifications par phase (`specifications/PHASE_{0..3}.md`), ADR, modèle de menace (`security/THREAT_MODEL.md`), rapports de validation et de reprise (`reports/`, dont `2026-12-15-session-agent-interface-gardes-fous-parcours.md`).
+- `lean/examples/phase0-demo` — projet Lean de démonstration isolé (`trusted-demo`) ; les théorèmes pédagogiques sont dans `Phase0Demo/Basic.lean` (ne pas décaler ses lignes) et `Phase0Demo/ProgressiveExamples.lean` (arithmétique, branchement, quantificateurs, récurrence) ; l'entrée `Phase0Demo.lean` importe les deux sans porter de symbole propre.
+- `docs/` — spécifications par phase (`specifications/PHASE_{0..3}.md`), ADR, modèle de menace (`security/THREAT_MODEL.md`), gouvernance (`CONTRIBUTING.md`, `SECURITY.md`, `docs/RELEASE_READINESS.md`), rapports d'audit et de validation (`reports/`).
 
 ## 3. État d'avancement
 
@@ -34,13 +34,13 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 | 2     | Symboles de document, inspection de sous-expressions, diffs d'étapes, arbre de preuve ramifié, onboarding | ✅ Terminée |
 | 3     | Résolution réelle des dépendances Lean, arbre de buts par `mvarId`/case, branches interactives            | ✅ Terminée |
 
-Au-delà (livrés sur `main`, voir `CHANGELOG.md` et `docs/reports/2026-12-15-session-agent-interface-gardes-fous-parcours.md`) :
+Au-delà (livrés sur `main`, voir `CHANGELOG.md` et `docs/reports/IMPROVEMENT_IMPLEMENTATION.md`) :
 
-- **Assistant pédagogique IA (OpenRouter, modèles gratuits `:free` uniquement)** : intégré (bridge `/ai/*`, réglages, panneau atelier) sous la règle d'autorité (`origin: 'ai-proposal'`, `isFormalProof: false`, clé API en mémoire du bridge uniquement).
-- **Bibliothèque Mathlib** : page « Bibliothèque » avec catalogue curaté en accordéon, projet isolé `mathlib-demo` créé à la demande dans `LEAN_WORKSPACE_ROOT` (`~/.local/share/LeanVisualLab/workspace`, hors dépôt) via `/mathlib/status` + `/mathlib/setup`, rapatriement vérifié dans l'éditeur.
-- **Parcours guidé & ergonomie débutants** : panneau déplaçable en 6 étapes (`GuidedWorkflow`, surbrillance `data-tour`, verdict vert/rouge sur `verification-result`, retour en arrière), `VerificationBadge`, distinction des fichiers non-`.lean` (`lakefile.toml`, `lean-toolchain`…), page « Documentation » (Glossaire 24 termes + Encyclopédie 6 chapitres + ~60 `InfoTip` FR/EN), diagnostics/versions/faisabilité déplacés vers Paramètres → « État du système », scan récursif (`depth <= 4`, hors `.lake`/`node_modules`/`build`) + sauvegarde/renommage/suppression via modales dédiées (`ProjectRenameModal`, `ProjectDeleteModal`), et garde-fou d'inactivité (3 min / plafond 10 min) réarmé par la progression granulaire `$/lean/fileProgress` (`L<ligne>/<total>`).
-- **Récupération LSP worker** : `lspClient.ts` + `bridgeService.ts` détectent les pertes de fichier après redémarrage du worker Lean (réouverture auto sur `updateDocument` et `-32801` sur `getProofInformation`).
-- **Suites connues / chantiers reportés** : widgets `ProofWidgets4`, et généralisation de la récupération `-32801` (« closed file ») à `getDocumentSymbols` et `getProofTimeline`.
+- **Assistant pédagogique IA (OpenRouter, modèles gratuits `:free` uniquement)** : intégré (bridge `/ai/*`, réglages, panneau atelier) sous la règle d'autorité (`origin: 'ai-proposal'`, `isFormalProof: false`, clé API en mémoire du bridge uniquement, délimitation XML `<lean_context>` / `<learner_question>`, réponses bornées).
+- **Bibliothèque Mathlib** : page « Bibliothèque » avec catalogue curaté en accordéon, projet isolé `mathlib-demo` créé à la demande dans `LEAN_WORKSPACE_ROOT` (`~/.local/share/LeanVisualLab/workspace`, hors dépôt) via `/mathlib/status` + `/mathlib/setup` + `/mathlib/cancel`, détection `incompatible_toolchain`, rapatriement vérifié dans l'éditeur.
+- **Parcours guidé & ergonomie débutants** : panneau déplaçable en 6 étapes (`GuidedWorkflow`), `VerificationBadge`, distinction des fichiers non-`.lean`, page « Documentation », sélecteur d'affichage progressif à 3 niveaux (`discovery` / `intermediate` / `expert`), navigation clavier dans `ProofFlowVisualizer`, zoom (`75%`–`150%`) + pliage/dépliage + mode compact dans `ProofTreeGraph`, bannière de sous-expression obsolète, modales `ProjectRenameModal`/`ProjectDeleteModal`, et garde-fou d'inactivité `$/lean/fileProgress`.
+- **Récupération LSP worker & durcissement sécurité** : récupération `-32801` (« closed file ») généralisée (`getProofInformation`, `getSubexprInfo`, `getDocumentSymbols`, `getProofTimeline`), vérification stricte des versions de diagnostics (`documentDirty`, `diagnosticVersion`), défense DNS rebinding (`HOST_NOT_ALLOWED`), `trustProxy` explicite, protection `WORKSPACE_ROOT_PROTECTED` et durcissement `saveProjectFile` (1 MiB, anti-symlinks, anti-dossiers cachés).
+- **Suites connues / décisions ouvertes** : widgets `ProofWidgets4`, vérification locale `lake build` + `tests/integration/leanLsp.integration.test.ts` + build Rust Tauri, et choix de licence (`LICENSE` absent, décision bloquante du mainteneur).
 
 ## 4. Workflow de développement (agent cloud + machine locale)
 

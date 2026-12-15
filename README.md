@@ -10,9 +10,9 @@ Application publique d'exploration et de visualisation pédagogique des preuves 
 - **Phase 1 — Visualisation interactive & Workspace Trust** ✅ : `ProofFlowVisualizer` (chronologie de tactiques jouable), cycle RPC complet (`connect`/`keepAlive`/`release`), suivi `fileProgress`, workspace trust (lecture seule par défaut, approbation explicite des projets externes).
 - **Phase 2 — Arbres de preuve & inspection de sous-expressions** ✅ : symboles de document via `textDocument/documentSymbol`, inspection de sous-expressions via Lean RPC (`infoToInteractive`) avec repli `hover`, diffs de contexte par étape, graphe d'arbre de preuve ramifié (`ProofTreeGraph`), onboarding intégré avec mode démo automatique.
 - **Phase 3 — Dépendances réelles & arbre de buts `mvarId`** ✅ : résolution réelle des dépendances Lean (`textDocument/definition` + `hover`, classées `lean-lsp` sans invention, signatures dépliables, étapes référençantes), théorème ramifié réel dans le projet démo (`and_intro_demo`), arbre de buts par `mvarId`/case (`ProofGoalBranch`), sélection d'une branche synchronisée avec la chronologie et l'éditeur, bannière « but fermé », état « non résolu » explicite en cas d'échec LSP.
-- **Phase 4 — Non spécifiée** : chantiers reportés ouverts = assistant IA et widgets `ProofWidgets4`.
+- **Phase 4 / Post-Phase 3 livrés** : assistant pédagogique IA OpenRouter (`:free` uniquement, facultatif), bibliothèque Mathlib à la demande, parcours guidé (`GuidedWorkflow`), exemples progressifs (`ProgressiveExamples.lean`), niveaux d'affichage progressif, et durcissement complet de l'audit (sécurité, versionnage LSP, accessibilité). Les widgets riches `ProofWidgets4` restent ouverts pour une phase ultérieure.
 
-Voir `docs/specifications/PHASE_{0..3}.md` pour les spécifications détaillées et `docs/reports/` pour les comptes rendus de validation locale.
+Voir `docs/specifications/PHASE_{0..3}.md` pour les spécifications détaillées, `docs/reports/` pour les comptes rendus d'audit et de validation locale, ainsi que `CONTRIBUTING.md`, `SECURITY.md` et `docs/RELEASE_READINESS.md`.
 
 ## Fonctionnalités principales
 
@@ -93,7 +93,7 @@ En mode packagé, le shell Tauri lance `node <resource_dir>/lean-bridge.cjs` (br
 
 ## Configurer et tester le projet Lean de démonstration
 
-Le projet isolé se trouve dans `lean/examples/phase0-demo` (statut `trusted-demo`, les théorèmes pédagogiques sont dans `Phase0Demo/Basic.lean`) :
+Le projet isolé se trouve dans `lean/examples/phase0-demo` (statut `trusted-demo`, les théorèmes pédagogiques sont dans `Phase0Demo/Basic.lean` et les 4 exemples progressifs dans `Phase0Demo/ProgressiveExamples.lean`) :
 
 ```bash
 cd lean/examples/phase0-demo
@@ -122,11 +122,11 @@ Note : `tests/integration` exécute des tests contre un vrai serveur LSP `lean -
 
 ## Limitations connues
 
-- L'assistant pédagogique OpenRouter (modèles gratuits `:free`) explique uniquement le contexte réel Lean 4 sans jamais vérifier de preuve ; le paquet `@google/genai` présent dans les dépendances reste inutilisé.
-- La récupération LSP « fichier perdu » sur redémarrage du worker (`didOpen` sur absence d'activité / `-32801`) couvre `updateDocument` et `getProofInformation`, pas encore `getDocumentSymbols` ni `getProofTimeline`.
+- L'assistant pédagogique OpenRouter (modèles gratuits `:free`) explique uniquement le contexte réel Lean 4 sans jamais vérifier de preuve.
 - Le scan récursif de `LEAN_WORKSPACE_ROOT` explore jusqu'à 4 niveaux de sous-dossiers (en ignorant `.lake`, `.git`, `node_modules`, `build` et `target`).
 - Les widgets interactifs riches `ProofWidgets4` nécessitent une intégration dédiée.
 - La compilation Desktop Tauri requiert un environnement équipé de Rust et des SDK natifs Linux/Windows/macOS.
+- Aucun fichier `LICENSE` n'est encore présent à la racine : le choix de licence reste une décision bloquante du mainteneur avant publication publique (`docs/RELEASE_READINESS.md`).
 
 ## Dépannage
 

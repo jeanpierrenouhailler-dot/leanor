@@ -37,7 +37,8 @@ export interface MathlibStatusResponse {
   exists: boolean;
   hasMathlibDep: boolean;
   toolchain: string | null;
-  state: 'not_created' | 'ready' | 'error';
+  hostLeanVersion?: string | null;
+  state: 'not_created' | 'ready' | 'incompatible_toolchain' | 'error';
   busy: boolean;
   step: string | null;
   lastError: string | null;
@@ -84,7 +85,12 @@ export interface FileProgressEventPayload {
 }
 
 export interface BridgeStreamHandlers {
-  onDiagnostics?: (payload: { sessionId: string; uri: string; diagnostics: Diagnostic[] }) => void;
+  onDiagnostics?: (payload: {
+    sessionId: string;
+    uri: string;
+    diagnostics: Diagnostic[];
+    version?: number | null;
+  }) => void;
   onFileProgress?: (payload: FileProgressEventPayload) => void;
   onLog?: (entry: BridgeLogRecord) => void;
   onSessionChanged?: (session: LeanSession) => void;
@@ -353,6 +359,14 @@ export class LeanBridgeClient {
     return res.status;
   }
 
+  public async cancelMathlibSetup(): Promise<MathlibStatusResponse> {
+    const res = await this.request<{ cancelled: boolean; status: MathlibStatusResponse }>(
+      '/mathlib/cancel',
+      { method: 'POST' },
+    );
+    return res.status;
+  }
+
   public async configureAi(apiKey: string | null, model: string | null): Promise<void> {
     await this.request<{ configured: boolean; model: string | null }>('/ai/config', {
       method: 'POST',
@@ -387,7 +401,12 @@ export class LeanBridgeClient {
         const msg = JSON.parse(String(event.data)) as { event?: string; payload?: unknown };
         if (msg.event === 'diagnostics' && handlers.onDiagnostics) {
           handlers.onDiagnostics(
-            msg.payload as { sessionId: string; uri: string; diagnostics: Diagnostic[] },
+            msg.payload as {
+              sessionId: string;
+              uri: string;
+              diagnostics: Diagnostic[];
+              version?: number | null;
+            },
           );
         } else if (msg.event === 'fileProgress' && handlers.onFileProgress) {
           handlers.onFileProgress(msg.payload as FileProgressEventPayload);

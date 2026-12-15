@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookMarked, ChevronDown, Download, Library, Loader2 } from 'lucide-react';
+import { BookMarked, ChevronDown, Download, Library, Loader2, X } from 'lucide-react';
 import type { TranslationDictionary } from '@lvl/i18n';
 import { Button, InfoTip, StatusLabel } from '@lvl/ui';
 import type { MathlibStatusResponse } from '../bridgeClient';
@@ -9,6 +9,7 @@ export interface MathlibLibraryViewProps {
   status: MathlibStatusResponse | null;
   importingId: string | null;
   onInstall: () => void;
+  onCancel?: () => void;
   onImport: (entry: MathlibCatalogEntry) => void;
   t: TranslationDictionary;
   locale: 'fr' | 'en';
@@ -23,6 +24,7 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
   status,
   importingId,
   onInstall,
+  onCancel,
   onImport,
   t,
   locale,
@@ -34,6 +36,7 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
 
   const ready = status?.state === 'ready';
   const busy = status?.busy ?? false;
+  const incompatibleToolchain = status?.state === 'incompatible_toolchain';
   const total = mathlibCatalog.reduce((acc, domain) => acc + domain.entries.length, 0);
 
   return (
@@ -77,15 +80,17 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
                   ? t.library.stateReady
                   : busy
                     ? t.library.stateBusy
-                    : status.state === 'error'
-                      ? t.library.stateError
-                      : t.library.stateNotCreated
+                    : incompatibleToolchain
+                      ? t.library.stateIncompatibleToolchain
+                      : status.state === 'error'
+                        ? t.library.stateError
+                        : t.library.stateNotCreated
               }
             />
           ) : (
             <StatusLabel tone="warning" label={t.library.stateUnknown} />
           )}
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             {!ready && !busy && status?.projectPath ? (
               <Button variant="primary" size="sm" onClick={onInstall}>
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
@@ -93,13 +98,29 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
               </Button>
             ) : null}
             {busy ? (
-              <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                {status?.step ?? t.library.stateBusy}
-              </span>
+              <>
+                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  {status?.step ?? t.library.stateBusy}
+                </span>
+                {onCancel ? (
+                  <Button variant="secondary" size="sm" onClick={onCancel}>
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.library.cancelButton}</span>
+                  </Button>
+                ) : null}
+              </>
             ) : null}
           </div>
         </div>
+        {incompatibleToolchain ? (
+          <p className="text-xs text-amber-700 dark:text-amber-300" role="status">
+            {t.library.incompatibleToolchainHint}
+            {status?.hostLeanVersion && status?.toolchain
+              ? ` (${status.hostLeanVersion} ≠ ${status.toolchain})`
+              : ''}
+          </p>
+        ) : null}
         {status?.lastError ? (
           <p className="text-xs text-red-700 dark:text-red-400" role="alert">
             {t.library.errorPrefix} : {status.lastError}
@@ -124,14 +145,19 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
             ) : null}
           </div>
         ) : null}
-        {!ready ? (
+        {!ready && !incompatibleToolchain ? (
           <p className="text-xs text-amber-700 dark:text-amber-400">{t.library.needMathlib}</p>
         ) : null}
       </section>
 
-      <p className="text-xs text-slate-500 dark:text-slate-400">
-        {mathlibCatalog.length} {t.library.domainsLabel} · {total} {t.library.theoremsLabel}
-      </p>
+      <div className="space-y-1">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          {mathlibCatalog.length} {t.library.domainsLabel} · {total} {t.library.theoremsLabel}
+        </p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          {t.library.catalogProvenanceNote}
+        </p>
+      </div>
 
       <section className="space-y-2.5">
         {mathlibCatalog.map((domain) => {

@@ -9,6 +9,7 @@ export interface AiAssistantCardProps {
   isBusy: boolean;
   error: string | null;
   configured: boolean;
+  modelName?: string | null;
   onExplain: () => void;
   t: TranslationDictionary;
 }
@@ -22,6 +23,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
   isBusy,
   error,
   configured,
+  modelName = null,
   onExplain,
   t,
 }) => {
@@ -58,6 +60,17 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
       </div>
 
       <p className="text-[11px] text-slate-500 dark:text-slate-400">{t.ai.panelDescription}</p>
+
+      {modelName ? (
+        <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
+          {t.ai.modelLabel} : {modelName}
+        </p>
+      ) : null}
+
+      <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+        <span className="font-medium">{t.ai.transmittedFieldsLabel} :</span>{' '}
+        {t.ai.transmittedFieldsValue}
+      </p>
 
       {!configured ? (
         <p className="text-[11px] text-amber-700 dark:text-amber-400">{t.ai.notConfigured}</p>

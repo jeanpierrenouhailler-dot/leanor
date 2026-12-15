@@ -156,4 +156,38 @@ describe('Lean Bridge project mutations', () => {
       code: 'DEMO_PROJECT_PROTECTED',
     });
   });
+
+  it('forbids deleting or renaming a workspace root and rejects hidden/symlink/oversized file saves', async () => {
+    await expect(service.deleteProject(workspaceRoot)).rejects.toMatchObject({
+      code: 'WORKSPACE_ROOT_PROTECTED',
+    });
+    await expect(service.renameProject(workspaceRoot, 'renamed-root')).rejects.toMatchObject({
+      code: 'WORKSPACE_ROOT_PROTECTED',
+    });
+
+    const dir = makeProject('hardened-save');
+    await service.trustProject(dir);
+
+    await expect(service.saveProjectFile(dir, '.git/config', 'evil')).rejects.toMatchObject({
+      code: 'FORBIDDEN_FILE_PATH',
+    });
+    await expect(
+      service.saveProjectFile(dir, '.lake/build/Main.lean', 'evil'),
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN_FILE_PATH',
+    });
+
+    const outsideTarget = path.join(tmpDir, 'outside-target.lean');
+    fs.writeFileSync(outsideTarget, '-- outside\n');
+    fs.mkdirSync(path.join(dir, 'links'), { recursive: true });
+    fs.symlinkSync(outsideTarget, path.join(dir, 'links', 'sym.lean'));
+    await expect(service.saveProjectFile(dir, 'links/sym.lean', 'evil')).rejects.toThrow();
+
+    const oversizedContent = 'a'.repeat(1024 * 1024 + 1);
+    await expect(service.saveProjectFile(dir, 'Main.lean', oversizedContent)).rejects.toMatchObject(
+      {
+        code: 'FILE_TOO_LARGE',
+      },
+    );
+  });
 });

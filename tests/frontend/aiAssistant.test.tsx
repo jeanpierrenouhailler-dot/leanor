@@ -112,10 +112,46 @@ describe('AI assistant UI (OpenRouter free models)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: t.settings.aiSave }));
 
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith(
-      'sk-or-test-1234567890',
-      'deepseek/deepseek-chat-v3-0324:free',
-    ));
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(
+        'sk-or-test-1234567890',
+        'deepseek/deepseek-chat-v3-0324:free',
+      ),
+    );
     expect(screen.getByText(t.settings.aiSaved)).toBeInTheDocument();
+  });
+
+  it('displays the selected AI model and transmitted-fields notice, and closes SettingsModal on Escape', () => {
+    render(
+      <AiAssistantCard
+        explanation={null}
+        isBusy={false}
+        error={null}
+        configured
+        modelName="deepseek/deepseek-chat-v3-0324:free"
+        onExplain={() => {}}
+        t={t}
+      />,
+    );
+    expect(screen.getByText(/deepseek\/deepseek-chat-v3-0324:free/)).toBeInTheDocument();
+    expect(screen.getByText(t.ai.transmittedFieldsValue)).toBeInTheDocument();
+
+    const onClose = vi.fn();
+    render(
+      <SettingsModal
+        open
+        onClose={onClose}
+        locale="fr"
+        onChangeLocale={() => {}}
+        theme="light"
+        onChangeTheme={() => {}}
+        bridgeEndpoint="/api/bridge"
+        aiStatus={null}
+        onSaveAiConfig={async () => {}}
+        t={t}
+      />,
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

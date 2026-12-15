@@ -22,7 +22,7 @@ import {
   type TaggedTextNode,
 } from '@lvl/proof-model';
 import { Button, StaticExampleNotice, StatusLabel } from '@lvl/ui';
-import { SubexprInspectorCard } from './ProofStateView';
+import { SubexprInspectorCard, type DisclosureLevel } from './ProofStateView';
 import { ProofTreeGraph } from './ProofTreeGraph';
 
 export interface ProofFlowVisualizerProps {
@@ -35,7 +35,9 @@ export interface ProofFlowVisualizerProps {
   inspectedSubexpr?: SubexprPopupInfo | null;
   isInspectingSubexpr?: boolean;
   subexprUnavailable?: boolean;
+  subexprStale?: boolean;
   onClearSubexpr?: () => void;
+  disclosureLevel?: DisclosureLevel;
   t: TranslationDictionary;
 }
 
@@ -59,7 +61,9 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
   inspectedSubexpr,
   isInspectingSubexpr = false,
   subexprUnavailable = false,
+  subexprStale = false,
   onClearSubexpr,
+  disclosureLevel = 'intermediate',
   t,
 }) => {
   const [staticShowcaseVariant, setStaticShowcaseVariant] = useState<
@@ -197,8 +201,37 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
   const dependencies = activeTimeline.dependencies ?? [];
   const selectedBranchStepSet = new Set(selectedBranch?.stepIndices ?? []);
 
+  const handleExplorerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (steps.length === 0) {
+      return;
+    }
+    const targetTag = (e.target as HTMLElement | null)?.tagName;
+    if (targetTag === 'INPUT' || targetTag === 'TEXTAREA' || targetTag === 'SELECT') {
+      return;
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      handleStepSelect(Math.max(0, safeIndex - 1));
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      handleStepSelect(Math.min(steps.length - 1, safeIndex + 1));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      handleStepSelect(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      handleStepSelect(steps.length - 1);
+    }
+  };
+
   return (
-    <div className="space-y-4">
+    <div
+      className="space-y-4 focus:outline-none"
+      tabIndex={0}
+      role="region"
+      aria-label={t.visualizer.title}
+      onKeyDown={handleExplorerKeyDown}
+    >
       {isStatic ? (
         <div className="space-y-2">
           <StaticExampleNotice
@@ -345,6 +378,7 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
           selectedGoalKey={selectedGoalKey}
           onSelectStep={handleStepSelect}
           onSelectBranch={handleBranchSelect}
+          disclosureLevel={disclosureLevel}
           t={t}
         />
       ) : (
@@ -385,16 +419,23 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
       {/* Goal, Context Diff & Hypothesis Visual Flow Stage */}
       {currentEntry ? (
         <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-medium text-slate-800 dark:text-slate-200">
-              {t.visualizer.hypothesisFlow}
-            </span>
-            <span className="font-mono tabular-nums">
-              L{currentEntry.step.range.start.line + 1}
-            </span>
+          <div className="space-y-0.5">
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-medium text-slate-800 dark:text-slate-200">
+                {t.visualizer.hypothesisFlow}
+              </span>
+              <span className="font-mono tabular-nums">
+                L{currentEntry.step.range.start.line + 1}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <span>{t.visualizer.beforeTacticHint}</span>
+              <span className="font-mono text-[10px]">{t.visualizer.keyboardNavHint}</span>
+            </div>
           </div>
 
-          {currentDiff &&
+          {disclosureLevel !== 'discovery' &&
+          currentDiff &&
           (currentDiff.addedHypotheses.length > 0 || currentDiff.removedHypotheses.length > 0) ? (
             <div className="rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 px-2.5 py-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono">
               {currentDiff.addedHypotheses.length > 0 ? (
@@ -521,7 +562,9 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
             inspectedSubexpr={inspectedSubexpr}
             isInspectingSubexpr={isInspectingSubexpr}
             subexprUnavailable={subexprUnavailable}
+            subexprStale={subexprStale}
             onClearSubexpr={onClearSubexpr}
+            disclosureLevel={disclosureLevel}
             t={t}
           />
         </div>

@@ -1,9 +1,9 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export type MathlibSetupState = 'not_created' | 'ready' | 'error';
+export type MathlibSetupState = 'not_created' | 'ready' | 'incompatible_toolchain' | 'error';
 
 export interface MathlibStatus {
   /** Configured user workspace root (LEAN_WORKSPACE_ROOT), null when absent. */
@@ -13,12 +13,19 @@ export interface MathlibStatus {
   exists: boolean;
   hasMathlibDep: boolean;
   toolchain: string | null;
+  hostLeanVersion: string | null;
   state: MathlibSetupState;
   /** True while a setup job (lake update / cache / build) is running. */
   busy: boolean;
   /** Current step label of the running job, null when idle. */
   step: string | null;
   lastError: string | null;
+}
+
+export interface MathlibManagerOptions {
+  hostLeanVersion?: string | null;
+  elanInstalled?: boolean;
+  skipHostProbe?: boolean;
 }
 
 export class MathlibSetupError extends Error {
@@ -59,6 +66,14 @@ end MathlibDemo
 
 type LogFn = (level: 'info' | 'warn' | 'error', message: string) => void;
 
+export function normalizeLeanToolchainVersion(raw: string | null | undefined): string | null {
+  if (!raw) {
+    return null;
+  }
+  const match = /v?(\d+\.\d+\.\d+(?:-[a-zA-Z0-9._-]+)?)/.exec(raw);
+  return match?.[1] ?? null;
+}
+
 /**
  * Creates and prepares the isolated `mathlib-demo` project inside the user
  * workspace root (LEAN_WORKSPACE_ROOT): pins Mathlib's toolchain, requires
@@ -68,18 +83,59 @@ type LogFn = (level: 'info' | 'warn' | 'error', message: string) => void;
  */
 export class MathlibProjectManager {
   private busy = false;
+  private cancelled = false;
   private step: string | null = null;
   private lastError: string | null = null;
   private child: ChildProcess | null = null;
+  private hostLeanVersion: string | null;
+  private elanInstalled: boolean;
 
   constructor(
     private readonly workspaceRoot: string | null,
     private readonly allowedRoots: readonly string[],
     private readonly log: LogFn,
-  ) {}
+    options: MathlibManagerOptions = {},
+  ) {
+    this.hostLeanVersion = options.hostLeanVersion ?? null;
+    this.elanInstalled = options.elanInstalled ?? false;
+    if (!options.skipHostProbe && options.hostLeanVersion === undefined) {
+      void this.probeHostTools();
+    }
+  }
 
   get projectPath(): string | null {
     return this.workspaceRoot ? path.join(this.workspaceRoot, 'mathlib-demo') : null;
+  }
+
+  private async probeHostTools(): Promise<{
+    hasElan: boolean;
+    hasLake: boolean;
+    leanVersion: string | null;
+  }> {
+    const env = withElanPath();
+    const runProbe = (cmd: string, args: string[]): Promise<string | null> =>
+      new Promise((resolve) => {
+        execFile(cmd, args, { env, timeout: 3000 }, (err, stdout) => {
+          if (err) {
+            resolve(null);
+            return;
+          }
+          resolve(stdout.trim() || null);
+        });
+      });
+
+    const [elanOut, lakeOut, leanOut] = await Promise.all([
+      runProbe('elan', ['--version']),
+      runProbe('lake', ['--version']),
+      runProbe('lean', ['--version']),
+    ]);
+    this.elanInstalled = elanOut !== null;
+    this.hostLeanVersion = leanOut;
+    return {
+      hasElan: elanOut !== null,
+      hasLake: lakeOut !== null,
+      leanVersion: leanOut,
+    };
   }
 
   getStatus(): MathlibStatus {
@@ -101,8 +157,21 @@ export class MathlibProjectManager {
         hasMathlibDep = false;
       }
     }
+
+    const normalizedProject = normalizeLeanToolchainVersion(toolchain);
+    const normalizedHost = normalizeLeanToolchainVersion(this.hostLeanVersion);
+    const hasToolchainMismatch =
+      exists &&
+      hasMathlibDep &&
+      !this.elanInstalled &&
+      normalizedProject !== null &&
+      normalizedHost !== null &&
+      normalizedProject !== normalizedHost;
+
     let state: MathlibSetupState = 'not_created';
-    if (
+    if (hasToolchainMismatch) {
+      state = 'incompatible_toolchain';
+    } else if (
       exists &&
       hasMathlibDep &&
       projectPath !== null &&
@@ -110,7 +179,7 @@ export class MathlibProjectManager {
     ) {
       state = 'ready';
     } else if (this.lastError !== null) {
-      state = 'error';
+      state = /toolchain|elan/i.test(this.lastError) ? 'incompatible_toolchain' : 'error';
     }
     return {
       workspaceRoot: this.workspaceRoot,
@@ -118,6 +187,7 @@ export class MathlibProjectManager {
       exists,
       hasMathlibDep,
       toolchain,
+      hostLeanVersion: this.hostLeanVersion,
       state,
       busy: this.busy,
       step: this.step,
@@ -154,9 +224,14 @@ export class MathlibProjectManager {
     }
 
     this.busy = true;
+    this.cancelled = false;
     this.lastError = null;
     void this.runSetup()
       .catch((err: unknown) => {
+        if (this.cancelled) {
+          this.lastError = 'Mathlib setup cancelled by user.';
+          return;
+        }
         const message = err instanceof Error ? err.message : String(err);
         this.lastError = message;
         this.log('error', `Mathlib setup failed: ${message}`);
@@ -167,10 +242,32 @@ export class MathlibProjectManager {
       });
   }
 
+  cancel(): boolean {
+    if (!this.busy && !this.child) {
+      return false;
+    }
+    this.cancelled = true;
+    this.child?.kill('SIGKILL');
+    this.child = null;
+    this.busy = false;
+    this.step = null;
+    this.lastError = 'Mathlib setup cancelled by user.';
+    this.log('warn', 'Mathlib setup cancelled by user.');
+    return true;
+  }
+
   private async runSetup(): Promise<void> {
     const projectPath = this.projectPath;
     if (!projectPath) {
       throw new MathlibSetupError('No project path.', 'MATHLIB_NO_PROJECT', 500);
+    }
+    const tools = await this.probeHostTools();
+    if (!tools.hasLake) {
+      throw new MathlibSetupError(
+        'Lake / Lean 4 tools were not found on PATH (install elan and lake first).',
+        'MATHLIB_TOOLS_MISSING',
+        400,
+      );
     }
     this.log('info', `Mathlib setup started in ${projectPath}`);
     this.step = 'Préparation du projet / Preparing project';
@@ -180,16 +277,26 @@ export class MathlibProjectManager {
 
     this.step = 'Récupération de la toolchain Mathlib / Fetching Mathlib toolchain';
     const toolchain = await fetchMathlibToolchain();
+    if (this.cancelled) {
+      return;
+    }
     fs.writeFileSync(path.join(projectPath, 'lean-toolchain'), `${toolchain}\n`, 'utf8');
     this.log('info', `Mathlib toolchain pinned: ${toolchain}`);
 
     await this.runLakeStep(projectPath, 'lake update', 30 * 60_000);
+    if (this.cancelled) return;
     await this.runLakeStep(projectPath, 'lake exe cache get', 60 * 60_000);
+    if (this.cancelled) return;
     await this.runLakeStep(projectPath, 'lake build MathlibDemo', 60 * 60_000);
     this.log('info', 'Mathlib setup completed: project ready.');
   }
 
   private runLakeStep(projectPath: string, command: string, timeoutMs: number): Promise<void> {
+    if (this.cancelled) {
+      return Promise.reject(
+        new MathlibSetupError('Mathlib setup cancelled by user.', 'MATHLIB_CANCELLED', 499),
+      );
+    }
     this.step = command;
     this.log('info', `Mathlib setup: running ${command}…`);
     return new Promise((resolve, reject) => {
@@ -234,6 +341,12 @@ export class MathlibProjectManager {
         settled = true;
         clearTimeout(timer);
         this.child = null;
+        if (this.cancelled) {
+          reject(
+            new MathlibSetupError('Mathlib setup cancelled by user.', 'MATHLIB_CANCELLED', 499),
+          );
+          return;
+        }
         if (code === 0) {
           resolve();
         } else {
@@ -250,6 +363,7 @@ export class MathlibProjectManager {
   }
 
   stop(): void {
+    this.cancelled = true;
     this.child?.kill('SIGKILL');
     this.child = null;
     this.busy = false;

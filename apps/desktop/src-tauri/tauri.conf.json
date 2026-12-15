@@ -35,6 +35,7 @@
       "../../../lean/examples/phase0-demo/lake-manifest.json": "lean/examples/phase0-demo/lake-manifest.json",
       "../../../lean/examples/phase0-demo/Phase0Demo.lean": "lean/examples/phase0-demo/Phase0Demo.lean",
       "../../../lean/examples/phase0-demo/Phase0Demo/Basic.lean": "lean/examples/phase0-demo/Phase0Demo/Basic.lean",
+      "../../../lean/examples/phase0-demo/Phase0Demo/ProgressiveExamples.lean": "lean/examples/phase0-demo/Phase0Demo/ProgressiveExamples.lean",
       "../../../lean/examples/phase0-demo/Phase0Demo/ControlledErrors.lean": "lean/examples/phase0-demo/Phase0Demo/ControlledErrors.lean"
     }
   }

@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createLeanBridgeRouter,
   LocalLeanBridgeService,
+  MathlibProjectManager,
   SessionTokenManager,
   type BridgeConfig,
 } from '@lvl/lean-bridge';
@@ -206,5 +207,44 @@ describe('Mathlib library bridge endpoints', () => {
     } finally {
       await new Promise<void>((resolve) => noRootServer.close(() => resolve()));
     }
+  });
+
+  it('detects incompatible_toolchain only when elan is absent and host Lean mismatches Mathlib toolchain', () => {
+    const tcWorkspace = path.join(tmpDir, 'tc-workspace');
+    const mathlibDemo = path.join(tcWorkspace, 'mathlib-demo');
+    fs.mkdirSync(mathlibDemo, { recursive: true });
+    fs.writeFileSync(path.join(mathlibDemo, 'lean-toolchain'), 'leanprover/lean4:v4.37.0-rc2\n');
+    fs.writeFileSync(
+      path.join(mathlibDemo, 'lakefile.toml'),
+      'name = "mathlib-demo"\n\n[[require]]\nname = "mathlib"\n',
+    );
+    fs.writeFileSync(path.join(mathlibDemo, 'lake-manifest.json'), '{}');
+
+    const mismatchedManager = new MathlibProjectManager(
+      tcWorkspace,
+      [tcWorkspace],
+      () => undefined,
+      {
+        hostLeanVersion: 'Lean (version 4.14.0, commit abc)',
+        elanInstalled: false,
+        skipHostProbe: true,
+      },
+    );
+    expect(mismatchedManager.getStatus().state).toBe('incompatible_toolchain');
+
+    // When elan is present, elan switches toolchains automatically so state remains ready.
+    const elanManager = new MathlibProjectManager(tcWorkspace, [tcWorkspace], () => undefined, {
+      hostLeanVersion: 'Lean (version 4.14.0, commit abc)',
+      elanInstalled: true,
+      skipHostProbe: true,
+    });
+    expect(elanManager.getStatus().state).toBe('ready');
+
+    // cancel() returns false when idle and cleanly resets state when active.
+    expect(elanManager.cancel()).toBe(false);
+    (elanManager as unknown as { busy: boolean }).busy = true;
+    expect(elanManager.cancel()).toBe(true);
+    expect(elanManager.getStatus().busy).toBe(false);
+    expect(elanManager.getStatus().lastError).toContain('cancelled');
   });
 });

@@ -97,6 +97,7 @@ export class LeanLspClient extends EventEmitter {
   private readonly pending = new Map<number, PendingRequest>();
   private readonly diagnosticsByUri = new Map<string, Diagnostic[]>();
   private readonly diagnosticVersionsByUri = new Map<string, number | null>();
+  private readonly expectedDocumentVersionByUri = new Map<string, number>();
   private readonly fileProgressDoneByUri = new Set<string>();
   private readonly fileProgressAtByUri = new Map<string, number>();
   private readonly openDocumentUris = new Set<string>();
@@ -221,8 +222,11 @@ export class LeanLspClient extends EventEmitter {
   }
 
   public openDocument(uri: string, text: string, version = 1): void {
+    this.releaseRpcSession(uri);
+    this.diagnosticsByUri.delete(uri);
     this.diagnosticVersionsByUri.delete(uri);
     this.fileProgressDoneByUri.delete(uri);
+    this.expectedDocumentVersionByUri.set(uri, version);
     this.openDocumentUris.add(uri);
     this.sendNotification('textDocument/didOpen', {
       textDocument: {
@@ -235,8 +239,6 @@ export class LeanLspClient extends EventEmitter {
   }
 
   public updateDocument(uri: string, text: string, version: number): void {
-    this.diagnosticVersionsByUri.delete(uri);
-    this.fileProgressDoneByUri.delete(uri);
     // A didChange for a file the server no longer knows (its worker restarted,
     // e.g. during a Lake import setup) is silently ignored: recover by sending
     // a full didOpen instead, which re-registers and re-elaborates the file.
@@ -244,6 +246,10 @@ export class LeanLspClient extends EventEmitter {
       this.openDocument(uri, text, version);
       return;
     }
+    this.diagnosticsByUri.delete(uri);
+    this.diagnosticVersionsByUri.delete(uri);
+    this.fileProgressDoneByUri.delete(uri);
+    this.expectedDocumentVersionByUri.set(uri, version);
     this.sendNotification('textDocument/didChange', {
       textDocument: { uri, version },
       contentChanges: [{ text }],
@@ -254,11 +260,25 @@ export class LeanLspClient extends EventEmitter {
     this.releaseRpcSession(uri);
     this.diagnosticsByUri.delete(uri);
     this.diagnosticVersionsByUri.delete(uri);
+    this.expectedDocumentVersionByUri.delete(uri);
     this.fileProgressDoneByUri.delete(uri);
     this.openDocumentUris.delete(uri);
     this.sendNotification('textDocument/didClose', {
       textDocument: { uri },
     });
+  }
+
+  /**
+   * Drops local tracking for a document whose LSP worker restarted, without
+   * sending $/lean/rpc/release to the dead worker.
+   */
+  public invalidateDocumentState(uri: string): void {
+    this.stopRpcKeepAlive(uri);
+    this.rpcSessionByUri.delete(uri);
+    this.diagnosticsByUri.delete(uri);
+    this.diagnosticVersionsByUri.delete(uri);
+    this.fileProgressDoneByUri.delete(uri);
+    this.openDocumentUris.delete(uri);
   }
 
   public getRpcSessionId(uri: string): string | null {
@@ -302,8 +322,19 @@ export class LeanLspClient extends EventEmitter {
     return Array.from(this.diagnosticsByUri.values()).flat();
   }
 
-  public hasReceivedDiagnosticsFor(uri: string): boolean {
-    return this.diagnosticVersionsByUri.has(uri);
+  public getDiagnosticVersion(uri: string): number | null {
+    return this.diagnosticVersionsByUri.get(uri) ?? null;
+  }
+
+  public hasReceivedDiagnosticsFor(uri: string, expectedVersion?: number): boolean {
+    if (!this.diagnosticVersionsByUri.has(uri)) {
+      return false;
+    }
+    if (expectedVersion === undefined) {
+      return true;
+    }
+    const receivedVersion = this.diagnosticVersionsByUri.get(uri) ?? null;
+    return receivedVersion === null || receivedVersion === expectedVersion;
   }
 
   /** Timestamp of the last `$/lean/fileProgress` event for the URI (0 if none). */
@@ -391,6 +422,7 @@ export class LeanLspClient extends EventEmitter {
     const position = { line, character };
 
     // 1. Attempt Lean RPC structured goals
+    let closedFileError: unknown = null;
     try {
       let rpcSessionId = this.rpcSessionByUri.get(uri);
       if (!rpcSessionId) {
@@ -458,9 +490,13 @@ export class LeanLspClient extends EventEmitter {
           };
         }
       }
-    } catch {
+    } catch (err) {
       // Lean RPC may not be supported or session expired; fall back explicitly to plainGoal
+      this.stopRpcKeepAlive(uri);
       this.rpcSessionByUri.delete(uri);
+      if (isClosedFileLspError(err)) {
+        closedFileError = err;
+      }
     }
 
     // 2. Fallback to $/lean/plainGoal and $/lean/plainTermGoal
@@ -482,8 +518,10 @@ export class LeanLspClient extends EventEmitter {
           goals.push(parsed);
         }
       }
-    } catch {
-      // plainGoal unsupported or no tactic state at cursor
+    } catch (err) {
+      if (isClosedFileLspError(err)) {
+        closedFileError = err;
+      }
     }
 
     try {
@@ -495,8 +533,10 @@ export class LeanLspClient extends EventEmitter {
       if (plainTerm && typeof plainTerm.goal === 'string') {
         termGoalText = plainTerm.goal;
       }
-    } catch {
-      // plainTermGoal unavailable at cursor
+    } catch (err) {
+      if (isClosedFileLspError(err)) {
+        closedFileError = err;
+      }
     }
 
     if (goals.length > 0 || rawPlainGoal !== null || termGoalText !== null) {
@@ -513,6 +553,10 @@ export class LeanLspClient extends EventEmitter {
         origin: 'lean-lsp',
         capturedAt: new Date().toISOString(),
       };
+    }
+
+    if (closedFileError) {
+      throw closedFileError;
     }
 
     return createUnavailableProofSnapshot({
@@ -626,7 +670,12 @@ export class LeanLspClient extends EventEmitter {
             }
           }
         }
-      } catch {
+      } catch (err) {
+        this.stopRpcKeepAlive(uri);
+        this.rpcSessionByUri.delete(uri);
+        if (isClosedFileLspError(err)) {
+          throw err;
+        }
         // Fall through to standard LSP hover when RPC info reference expired or is unavailable
       }
     }
@@ -649,7 +698,10 @@ export class LeanLspClient extends EventEmitter {
           };
         }
       }
-    } catch {
+    } catch (err) {
+      if (isClosedFileLspError(err)) {
+        throw err;
+      }
       // Hover unavailable at position
     }
 
@@ -1032,7 +1084,15 @@ export class LeanLspClient extends EventEmitter {
   private handleNotification(msg: JsonRpcNotification): void {
     if (msg.method === 'textDocument/publishDiagnostics') {
       const params = msg.params as PublishDiagnosticsParams | undefined;
-      if (!params || typeof params.uri !== 'string') {
+      if (!params || typeof params.uri !== 'string' || !this.openDocumentUris.has(params.uri)) {
+        return;
+      }
+      const expectedVersion = this.expectedDocumentVersionByUri.get(params.uri);
+      if (
+        typeof params.version === 'number' &&
+        expectedVersion !== undefined &&
+        params.version < expectedVersion
+      ) {
         return;
       }
       const receivedAt = new Date().toISOString();
@@ -1058,19 +1118,34 @@ export class LeanLspClient extends EventEmitter {
 
     if (msg.method === '$/lean/fileProgress') {
       const params = msg.params as FileProgressParams | undefined;
-      if (params?.textDocument?.uri) {
+      const uri = params?.textDocument?.uri;
+      if (uri && this.openDocumentUris.has(uri)) {
+        const expectedVersion = this.expectedDocumentVersionByUri.get(uri);
+        const progressVersion = params.textDocument.version;
+        if (
+          typeof progressVersion === 'number' &&
+          expectedVersion !== undefined &&
+          progressVersion < expectedVersion
+        ) {
+          return;
+        }
         const items = params.processing ?? [];
         const done = items.length === 0 || items.every((p) => p.kind === 2);
         if (done) {
-          this.fileProgressDoneByUri.add(params.textDocument.uri);
+          this.fileProgressDoneByUri.add(uri);
         } else {
-          this.fileProgressDoneByUri.delete(params.textDocument.uri);
+          this.fileProgressDoneByUri.delete(uri);
         }
-        this.fileProgressAtByUri.set(params.textDocument.uri, Date.now());
+        this.fileProgressAtByUri.set(uri, Date.now());
         this.emit('fileProgress', params);
       }
     }
   }
+}
+
+function isClosedFileLspError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return message.includes('-32801') || message.includes('closed file');
 }
 
 /**

@@ -44,7 +44,7 @@ import {
   StaticExampleNotice,
   StatusLabel,
 } from '@lvl/ui';
-import { ProofFlowVisualizer, ProofStateView } from '@lvl/visualizations';
+import { ProofFlowVisualizer, ProofStateView, type DisclosureLevel } from '@lvl/visualizations';
 import { AiAssistantCard } from './AiAssistantCard';
 import { ProjectDeleteModal, ProjectRenameModal } from './ProjectActionModal';
 import { VerificationBadge } from './VerificationBadge';
@@ -118,9 +118,12 @@ export interface WorkbenchViewProps {
   aiBusy?: boolean;
   aiError?: string | null;
   aiConfigured?: boolean;
+  aiModel?: string | null;
+  subexprStale?: boolean;
   onExplainWithAi?: () => void;
 }
 
+const STORAGE_DISCLOSURE_KEY = 'lvl.disclosureLevel';
 type BottomTab = 'diagnostics' | 'verification' | 'logs';
 type RightTab = 'state' | 'flow';
 
@@ -171,11 +174,32 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   aiBusy = false,
   aiError = null,
   aiConfigured = false,
+  aiModel = null,
+  subexprStale = false,
   onExplainWithAi,
 }) => {
   const [bottomTab, setBottomTab] = useState<BottomTab>('diagnostics');
   const [rightTab, setRightTab] = useState<RightTab>('state');
   const [editorMode, setEditorMode] = useState<'edit' | 'formatted'>('edit');
+  const [disclosureLevel, setDisclosureLevel] = useState<DisclosureLevel>(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_DISCLOSURE_KEY);
+      if (saved === 'discovery' || saved === 'intermediate' || saved === 'expert') {
+        return saved;
+      }
+      return 'intermediate';
+    } catch {
+      return 'intermediate';
+    }
+  });
+  const handleChangeDisclosureLevel = (level: DisclosureLevel) => {
+    setDisclosureLevel(level);
+    try {
+      window.localStorage.setItem(STORAGE_DISCLOSURE_KEY, level);
+    } catch {
+      // Ignore storage error
+    }
+  };
   const [externalPathInput, setExternalPathInput] = useState('');
   const [showProjectDetails, setShowProjectDetails] = useState(false);
   const [projectSearch, setProjectSearch] = useState('');
@@ -357,7 +381,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                             </span>
                           </span>
                           {isActive ? (
-                            <span className="shrink-0 rounded-full bg-blue-100 dark:bg-blue-900 border border-blue-200 dark:border-blue-800 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide">
+                            <span className="shrink-0 rounded-md bg-blue-100 dark:bg-blue-900 border border-blue-200 dark:border-blue-800 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide">
                               {t.project.activeProjectBadge}
                             </span>
                           ) : null}
@@ -538,7 +562,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                               )}
                               <span className="truncate font-mono">{file.relativePath}</span>
                               {!isLeanFile ? (
-                                <span className="shrink-0 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                <span className="shrink-0 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                   {t.project.configBadge}
                                 </span>
                               ) : null}
@@ -653,7 +677,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
             tip={t.tooltips.edEditor}
             actions={
               activeDocument ? (
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <div className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                     <button
                       type="button"
@@ -890,45 +914,69 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
               </div>
             </div>
 
-            {/* Proof State vs Interactive Flow Switcher */}
-            <div className="flex items-center gap-1.5 self-start">
+            {/* Proof State vs Interactive Flow Switcher + Progressive Disclosure Selector */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <div
+                  role="tablist"
+                  aria-label={t.panels.proofInformation}
+                  data-tour="proof-graph"
+                  className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={rightTab === 'state'}
+                    onClick={() => setRightTab('state')}
+                    className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      rightTab === 'state'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    {t.visualizer.stateTabLabel}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={rightTab === 'flow'}
+                    onClick={() => setRightTab('flow')}
+                    className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      rightTab === 'flow'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    {t.visualizer.tabLabel}
+                  </button>
+                </div>
+                <InfoTip
+                  text={rightTab === 'state' ? t.tooltips.psTabState : t.tooltips.psTabFlow}
+                  side="bottom"
+                />
+              </div>
+
               <div
-                role="tablist"
-                aria-label={t.panels.proofInformation}
-                data-tour="proof-graph"
+                role="group"
+                aria-label={t.proof.disclosureLabel}
                 className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={rightTab === 'state'}
-                  onClick={() => setRightTab('state')}
-                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                    rightTab === 'state'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                  }`}
-                >
-                  {t.visualizer.stateTabLabel}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={rightTab === 'flow'}
-                  onClick={() => setRightTab('flow')}
-                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                    rightTab === 'flow'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                  }`}
-                >
-                  {t.visualizer.tabLabel}
-                </button>
+                {(['discovery', 'intermediate', 'expert'] as const).map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    aria-pressed={disclosureLevel === level}
+                    onClick={() => handleChangeDisclosureLevel(level)}
+                    className={`px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      disclosureLevel === level
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    {t.proof.disclosureLevels[level]}
+                  </button>
+                ))}
               </div>
-              <InfoTip
-                text={rightTab === 'state' ? t.tooltips.psTabState : t.tooltips.psTabFlow}
-                side="bottom"
-              />
             </div>
 
             {rightTab === 'state' ? (
@@ -940,7 +988,9 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 inspectedSubexpr={inspectedSubexpr}
                 isInspectingSubexpr={isInspectingSubexpr}
                 subexprUnavailable={subexprUnavailable}
+                subexprStale={subexprStale}
                 onClearSubexpr={onClearSubexpr}
+                disclosureLevel={disclosureLevel}
                 t={t}
               />
             ) : (
@@ -954,7 +1004,9 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 inspectedSubexpr={inspectedSubexpr}
                 isInspectingSubexpr={isInspectingSubexpr}
                 subexprUnavailable={subexprUnavailable}
+                subexprStale={subexprStale}
                 onClearSubexpr={onClearSubexpr}
+                disclosureLevel={disclosureLevel}
                 t={t}
               />
             )}
@@ -965,6 +1017,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 isBusy={aiBusy}
                 error={aiError}
                 configured={aiConfigured}
+                modelName={aiModel}
                 onExplain={onExplainWithAi}
                 t={t}
               />

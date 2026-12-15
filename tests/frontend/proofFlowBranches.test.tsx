@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getDictionary } from '@lvl/i18n';
-import { ProofFlowVisualizer } from '@lvl/visualizations';
+import { ProofFlowVisualizer, ProofTreeGraph } from '@lvl/visualizations';
 import {
   computeStepContextDiff,
   deriveProofGraphFromTimeline,
@@ -151,10 +151,9 @@ describe('ProofFlowVisualizer Phase 3 branch & dependency interactions', () => {
 
     // Playback advances past the step where `left` was closed (step index 1).
     fireEvent.click(screen.getByRole('button', { name: t.visualizer.play }));
-    await waitFor(
-      () => expect(container.textContent).toContain(t.visualizer.branchClosedPrefix),
-      { timeout: 4000 },
-    );
+    await waitFor(() => expect(container.textContent).toContain(t.visualizer.branchClosedPrefix), {
+      timeout: 4000,
+    });
     expect(container.textContent).toContain('left');
   });
 
@@ -193,5 +192,82 @@ describe('ProofFlowVisualizer Phase 3 branch & dependency interactions', () => {
     fireEvent.click(screen.getByText('Nat.zero_add'));
     expect(container.textContent).toContain('theorem Nat.zero_add (n : ℕ) : 0 + n = n');
     expect(container.textContent).toContain(t.visualizer.signatureLabel);
+  });
+
+  it('supports keyboard step navigation and ignores keystrokes inside inputs', () => {
+    const { container } = render(
+      <div>
+        <input aria-label="dummy-input" />
+        <ProofFlowVisualizer
+          timeline={makeTimeline(branchingSteps)}
+          leanConnected
+          locale="fr"
+          t={t}
+        />
+      </div>,
+    );
+
+    expect(container.textContent).toContain(`${t.visualizer.stepLabel} 1/3`);
+    const region = screen.getByRole('region', { name: t.visualizer.title });
+    fireEvent.keyDown(region, { key: 'ArrowRight' });
+    expect(container.textContent).toContain(`${t.visualizer.stepLabel} 2/3`);
+    fireEvent.keyDown(region, { key: 'End' });
+    expect(container.textContent).toContain(`${t.visualizer.stepLabel} 3/3`);
+    fireEvent.keyDown(region, { key: 'Home' });
+    expect(container.textContent).toContain(`${t.visualizer.stepLabel} 1/3`);
+
+    // Keystrokes inside an <input> must not trigger step changes
+    fireEvent.keyDown(screen.getByLabelText('dummy-input'), { key: 'ArrowRight' });
+    expect(container.textContent).toContain(`${t.visualizer.stepLabel} 1/3`);
+  });
+
+  it('supports tree zoom, parent branch collapse/expand, compact mode, and heuristic parent badge', () => {
+    const heuristicTimeline = makeTimeline([
+      makeStepEntry(0, [makeGoal('g-root', '', 'root', 'P ∧ Q')]),
+      makeStepEntry(1, [makeGoal('g-l', '', 'left', 'P'), makeGoal('g-r', '', 'right', 'Q')]),
+    ]);
+    // Ensure heuristic branch (no mvarId, non-null parentGoalKey)
+    const branches = heuristicTimeline.graph!.branches!.map((b, idx) =>
+      idx === 0
+        ? { ...b, mvarId: null }
+        : { ...b, mvarId: null, parentGoalKey: heuristicTimeline.graph!.branches![0]!.goalKey },
+    );
+    const graphWithHeuristic = { ...heuristicTimeline.graph!, branches };
+
+    const { container } = render(
+      <ProofTreeGraph
+        graph={graphWithHeuristic}
+        activeStepIndex={0}
+        onSelectStep={() => {}}
+        t={t}
+      />,
+    );
+
+    const treeRegion = screen.getByRole('region', { name: t.visualizer.viewModeTree });
+    expect(treeRegion.getAttribute('data-zoom')).toBe('100');
+    fireEvent.click(screen.getByRole('button', { name: t.visualizer.zoomIn }));
+    expect(treeRegion.getAttribute('data-zoom')).toBe('125');
+    fireEvent.click(screen.getByRole('button', { name: t.visualizer.zoomOut }));
+    fireEvent.click(screen.getByRole('button', { name: t.visualizer.zoomOut }));
+    expect(treeRegion.getAttribute('data-zoom')).toBe('75');
+    fireEvent.click(screen.getByRole('button', { name: t.visualizer.zoomReset }));
+    expect(treeRegion.getAttribute('data-zoom')).toBe('100');
+
+    expect(container.textContent).toContain(t.visualizer.heuristicParentBadge);
+    expect(screen.getByRole('button', { name: /^left/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^right/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: t.visualizer.collapseBranch }));
+    expect(screen.queryByRole('button', { name: /^left/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^right/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: t.visualizer.expandBranch }));
+    expect(screen.getByRole('button', { name: /^left/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^right/ })).toBeInTheDocument();
+
+    const compactBtn = screen.getByRole('button', { name: t.visualizer.compactModeLabel });
+    expect(compactBtn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(compactBtn);
+    expect(compactBtn.getAttribute('aria-pressed')).toBe('true');
   });
 });
