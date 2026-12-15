@@ -41,7 +41,50 @@ import { WorkspaceTrustModal } from './components/WorkspaceTrustModal';
 
 const STORAGE_LOCALE_KEY = 'lvl.locale';
 const STORAGE_THEME_KEY = 'lvl.theme';
-const VERIFICATION_WATCHDOG_MS = 3 * 60 * 1000;
+export const VERIFICATION_INACTIVITY_MS = 3 * 60 * 1000;
+export const VERIFICATION_MAX_TOTAL_MS = 10 * 60 * 1000;
+
+export interface FileProgressSummary {
+  isProcessing: boolean;
+  info: { currentLine: number; totalLines: number; activeRanges: number } | null;
+  signature: string;
+}
+
+/**
+ * Summarizes Lean's `$/lean/fileProgress` processing ranges into a deterministic
+ * progress signature. Entries with `kind === 2` represent fatal stops and are
+ * treated as finished so the UI spinner never hangs on a crashed worker.
+ */
+export function summarizeFileProgress(
+  processing: Array<{
+    range: {
+      start: { line: number; character: number };
+      end: { line: number; character: number };
+    };
+    kind?: 1 | 2;
+  }>,
+  totalLines: number,
+): FileProgressSummary {
+  const active = processing.filter((item) => item.kind !== 2);
+  if (active.length === 0) {
+    return { isProcessing: false, info: null, signature: '' };
+  }
+  const safeTotal = Math.max(1, totalLines);
+  const minStartLine = Math.min(...active.map((item) => Math.max(0, item.range.start.line)));
+  const currentLine = Math.min(minStartLine + 1, safeTotal);
+  const signature = active
+    .map(
+      (item) =>
+        `${item.range.start.line}:${item.range.start.character}-${item.range.end.line}:${item.range.end.character}:${item.kind ?? 1}`,
+    )
+    .sort()
+    .join('|');
+  return {
+    isProcessing: true,
+    info: { currentLine, totalLines: safeTotal, activeRanges: active.length },
+    signature,
+  };
+}
 
 function firstNonWhitespaceCol(content: string, lineIndex: number): number {
   const lines = content.split('\n');
@@ -174,6 +217,11 @@ export function App() {
   const [isInspectingSubexpr, setIsInspectingSubexpr] = useState(false);
   const [subexprUnavailable, setSubexprUnavailable] = useState(false);
   const [isFileProcessing, setIsFileProcessing] = useState(false);
+  const [fileProgressInfo, setFileProgressInfo] = useState<{
+    currentLine: number;
+    totalLines: number;
+    activeRanges: number;
+  } | null>(null);
 
   const [mathlibStatus, setMathlibStatus] = useState<MathlibStatusResponse | null>(null);
   const [importingId, setImportingId] = useState<string | null>(null);
@@ -197,24 +245,68 @@ export function App() {
   sessionRef.current = session;
   const environmentRef = useRef<LeanEnvironment | null>(null);
   environmentRef.current = environment;
-  // Bounds the "Vérification Lean en cours" spinner: a wedged LSP must never
-  // leave the UI checking forever (Mathlib imports legitimately take minutes,
-  // so the grace period is generous).
+  const editorContentRef = useRef<string>('');
+  editorContentRef.current = editorContent;
+  // Bounds the "Vérification Lean en cours" spinner: resets when Lean emits
+  // advancing `$/lean/fileProgress` updates (up to VERIFICATION_MAX_TOTAL_MS)
+  // and fires after VERIFICATION_INACTIVITY_MS of silence/stagnation.
   const verificationWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const verificationStartedAtRef = useRef<number | null>(null);
+  const lastFileProgressSigRef = useRef<string | null>(null);
   const clearVerificationWatchdog = useCallback(() => {
     if (verificationWatchdogRef.current) {
       clearTimeout(verificationWatchdogRef.current);
       verificationWatchdogRef.current = null;
     }
+    verificationStartedAtRef.current = null;
+    lastFileProgressSigRef.current = null;
   }, []);
+  const scheduleVerificationTimeout = useCallback(
+    (delayMs: number) => {
+      if (verificationWatchdogRef.current) {
+        clearTimeout(verificationWatchdogRef.current);
+      }
+      verificationWatchdogRef.current = setTimeout(
+        () => {
+          verificationWatchdogRef.current = null;
+          verificationStartedAtRef.current = null;
+          lastFileProgressSigRef.current = null;
+          setIsFileProcessing(false);
+          setFileProgressInfo(null);
+          setConnectionError(t.verification.timeoutNotice);
+        },
+        Math.max(0, delayMs),
+      );
+    },
+    [t],
+  );
   const armVerificationWatchdog = useCallback(() => {
     clearVerificationWatchdog();
-    verificationWatchdogRef.current = setTimeout(() => {
-      verificationWatchdogRef.current = null;
-      setIsFileProcessing(false);
-      setConnectionError(t.verification.timeoutNotice);
-    }, VERIFICATION_WATCHDOG_MS);
-  }, [clearVerificationWatchdog, t]);
+    verificationStartedAtRef.current = Date.now();
+    scheduleVerificationTimeout(VERIFICATION_INACTIVITY_MS);
+  }, [clearVerificationWatchdog, scheduleVerificationTimeout]);
+  const refreshVerificationWatchdogOnProgress = useCallback(
+    (signature: string) => {
+      if (verificationStartedAtRef.current === null) {
+        return;
+      }
+      if (signature === lastFileProgressSigRef.current) {
+        return;
+      }
+      lastFileProgressSigRef.current = signature;
+      const elapsed = Date.now() - verificationStartedAtRef.current;
+      const remainingCap = VERIFICATION_MAX_TOTAL_MS - elapsed;
+      if (remainingCap <= 0) {
+        clearVerificationWatchdog();
+        setIsFileProcessing(false);
+        setFileProgressInfo(null);
+        setConnectionError(t.verification.timeoutNotice);
+        return;
+      }
+      scheduleVerificationTimeout(Math.min(VERIFICATION_INACTIVITY_MS, remainingCap));
+    },
+    [clearVerificationWatchdog, scheduleVerificationTimeout, t],
+  );
 
   useEffect(() => {
     const root = document.documentElement;
@@ -321,6 +413,7 @@ export function App() {
           }
           setDiagnostics(payload.diagnostics);
           setIsFileProcessing(false);
+          setFileProgressInfo(null);
           clearVerificationWatchdog();
           setVerification(
             deriveVerificationResultFromDiagnostics({
@@ -337,9 +430,14 @@ export function App() {
           if (!currentDoc || payload.progress.textDocument.uri !== currentDoc.uri) {
             return;
           }
-          setIsFileProcessing(payload.progress.processing.length > 0);
-          if (payload.progress.processing.length === 0) {
+          const totalLines = editorContentRef.current.split('\n').length;
+          const summary = summarizeFileProgress(payload.progress.processing, totalLines);
+          setIsFileProcessing(summary.isProcessing);
+          setFileProgressInfo(summary.info);
+          if (!summary.isProcessing) {
             clearVerificationWatchdog();
+          } else {
+            refreshVerificationWatchdogOnProgress(summary.signature);
           }
         },
         onLog: (entry) => {
@@ -358,6 +456,7 @@ export function App() {
           if (updatedSession.state === 'stopped' || updatedSession.state === 'error') {
             setSession(null);
             setIsFileProcessing(false);
+            setFileProgressInfo(null);
             clearVerificationWatchdog();
             setConnectionState(environmentRef.current?.lean.installed ? 'ready' : 'not_installed');
           } else {
@@ -380,7 +479,7 @@ export function App() {
       cancelled = true;
       disconnect?.();
     };
-  }, [bridge, bridgeAvailable, clearVerificationWatchdog]);
+  }, [bridge, bridgeAvailable, clearVerificationWatchdog, refreshVerificationWatchdogOnProgress]);
 
   const selectFile = useCallback(
     async (proj: Project, relativePath: string, activeSession: LeanSession | null) => {
@@ -390,6 +489,7 @@ export function App() {
       setInspectedSubexpr(null);
       setSubexprUnavailable(false);
       setIsFileProcessing(false);
+      setFileProgressInfo(null);
       clearVerificationWatchdog();
       try {
         if (activeSession) {
@@ -550,6 +650,7 @@ export function App() {
     setInspectedSubexpr(null);
     setSubexprUnavailable(false);
     setIsFileProcessing(false);
+    setFileProgressInfo(null);
     clearVerificationWatchdog();
     setVerification(null);
   }, [bridge, clearVerificationWatchdog, environment, session]);
@@ -560,6 +661,20 @@ export function App() {
         return;
       }
       setConnectionError(null);
+      // The bridge refuses renaming while a session is active on this project.
+      if (session) {
+        setConnectionState('disconnecting');
+        try {
+          await bridge.stopSession(session.id);
+        } catch {
+          // Ignore stop error before renaming
+        }
+        setSession(null);
+        setIsFileProcessing(false);
+        setFileProgressInfo(null);
+        clearVerificationWatchdog();
+        setConnectionState(environment?.lean.installed ? 'ready' : 'not_installed');
+      }
       try {
         const renamed = await bridge.renameProject(project.rootPath, newName);
         setProject(renamed);
@@ -577,7 +692,15 @@ export function App() {
         setConnectionError(err instanceof Error ? err.message : 'Unable to rename project');
       }
     },
-    [bridge, project, refreshAvailableProjects, refreshLogs],
+    [
+      bridge,
+      clearVerificationWatchdog,
+      environment,
+      project,
+      refreshAvailableProjects,
+      refreshLogs,
+      session,
+    ],
   );
 
   const handleDeleteProject = useCallback(async () => {
@@ -701,6 +824,7 @@ export function App() {
       setInspectedSubexpr(null);
       setSubexprUnavailable(false);
       setIsFileProcessing(false);
+      setFileProgressInfo(null);
       clearVerificationWatchdog();
       setConnectionState(environment?.lean.installed ? 'ready' : 'not_installed');
       if (activeDocument) {
@@ -1157,6 +1281,7 @@ export function App() {
             isInspectingSubexpr={isInspectingSubexpr}
             subexprUnavailable={subexprUnavailable}
             isFileProcessing={isFileProcessing}
+            fileProgressInfo={fileProgressInfo}
             verification={verification}
             logs={logs}
             locale={locale}

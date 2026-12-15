@@ -93,7 +93,13 @@ export interface TranslationDictionary {
     noResults: string;
     activeProjectBadge: string;
     renamePrompt: string;
+    renameModalTitle: string;
+    renameModalDescription: string;
+    renameCurrentLabel: string;
+    renameInvalidError: string;
     deleteConfirm: string;
+    deleteModalTitle: string;
+    deleteWarningTitle: string;
   };
   editor: {
     staticExampleTitle: string;
@@ -143,6 +149,7 @@ export interface TranslationDictionary {
     verified_by_lean: string;
     failed_in_lean: string;
     checking: string;
+    checkingProgress: string;
     not_verified: string;
     engine_unavailable: string;
     unknown: string;
@@ -460,8 +467,16 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       noResults: 'Aucun projet trouvé',
       activeProjectBadge: 'ouvert',
       renamePrompt: 'Nouveau nom du projet :',
+      renameModalTitle: 'Renommer le projet',
+      renameModalDescription:
+        'Le dossier du projet sera renommé dans l’espace de travail. La session Lean active sera fermée si nécessaire et l’approbation de confiance devra être renouvelée.',
+      renameCurrentLabel: 'Nom actuel',
+      renameInvalidError:
+        'Nom invalide : évitez les séparateurs de chemin, les points initiaux ou plus de 128 caractères.',
       deleteConfirm:
         'Supprimer définitivement le projet « {name} » et tous ses fichiers ? Cette action est irréversible.',
+      deleteModalTitle: 'Supprimer définitivement le projet ?',
+      deleteWarningTitle: 'Suppression irréversible sur disque',
       toolchainLabel: 'Chaîne d’outils',
       mathlibLabel: 'Mathlib',
       mathlibPresent: 'Détectée',
@@ -524,6 +539,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       verified_by_lean: 'Vérifié par Lean 4 (0 erreur)',
       failed_in_lean: 'Échec signalé par Lean 4',
       checking: 'Vérification Lean en cours',
+      checkingProgress: 'Vérification Lean en cours · L{line}/{total}',
       not_verified: 'Non vérifié',
       engine_unavailable: 'Moteur Lean indisponible — Non vérifié',
       unknown: 'Statut inconnu',
@@ -1210,8 +1226,16 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       noResults: 'No project found',
       activeProjectBadge: 'open',
       renamePrompt: 'New project name:',
+      renameModalTitle: 'Rename project',
+      renameModalDescription:
+        'The project folder will be renamed inside the workspace. Any active Lean session will be closed if needed and workspace trust must be approved again.',
+      renameCurrentLabel: 'Current name',
+      renameInvalidError:
+        'Invalid name: avoid path separators, leading dots, or names longer than 128 characters.',
       deleteConfirm:
         'Permanently delete project "{name}" and all its files? This action cannot be undone.',
+      deleteModalTitle: 'Permanently delete project?',
+      deleteWarningTitle: 'Irreversible deletion on disk',
       toolchainLabel: 'Toolchain',
       mathlibLabel: 'Mathlib',
       mathlibPresent: 'Detected',
@@ -1273,6 +1297,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       verified_by_lean: 'Verified by Lean 4 (0 errors)',
       failed_in_lean: 'Failed in Lean 4',
       checking: 'Checking in Lean 4',
+      checkingProgress: 'Checking in Lean 4 · L{line}/{total}',
       not_verified: 'Not verified',
       engine_unavailable: 'Lean engine unavailable — Not verified',
       unknown: 'Unknown status',

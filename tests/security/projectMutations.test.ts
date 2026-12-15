@@ -66,6 +66,24 @@ describe('Lean Bridge project mutations', () => {
     expect(names).not.toContain('not-a-project');
   });
 
+  it('discovers Lean projects nested inside workspace subdirectories while skipping .lake and build trees', async () => {
+    const nested = makeProject(path.join('courses', 'week1', 'nested-proof'));
+    // Simulated dependency inside the project's .lake must NOT appear as a separate project
+    const lakePkg = path.join(nested, '.lake', 'packages', 'mathlib');
+    fs.mkdirSync(lakePkg, { recursive: true });
+    fs.writeFileSync(path.join(lakePkg, 'lakefile.toml'), 'name = "mathlib"\n');
+    // Ignored directory at workspace level
+    const ignored = path.join(workspaceRoot, 'node_modules', 'fake-lean');
+    fs.mkdirSync(ignored, { recursive: true });
+    fs.writeFileSync(path.join(ignored, 'lakefile.toml'), 'name = "fake"\n');
+
+    const projects = await service.listAvailableProjects();
+    const names = projects.map((p) => p.name);
+    expect(names).toContain('nested-proof');
+    expect(names).not.toContain('mathlib');
+    expect(names).not.toContain('fake-lean');
+  });
+
   it('renames a workspace project and resets its trust to untrusted', async () => {
     const dir = makeProject('renamable');
     const trusted = await service.trustProject(dir);

@@ -90,37 +90,89 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
 
   public async listAvailableProjects(): Promise<Project[]> {
     const projects: Project[] = [];
+    const visitedRealPaths = new Set<string>();
+
     if (fs.existsSync(this.demoProjectPath)) {
-      projects.push(inspectLeanProject(this.demoProjectPath, this.config.allowedRoots, true));
+      const demo = inspectLeanProject(this.demoProjectPath, this.config.allowedRoots, true);
+      projects.push(demo);
+      visitedRealPaths.add(demo.rootPath);
     }
 
     const workspaceRoot = this.config.mathlibWorkspaceRoot ?? null;
     if (workspaceRoot && fs.existsSync(workspaceRoot)) {
-      for (const entry of fs.readdirSync(workspaceRoot, { withFileTypes: true })) {
-        if (!entry.isDirectory()) {
-          continue;
-        }
-        const dir = path.join(workspaceRoot, entry.name);
-        const looksLikeLeanProject =
-          fs.existsSync(path.join(dir, 'lakefile.toml')) ||
-          fs.existsSync(path.join(dir, 'lakefile.lean')) ||
-          fs.existsSync(path.join(dir, 'lean-toolchain'));
-        if (!looksLikeLeanProject) {
-          continue;
-        }
-        try {
-          const project = inspectLeanProject(dir, this.config.allowedRoots, false);
-          projects.push({
-            ...project,
-            trustStatus: this.trustRegistry.getTrustStatus(project.rootPath),
-          });
-        } catch {
-          // Unreadable directories are skipped, never crashes the listing.
-        }
-      }
+      const discovered = this.scanWorkspaceDirectory(workspaceRoot, 0, visitedRealPaths);
+      discovered.sort(
+        (a, b) => a.name.localeCompare(b.name) || a.rootPath.localeCompare(b.rootPath),
+      );
+      projects.push(...discovered);
     }
 
     return projects;
+  }
+
+  private scanWorkspaceDirectory(
+    dir: string,
+    depth: number,
+    visitedRealPaths: Set<string>,
+  ): Project[] {
+    if (depth > 4) {
+      return [];
+    }
+    let realDir: string;
+    try {
+      realDir = fs.realpathSync(dir);
+    } catch {
+      return [];
+    }
+    if (visitedRealPaths.has(realDir)) {
+      return [];
+    }
+    visitedRealPaths.add(realDir);
+
+    const results: Project[] = [];
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(realDir, { withFileTypes: true });
+    } catch {
+      return [];
+    }
+
+    const ignoredDirs = new Set(['node_modules', 'build', 'dist', 'dist-bridge', 'target']);
+
+    for (const entry of entries) {
+      if (!entry.isDirectory()) {
+        continue;
+      }
+      if (entry.name.startsWith('.') || ignoredDirs.has(entry.name)) {
+        continue;
+      }
+      const childDir = path.join(realDir, entry.name);
+      const looksLikeLeanProject =
+        fs.existsSync(path.join(childDir, 'lakefile.toml')) ||
+        fs.existsSync(path.join(childDir, 'lakefile.lean')) ||
+        fs.existsSync(path.join(childDir, 'lean-toolchain'));
+
+      if (looksLikeLeanProject) {
+        try {
+          const project = inspectLeanProject(childDir, this.config.allowedRoots, false);
+          if (!visitedRealPaths.has(project.rootPath)) {
+            visitedRealPaths.add(project.rootPath);
+            results.push({
+              ...project,
+              trustStatus: this.trustRegistry.getTrustStatus(project.rootPath),
+            });
+          }
+        } catch {
+          // Unreadable directories are skipped, never crashes the listing.
+        }
+        // Do not descend into a Lean project's internal module/dependency trees.
+        continue;
+      }
+
+      results.push(...this.scanWorkspaceDirectory(childDir, depth + 1, visitedRealPaths));
+    }
+
+    return results;
   }
 
   private assertProjectNotDemo(rootReal: string): void {

@@ -21,9 +21,7 @@ const makeProject = (name: string, isDemo = false): Project => ({
   lakefileKind: 'toml',
   hasMathlib: false,
   mathlibVersion: null,
-  files: [
-    { relativePath: 'Main.lean', name: 'Main.lean', extension: '.lean', sizeBytes: 12 },
-  ],
+  files: [{ relativePath: 'Main.lean', name: 'Main.lean', extension: '.lean', sizeBytes: 12 }],
   status: 'open',
   origin: 'app-derived',
   inspectedAt: new Date().toISOString(),
@@ -110,12 +108,8 @@ describe('Project & Files panel dynamics', () => {
 
     const save = screen.getByRole('button', { name: t.actions.saveDocument });
     expect(save).toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: t.actions.renameProject }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: t.actions.deleteProject }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t.actions.renameProject })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t.actions.deleteProject })).toBeInTheDocument();
     expect(onSaveDocument).not.toHaveBeenCalled();
   });
 
@@ -126,5 +120,112 @@ describe('Project & Files panel dynamics', () => {
     expect(screen.queryByRole('button', { name: t.actions.deleteProject })).not.toBeInTheDocument();
     const save = screen.getByRole('button', { name: t.actions.saveDocument });
     expect(save).toBeDisabled();
+  });
+
+  it('uses a dedicated rename modal instead of window.prompt and validates input', () => {
+    renderWorkbench(makeProject('mes-preuves'), [makeProject('mes-preuves')]);
+
+    fireEvent.click(screen.getByRole('button', { name: t.actions.renameProject }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(t.project.renameModalTitle);
+
+    const input = screen.getByLabelText(t.project.renamePrompt);
+    const submitBtn = dialog.querySelector('button[type="submit"]') as HTMLButtonElement;
+    expect(submitBtn).toBeDisabled();
+
+    fireEvent.change(input, { target: { value: '../bad' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(t.project.renameInvalidError);
+    expect(submitBtn).toBeDisabled();
+
+    fireEvent.change(input, { target: { value: 'nouveau-nom' } });
+    expect(submitBtn).toBeEnabled();
+    fireEvent.click(submitBtn);
+
+    expect(onRenameProject).toHaveBeenCalledWith('nouveau-nom');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('uses a dedicated delete modal instead of window.confirm', () => {
+    const proj = makeProject('a-supprimer');
+    renderWorkbench(proj, [proj]);
+
+    fireEvent.click(screen.getByRole('button', { name: t.actions.deleteProject }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(t.project.deleteModalTitle);
+    expect(dialog).toHaveTextContent(proj.rootPath);
+
+    fireEvent.click(screen.getByRole('button', { name: t.actions.cancel }));
+    expect(onDeleteProject).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: t.actions.deleteProject }));
+    const confirmButtons = screen.getAllByRole('button', { name: t.actions.deleteProject });
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]!);
+    expect(onDeleteProject).toHaveBeenCalledTimes(1);
+  });
+
+  it('displays granular fileProgress line progress while Lean is checking', () => {
+    render(
+      <WorkbenchView
+        connectionState="connected"
+        connectionError={null}
+        project={null}
+        availableProjects={[]}
+        onOpenProjectPath={onOpenProjectPath}
+        onRenameProject={onRenameProject}
+        onDeleteProject={onDeleteProject}
+        onSaveDocument={onSaveDocument}
+        activeDocument={null}
+        editorContent=""
+        cursorPos={{ line: 0, character: 0 }}
+        diagnostics={[]}
+        declarations={[]}
+        proofSnapshot={null}
+        proofTimeline={null}
+        isFileProcessing={true}
+        fileProgressInfo={{ currentLine: 12, totalLines: 40, activeRanges: 2 }}
+        verification={null}
+        logs={[]}
+        locale="fr"
+        t={t}
+        onOpenDemoProject={noop}
+        onInspectExternalProject={noop}
+        onRequestTrustApproval={noop}
+        onCloseProject={noop}
+        onSelectFile={noop}
+        onChangeEditorContent={noop}
+        onCursorChange={noop}
+        onSyncDocument={noop}
+        onResetDocument={noop}
+        onConnectLean={noop}
+        onDisconnectLean={noop}
+        onRefreshEnvironment={noop}
+        onQueryProofState={noop}
+        onQueryTimeline={noop}
+      />,
+    );
+
+    expect(screen.getByText('Vérification Lean en cours · L12/40')).toBeInTheDocument();
+  });
+
+  it('filters nested workspace projects by path and disambiguates duplicate folder names', () => {
+    const first: Project = {
+      ...makeProject('lab1'),
+      rootPath: '/tmp/ws/algebra/lab1',
+    };
+    const second: Project = {
+      ...makeProject('lab1'),
+      rootPath: '/tmp/ws/topology/lab1',
+    };
+    renderWorkbench(null, [first, second]);
+
+    expect(screen.getByText(/· algebra/)).toBeInTheDocument();
+    expect(screen.getByText(/· topology/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText(t.project.searchPlaceholder), {
+      target: { value: 'topology' },
+    });
+    expect(screen.queryByText(/· algebra/)).not.toBeInTheDocument();
+    expect(screen.getByText(/· topology/)).toBeInTheDocument();
   });
 });

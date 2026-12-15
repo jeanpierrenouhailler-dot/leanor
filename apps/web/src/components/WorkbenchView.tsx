@@ -46,6 +46,7 @@ import {
 } from '@lvl/ui';
 import { ProofFlowVisualizer, ProofStateView } from '@lvl/visualizations';
 import { AiAssistantCard } from './AiAssistantCard';
+import { ProjectDeleteModal, ProjectRenameModal } from './ProjectActionModal';
 import { VerificationBadge } from './VerificationBadge';
 import type { BridgeLogRecord } from '../bridgeClient';
 
@@ -86,6 +87,7 @@ export interface WorkbenchViewProps {
   isInspectingSubexpr?: boolean;
   subexprUnavailable?: boolean;
   isFileProcessing?: boolean;
+  fileProgressInfo?: { currentLine: number; totalLines: number; activeRanges: number } | null;
   verification: VerificationResult | null;
   logs: BridgeLogRecord[];
   locale: SupportedLocale;
@@ -138,6 +140,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   isInspectingSubexpr = false,
   subexprUnavailable = false,
   isFileProcessing = false,
+  fileProgressInfo = null,
   verification,
   logs,
   locale,
@@ -176,6 +179,8 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   const [externalPathInput, setExternalPathInput] = useState('');
   const [showProjectDetails, setShowProjectDetails] = useState(false);
   const [projectSearch, setProjectSearch] = useState('');
+  const [renameModalOpen, setRenameModalOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const isLeanConnected = connectionState === 'connected';
   const isConfigDocument = activeDocument !== null && isConfigFilePath(activeDocument.relativePath);
   const isBusy =
@@ -185,17 +190,31 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
 
   const codeLines = useMemo(() => editorContent.split('\n'), [editorContent]);
 
+  const duplicateProjectNames = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of availableProjects) {
+      counts.set(p.name, (counts.get(p.name) ?? 0) + 1);
+    }
+    return new Set(
+      Array.from(counts.entries())
+        .filter(([, c]) => c > 1)
+        .map(([name]) => name),
+    );
+  }, [availableProjects]);
+
   const matchingProjects = useMemo(() => {
     const query = projectSearch.trim().toLowerCase();
     const projects = [...availableProjects].sort((a, b) => {
       if (project && a.rootPath === project.rootPath) return -1;
       if (project && b.rootPath === project.rootPath) return 1;
-      return a.name.localeCompare(b.name);
+      return a.name.localeCompare(b.name) || a.rootPath.localeCompare(b.rootPath);
     });
     if (!query) {
       return projects;
     }
-    return projects.filter((p) => p.name.toLowerCase().includes(query));
+    return projects.filter(
+      (p) => p.name.toLowerCase().includes(query) || p.rootPath.toLowerCase().includes(query),
+    );
   }, [availableProjects, project, projectSearch]);
 
   const canSaveDocument = Boolean(
@@ -327,7 +346,15 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                               className="w-3.5 h-3.5 shrink-0 text-slate-400"
                               aria-hidden="true"
                             />
-                            <span className="truncate">{entry.name}</span>
+                            <span className="truncate">
+                              {entry.name}
+                              {duplicateProjectNames.has(entry.name) ? (
+                                <span className="text-[11px] font-normal text-slate-400 dark:text-slate-500">
+                                  {' · '}
+                                  {entry.rootPath.split('/').slice(-2, -1)[0]}
+                                </span>
+                              ) : null}
+                            </span>
                           </span>
                           {isActive ? (
                             <span className="shrink-0 rounded-full bg-blue-100 dark:bg-blue-900 border border-blue-200 dark:border-blue-800 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide">
@@ -448,14 +475,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                           <Button
                             variant="secondary"
                             size="sm"
-                            onClick={() => {
-                              const newName = window
-                                .prompt(t.project.renamePrompt, project.name)
-                                ?.trim();
-                              if (newName && newName !== project.name) {
-                                onRenameProject(newName);
-                              }
-                            }}
+                            onClick={() => setRenameModalOpen(true)}
                           >
                             <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{t.actions.renameProject}</span>
@@ -466,15 +486,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                           <Button
                             variant="secondary"
                             size="sm"
-                            onClick={() => {
-                              const message = t.project.deleteConfirm.replace(
-                                '{name}',
-                                project.name,
-                              );
-                              if (window.confirm(message)) {
-                                onDeleteProject();
-                              }
-                            }}
+                            onClick={() => setDeleteModalOpen(true)}
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{t.actions.deleteProject}</span>
@@ -828,9 +840,13 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                   {t.panels.engineConnection}
                   <InfoTip text={t.tooltips.psEngine} />
                 </span>
-                <span className="text-xs text-slate-600 dark:text-slate-300">
+                <span className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                   {isFileProcessing && isLeanConnected
-                    ? t.verification.checking
+                    ? fileProgressInfo && fileProgressInfo.totalLines > 0
+                      ? t.verification.checkingProgress
+                          .replace('{line}', String(fileProgressInfo.currentLine))
+                          .replace('{total}', String(fileProgressInfo.totalLines))
+                      : t.verification.checking
                     : t.connectionStates[connectionState]}
                 </span>
               </div>
@@ -1140,6 +1156,28 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           ) : null}
         </div>
       </section>
+
+      <ProjectRenameModal
+        project={project}
+        open={renameModalOpen}
+        onCancel={() => setRenameModalOpen(false)}
+        onConfirm={(newName) => {
+          setRenameModalOpen(false);
+          onRenameProject(newName);
+        }}
+        t={t}
+      />
+
+      <ProjectDeleteModal
+        project={project}
+        open={deleteModalOpen}
+        onCancel={() => setDeleteModalOpen(false)}
+        onConfirm={() => {
+          setDeleteModalOpen(false);
+          onDeleteProject();
+        }}
+        t={t}
+      />
     </main>
   );
 };

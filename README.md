@@ -21,9 +21,12 @@ Voir `docs/specifications/PHASE_{0..3}.md` pour les spécifications détaillées
 - **Graphe d'arbre de preuve** : vue linéaire ou ramifiée, branches identifiées par `mvarId`, clic sur une branche pour inspecter son but.
 - **Inspection de sous-expressions** : type, forme explicite et documentation renvoyés par Lean RPC / hover au survol d'un terme.
 - **Contour de document autoritatif** : théorèmes et définitions listés via `documentSymbol`, jamais devinés côté client.
-- **Ouverture non destructive** : les projets Lean externes sont inspectés en lecture seule, avec approbation de confiance explicite (modale) avant toute session.
+- **Parcours guidé & verdict visuel** : panneau d'aide contextuelle en 6 étapes (déplaçable, surbrillance en direct, retour en arrière), badge de verdict vert/rouge dans la barre d'éditeur, distinction claire des fichiers de configuration (`lakefile.toml`, `lean-toolchain`…) non exécutables et garde-fou de 3 min sur l'attente LSP.
+- **Bibliothèque Mathlib** : catalogue curaté de théorèmes réels par domaine, création à la demande d'un projet isolé `mathlib-demo` dans `LEAN_WORKSPACE_ROOT` et rapatriement vérifié par Lean + Mathlib dans l'éditeur.
+- **Documentation & infobulles bilingues** : page Documentation intégrée (Glossaire de 24 termes + Encyclopédie Lean en 6 chapitres) et infobulles pédagogiques sur chaque contrôle, ainsi qu'une visite guidée avec mode démo automatique (réouvrable via le bouton boussole).
+- **Gestion dynamique des projets** : liste filtrable de tous les projets de `LEAN_WORKSPACE_ROOT`, enregistrement du fichier courant (projets utilisateur approuvés), renommage et suppression avec confirmations, et repli de détection directe sur `~/.elan/toolchains/*/bin`.
+- **Ouverture non destructive** : le projet de démonstration est protégé (`trusted-demo`) et les projets Lean externes sont ouverts en lecture seule avec approbation de confiance explicite (modale) avant toute session ou écriture.
 - **Application Desktop Tauri 2** : installateurs Linux (DEB, RPM, AppImage, pacman) embarquant le bridge bundle et le projet de démonstration.
-- **Onboarding** : visite guidée contextuelle bilingue (FR/EN) avec mode démo automatique (l'application clique les vrais boutons au rythme lent), réouvrable via le bouton boussole.
 
 ## Prérequis
 
@@ -49,6 +52,7 @@ cp .env.example .env
 ```
 
 Variables disponibles dans `.env` :
+
 - `LEAN_BRIDGE_HOST` : adresse de boucle locale par défaut (`127.0.0.1`).
 - `LEAN_BRIDGE_PORT` : port du démon autonome (`43120`).
 - `LEAN_WORKSPACE_ROOT` : répertoire autorisé supplémentaire pour l'inspection non destructive de projets Lean (par défaut seul `lean/examples` est accessible).
@@ -107,6 +111,7 @@ npm run spike:proof
 ```bash
 npm run lint              # typecheck TypeScript
 npm run format:check      # Prettier (périmètre officiel)
+npm test                  # suite complète (unitaires, sécurité, frontend, intégration)
 npm run test:unit
 npm run test:security
 npm run test:frontend
@@ -117,7 +122,9 @@ Note : `tests/integration` exécute des tests contre un vrai serveur LSP `lean -
 
 ## Limitations connues
 
-- L'assistant IA n'est pas encore intégré (périmètre des phases ultérieures) ; le paquet `@google/genai` est présent mais non utilisé dans les flux de preuve.
+- L'assistant pédagogique OpenRouter (modèles gratuits `:free`) explique uniquement le contexte réel Lean 4 sans jamais vérifier de preuve ; le paquet `@google/genai` présent dans les dépendances reste inutilisé.
+- La récupération LSP « fichier perdu » sur redémarrage du worker (`didOpen` sur absence d'activité / `-32801`) couvre `updateDocument` et `getProofInformation`, pas encore `getDocumentSymbols` ni `getProofTimeline`.
+- Le scan récursif de `LEAN_WORKSPACE_ROOT` explore jusqu'à 4 niveaux de sous-dossiers (en ignorant `.lake`, `.git`, `node_modules`, `build` et `target`).
 - Les widgets interactifs riches `ProofWidgets4` nécessitent une intégration dédiée.
 - La compilation Desktop Tauri requiert un environnement équipé de Rust et des SDK natifs Linux/Windows/macOS.
 

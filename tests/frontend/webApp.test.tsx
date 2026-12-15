@@ -502,4 +502,36 @@ describe('Lean Visual Lab Web Frontend', () => {
       { line: 7, character: 10 },
     ]);
   });
+
+  it('summarizeFileProgress tracks active line ranges and ignores fatal kind=2 stops', async () => {
+    const { summarizeFileProgress } = await import('../../apps/web/src/App');
+
+    expect(summarizeFileProgress([], 30)).toEqual({
+      isProcessing: false,
+      info: null,
+      signature: '',
+    });
+
+    expect(
+      summarizeFileProgress(
+        [{ range: { start: { line: 4, character: 0 }, end: { line: 8, character: 0 } }, kind: 2 }],
+        30,
+      ),
+    ).toEqual({
+      isProcessing: false,
+      info: null,
+      signature: '',
+    });
+
+    const active = summarizeFileProgress(
+      [
+        { range: { start: { line: 11, character: 0 }, end: { line: 20, character: 0 } }, kind: 1 },
+        { range: { start: { line: 2, character: 0 }, end: { line: 3, character: 0 } }, kind: 2 },
+      ],
+      40,
+    );
+    expect(active.isProcessing).toBe(true);
+    expect(active.info).toEqual({ currentLine: 12, totalLines: 40, activeRanges: 1 });
+    expect(active.signature).toBe('11:0-20:0:1');
+  });
 });
