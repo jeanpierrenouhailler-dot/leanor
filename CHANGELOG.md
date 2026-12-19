@@ -3,6 +3,12 @@
 Toutes les évolutions notables de Lean Visual Lab sont documentées ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le projet n'a pas encore de versionnement sémantique publié ni de fichier `LICENSE` (décision du mainteneur requise avant publication, voir `docs/RELEASE_READINESS.md`).
 
+## [0.1.3] — 2026-12-19
+
+### Corrigé
+
+- **Node.js introuvable quand l'application est ouverte depuis le Finder** (`apps/desktop/src-tauri/src/lib.rs`) : après le `PATH`, l'application cherche `node` dans les emplacements de Homebrew, de l'installateur nodejs.org, de MacPorts, Volta, mise et nvm (version la plus récente).
+
 ## [0.1.2] — 2026-12-19
 
 ### Corrigé
