@@ -3,6 +3,16 @@
 Toutes les évolutions notables de Lean Visual Lab sont documentées ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le projet n'a pas encore de versionnement sémantique publié ni de fichier `LICENSE` (décision du mainteneur requise avant publication, voir `docs/RELEASE_READINESS.md`).
 
+## [0.1.2] — 2026-12-19
+
+### Corrigé
+
+- **Démarrage du Lean Bridge sous Windows** (`apps/desktop/src-tauri/src/lib.rs`) : le préfixe `\\?\` du chemin de ressources, que Node.js ne sait pas charger, est retiré ; le dossier utilisateur est lu dans `USERPROFILE` quand `HOME` est absent ; aucune console ne s'ouvre à côté de l'application.
+
+### Ajouté
+
+- **Icône Windows** (`icons/icon.ico`), requise pour compiler l'application sous Windows.
+
 ## [Non publié] — Audit global, stabilisation P0/P1/P2 et ergonomie avancée
 
 ### Ajouté

@@ -1,6 +1,6 @@
 [package]
 name = "lean-visual-lab-desktop"
-version = "0.1.1"
+version = "0.1.2"
 description = "Lean Visual Lab Desktop Shell (Tauri 2)"
 authors = ["Lean Visual Lab Contributors"]
 edition = "2021"
