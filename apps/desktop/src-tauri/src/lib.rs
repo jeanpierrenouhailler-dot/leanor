@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
@@ -29,6 +30,9 @@ fn get_bridge_status(state: tauri::State<'_, BridgeProcessState>) -> DesktopBrid
         managed_process_running: running,
     }
 }
+
+/// Homebrew (Apple Silicon, Intel), the nodejs.org installer, and MacPorts.
+const NODE_SYSTEM_DIRS: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"];
 
 const BRIDGE_RELATIVE_ENTRY: &str = "services/lean-bridge/src/cli.ts";
 
@@ -84,6 +88,39 @@ fn without_verbatim_prefix(path: &Path) -> PathBuf {
     }
 }
 
+/// Numeric sort key for version directories such as `v22.14.0`.
+fn version_key(dir: &Path) -> Vec<u64> {
+    dir.file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default()
+        .trim_start_matches('v')
+        .split('.')
+        .map(|part| part.parse().unwrap_or(0))
+        .collect()
+}
+
+/// Locate Node.js. Apps opened from the macOS Finder (or some Linux desktops) do not
+/// inherit the shell `PATH`, so common install locations are checked after it.
+fn find_node(path_var: Option<&OsStr>, system_dirs: &[&str], home: Option<&Path>) -> PathBuf {
+    let mut dirs: Vec<PathBuf> = path_var
+        .map(|paths| std::env::split_paths(paths).collect())
+        .unwrap_or_default();
+    dirs.extend(system_dirs.iter().map(PathBuf::from));
+    if let Some(home) = home {
+        dirs.push(home.join(".volta/bin"));
+        dirs.push(home.join(".local/share/mise/shims"));
+        let mut nvm_versions: Vec<PathBuf> = std::fs::read_dir(home.join(".nvm/versions/node"))
+            .map(|entries| entries.flatten().map(|entry| entry.path()).collect())
+            .unwrap_or_default();
+        nvm_versions.sort_by_key(|dir| std::cmp::Reverse(version_key(dir)));
+        dirs.extend(nvm_versions.into_iter().map(|dir| dir.join("bin")));
+    }
+    dirs.into_iter()
+        .map(|dir| dir.join("node"))
+        .find(|candidate| candidate.is_file())
+        .unwrap_or_else(|| PathBuf::from("node"))
+}
+
 /// Keep the Node.js child from opening a console window next to the GUI on Windows.
 fn hide_console_window(cmd: &mut Command) {
     #[cfg(windows)]
@@ -130,7 +167,12 @@ fn spawn_local_bridge(port: u16, resource_dir: Option<&Path>) -> Option<Child> {
     let bundled_bridge = res_dir.join("lean-bridge.cjs");
     let bundled_demo_root = res_dir.join("lean/examples");
     if bundled_bridge.is_file() && bundled_demo_root.join("phase0-demo").is_dir() {
-        let mut cmd = Command::new("node");
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        let mut cmd = Command::new(find_node(
+            std::env::var_os("PATH").as_deref(),
+            NODE_SYSTEM_DIRS,
+            home.as_deref(),
+        ));
         cmd.arg(&bundled_bridge)
             .current_dir(res_dir)
             .env("LEAN_BRIDGE_HOST", "127.0.0.1")
@@ -197,5 +239,34 @@ mod tests {
         assert_eq!(strip(r"\\?\C:\App\x"), PathBuf::from(r"C:\App\x"));
         assert_eq!(strip(r"\\?\UNC\srv\x"), PathBuf::from(r"\\?\UNC\srv\x"));
         assert_eq!(strip("/usr/lib/app"), PathBuf::from("/usr/lib/app"));
+    }
+
+    #[test]
+    fn finds_node_outside_a_minimal_path() {
+        let tmp = std::env::temp_dir().join(format!("lvl-find-node-{}", std::process::id()));
+        let install = |dir: &str| {
+            let bin = tmp.join(dir);
+            std::fs::create_dir_all(&bin).unwrap();
+            std::fs::write(bin.join("node"), "").unwrap();
+            bin
+        };
+        let empty = tmp.join("empty");
+        let minimal = Some(empty.as_os_str());
+
+        assert_eq!(find_node(minimal, &[], Some(&tmp)), PathBuf::from("node"));
+
+        install(".nvm/versions/node/v9.11.2/bin");
+        let newest = install(".nvm/versions/node/v22.14.0/bin");
+        assert_eq!(find_node(minimal, &[], Some(&tmp)), newest.join("node"));
+
+        let system = install("system");
+        let system_dirs = [system.to_str().unwrap()];
+        assert_eq!(find_node(minimal, &system_dirs, Some(&tmp)), system.join("node"));
+
+        let on_path = install("on-path");
+        let found = find_node(Some(on_path.as_os_str()), &system_dirs, Some(&tmp));
+        assert_eq!(found, on_path.join("node"));
+
+        std::fs::remove_dir_all(&tmp).unwrap();
     }
 }
