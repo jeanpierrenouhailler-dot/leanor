@@ -38,7 +38,8 @@ fn resolve_user_workspace_root() -> Option<PathBuf> {
     if let Some(explicit) = std::env::var_os("LEAN_VISUAL_LAB_WORKSPACE") {
         return Some(PathBuf::from(explicit));
     }
-    let home = std::env::var_os("HOME")?;
+    // Windows does not define HOME; the user profile lives in USERPROFILE.
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
     let mut dir = PathBuf::from(home);
     dir.push(".local/share/LeanVisualLab/workspace");
     Some(dir)
@@ -74,6 +75,27 @@ fn resolve_project_root() -> Option<PathBuf> {
     find_project_root_from(Path::new(env!("CARGO_MANIFEST_DIR")))
 }
 
+/// Tauri canonicalizes the executable path, which yields `\\?\C:\...` on Windows.
+/// Node.js cannot load a main script from such a verbatim path, so strip the prefix.
+fn without_verbatim_prefix(path: &Path) -> PathBuf {
+    match path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => path.to_path_buf(),
+    }
+}
+
+/// Keep the Node.js child from opening a console window next to the GUI on Windows.
+fn hide_console_window(cmd: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    let _ = cmd;
+}
+
 fn spawn_local_bridge(port: u16, resource_dir: Option<&Path>) -> Option<Child> {
     let user_workspace = resolve_user_workspace_root();
     if let Some(dir) = &user_workspace {
@@ -104,7 +126,7 @@ fn spawn_local_bridge(port: u16, resource_dir: Option<&Path>) -> Option<Child> {
     }
 
     // Packaged installer mode: use the bundled self-contained Node bundle and demo assets.
-    let res_dir = resource_dir?;
+    let res_dir = &without_verbatim_prefix(resource_dir?);
     let bundled_bridge = res_dir.join("lean-bridge.cjs");
     let bundled_demo_root = res_dir.join("lean/examples");
     if bundled_bridge.is_file() && bundled_demo_root.join("phase0-demo").is_dir() {
@@ -124,6 +146,7 @@ fn spawn_local_bridge(port: u16, resource_dir: Option<&Path>) -> Option<Child> {
         if let Some(dir) = &user_workspace {
             cmd.env("LEAN_WORKSPACE_ROOT", dir);
         }
+        hide_console_window(&mut cmd);
 
         return cmd.spawn().ok();
     }
@@ -162,4 +185,17 @@ pub fn run() {
             };
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strips_verbatim_prefix_only_from_drive_paths() {
+        let strip = |p: &str| without_verbatim_prefix(Path::new(p));
+        assert_eq!(strip(r"\\?\C:\App\x"), PathBuf::from(r"C:\App\x"));
+        assert_eq!(strip(r"\\?\UNC\srv\x"), PathBuf::from(r"\\?\UNC\srv\x"));
+        assert_eq!(strip("/usr/lib/app"), PathBuf::from("/usr/lib/app"));
+    }
 }
