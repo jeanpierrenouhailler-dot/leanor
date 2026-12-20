@@ -10,7 +10,7 @@ Lean Visual Lab enforces strict separation across responsibilities:
 4. **Presentation & Rendering (`packages/ui`, `packages/math-renderer`, `packages/visualizations`, `packages/i18n`)**: Reusable React components, lexical Lean formatter, bilingual FR/EN dictionary (every user-facing string exists in both languages), authority-aware proof state viewer with 3-level progressive disclosure (`discovery` / `intermediate` / `expert`), `ProofFlowVisualizer` (playable tactic timeline with keyboard navigation, step context diffs, resolved Lean dependencies, stale subexpression notices), `ProofTreeGraph` (zoom 75%–150%, branch collapse/expand, compact mode, heuristic-parent badge), `WorkspaceTrustModal`, `GuidedWorkflow`, and contextual `OnboardingTour` (FR/EN, auto demo mode).
 5. **Applications (`apps/web`, `apps/desktop`)**:
    - `apps/web`: React + TypeScript + Vite web interface communicating strictly with `services/lean-bridge` with sequential race guards (`fileOpSeqRef`, `proofQuerySeqRef`, `timelineSeqRef`, `subexprSeqRef`).
-   - `apps/desktop`: Tauri 2 Rust host wrapping the common React frontend and supervising the local `lean-bridge` process lifecycle (`npx tsx` in repository dev mode, `node <resource_dir>/lean-bridge.cjs` with bundled `phase0-demo` resources including `Basic.lean` and `ProgressiveExamples.lean` in packaged installers); ships DEB / RPM / AppImage / pacman artifacts.
+   - `apps/desktop`: Tauri 2 Rust host wrapping the common React frontend and supervising the local `lean-bridge` process lifecycle (`node --import tsx` in repository dev mode, `node <resource_dir>/lean-bridge.cjs` with bundled `phase0-demo` resources including `Basic.lean` and `ProgressiveExamples.lean` in packaged installers); the child is always the bridge itself, never a launcher, and it ends its Lean processes and exits when its standard input closes (`LEAN_BRIDGE_EXIT_WITH_STDIN=1`), whether the shell quits or crashes; ships DEB / RPM / AppImage / pacman artifacts.
 
 ## 2. Formal Authority & Safety Invariants
 
@@ -27,6 +27,10 @@ Lean Visual Lab enforces strict separation across responsibilities:
 | 2 | Document symbols, subexpression inspection, step diffs, branching graph, onboarding | `docs/specifications/PHASE_2.md` | ✅ Delivered |
 | 3 | Real dependency resolution, mvarId proof tree, interactive branches | `docs/specifications/PHASE_3.md` | ✅ Delivered |
 | Post-P3 | Guided workflow, Mathlib library, OpenRouter `:free` AI, progressive examples & audit hardening | `docs/reports/IMPROVEMENT_IMPLEMENTATION.md` | ✅ Consolidated |
+| Flow Map P1 | Validation explorer: map of one theorem | `docs/specifications/VALIDATION_FLOW_MAP.md` | ✅ MVP delivered, validated by the maintainer (2026-12-19) |
+| Flow Map P2 | Dependencies and axioms of one declaration, on demand | `docs/specifications/VALIDATION_FLOW_MAP.md` | ✅ Delivered (declaration, file and project maps), validated by the maintainer (2026-12-20) |
+| Flow Map P3 | Validation stages, with a second check by Lean's kernel | `docs/specifications/VALIDATION_FLOW_MAP.md` | ✅ Delivered, validated by the maintainer (2026-12-20) |
+| Flow Map P4 | Search, filters, mini-map and levels of detail (batch 1); SVG, PNG and JSON exports and version comparison (batch 2); AI explanations (batch 3) | `docs/specifications/VALIDATION_FLOW_MAP.md` | Batch 1 validated by the maintainer; batch 2 implemented, awaiting validation; batch 3 not started |
 
 Local (Lean 4.36.0 + Rust/Tauri) and container validation reports live in `docs/reports/`.
 
@@ -38,6 +42,6 @@ Local (Lean 4.36.0 + Rust/Tauri) and container validation reports live in `docs/
 2. **Package Manager (`npm` workspaces vs `pnpm` / `bun`)**:
    - `pnpm` is not installed in the initial Linux container (`node v22.x`, `npm 10.x`, `bun 1.4.x`). Root `package.json` `"workspaces"`, `pnpm-workspace.yaml`, and CI `bun install --frozen-lockfile` + `bun audit` are kept aligned.
 3. **E2E Suite (`tests/e2e`)**:
-   - Browser E2E tests (`tests/e2e/smoke.e2e.mjs`) require a running server on port `3000` (and Playwright/Chromium for full browser runs) and are separated cleanly from unit/security/frontend Vitest suites.
+   - `tests/e2e/smoke.e2e.mjs` and `explorer.e2e.mjs` require a running server on port `3000`; `explorerResilience.e2e.mjs` starts its own. The explorer scripts drive Chromium over the DevTools protocol, without Playwright. They are separated cleanly from unit/security/frontend Vitest suites.
 4. **Development workflow (cloud agent + local machine)**:
    - The cloud container has no `lean`/`cargo` toolchains; it develops, runs unit/security/frontend/protocol-fixture tests, and documents what requires local Lean 4 + Rust verification (`lake build`, `tests/integration/leanLsp.integration.test.ts`, Tauri packaging).

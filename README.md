@@ -21,6 +21,7 @@ Voir `docs/specifications/PHASE_{0..3}.md` pour les spécifications détaillées
 - **Graphe d'arbre de preuve** : vue linéaire ou ramifiée, branches identifiées par `mvarId`, clic sur une branche pour inspecter son but.
 - **Inspection de sous-expressions** : type, forme explicite et documentation renvoyés par Lean RPC / hover au survol d'un terme.
 - **Contour de document autoritatif** : théorèmes et définitions listés via `documentSymbol`, jamais devinés côté client.
+- **Explorateur de validation** : carte interactive d'un théorème (buts, tactiques, branches, verdict), construite uniquement à partir des réponses de Lean, avec la provenance de chaque relation, analyse à la demande de ses dépendances et axiomes, étapes de sa validation jusqu'au noyau, cartes du projet et de ses fichiers, recherche, filtres et mini-carte, exports SVG, PNG et JSON, comparaison avec les versions précédentes ([spécification](docs/specifications/VALIDATION_FLOW_MAP.md)).
 - **Parcours guidé & verdict visuel** : panneau d'aide contextuelle en 6 étapes (déplaçable, surbrillance en direct, retour en arrière), badge de verdict vert/rouge dans la barre d'éditeur, distinction claire des fichiers de configuration (`lakefile.toml`, `lean-toolchain`…) non exécutables et garde-fou de 3 min sur l'attente LSP.
 - **Bibliothèque Mathlib** : catalogue curaté de théorèmes réels par domaine, création à la demande d'un projet isolé `mathlib-demo` dans `LEAN_WORKSPACE_ROOT` et rapatriement vérifié par Lean + Mathlib dans l'éditeur.
 - **Documentation & infobulles bilingues** : page Documentation intégrée (Glossaire de 24 termes + Encyclopédie Lean en 6 chapitres) et infobulles pédagogiques sur chaque contrôle, ainsi qu'une visite guidée avec mode démo automatique (réouvrable via le bouton boussole).
@@ -89,7 +90,7 @@ npm --workspace=@lvl/desktop run dev     # développement
 npm --prefix apps/desktop run build      # installateurs (bundle Tauri activé)
 ```
 
-En mode packagé, le shell Tauri lance `node <resource_dir>/lean-bridge.cjs` (bridge bundle embarqué + ressources `phase0-demo`) ; en mode dépôt, il utilise `npx tsx`.
+En mode packagé, le shell Tauri lance `node <resource_dir>/lean-bridge.cjs` (bridge bundle embarqué + ressources `phase0-demo`) ; en mode dépôt, il utilise `node --import tsx`.
 
 ## Configurer et tester le projet Lean de démonstration
 

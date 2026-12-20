@@ -3,6 +3,32 @@
 Toutes les évolutions notables de Lean Visual Lab sont documentées ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le projet n'a pas encore de versionnement sémantique publié ni de fichier `LICENSE` (décision du mainteneur requise avant publication, voir `docs/RELEASE_READINESS.md`).
 
+## [Non publié] — Explorateur de validation
+
+### Ajouté
+
+- **Page « Explorateur »** (`packages/visualizations/src/ValidationFlowMap`, `apps/web/src/components/ExplorerView.tsx`) : carte interactive d'un théorème, avec ses buts, ses tactiques, ses branches et le verdict de Lean. Chaque nœud et chaque relation indique sa provenance ; ce que Lean ne rapporte pas est affiché « non observable ». Voir `docs/specifications/VALIDATION_FLOW_MAP.md`.
+- **`POST /api/bridge/proof-flow`** : observation d'une déclaration pour une version exacte du document ; annulée quand le client se déconnecte.
+- **Dépendances et axiomes d'un théorème** (`POST /api/bridge/proof-flow/dependencies`) : analyse à la demande, regroupée par fichier, bibliothèque et module, qui distingue l'énoncé de la preuve. Un théorème qui repose sur un `sorry` importé ou sur un axiome ajouté passe de « Validé » à « Avertissement ».
+- **Carte du projet et des fichiers** (`POST /api/bridge/proof-flow/project` et `/file`) : navigation Projet › Fichier › Élément, avec les imports lus par Lean, les modules introuvables et les liens entre déclarations.
+- **Étapes de la validation** : une bande au-dessus de la carte d'un théorème indique ce que Lean a confirmé, de la lecture des imports au noyau, avec ses messages. L'analyse des dépendances distingue une erreur de syntaxe des autres et fait revérifier la preuve par le noyau : une preuve qui l'avait contourné passe en « Erreur ». Un import introuvable est expliqué dans la page.
+- **Se repérer dans une carte** : recherche et filtres qui estompent le reste sans le retirer, mini-carte, et niveaux Découverte, Intermédiaire et Expert partagés avec l'espace de travail.
+- **Exporter et comparer** : export d'une carte en SVG, PNG ou JSON, préparé sur l'ordinateur, sans le chemin du dossier ; comparaison d'une déclaration avec ses versions précédentes de la session (verdict, énoncé, code, étapes, buts, dépendances), chaque version gardant le verdict de Lean.
+- **Reconnexion au bridge** : la perte de connexion est signalée et la reprise automatique ; le texte non enregistré est conservé et Lean n'est jamais relancé sans l'utilisateur.
+
+### Corrigé
+
+- **Nature des déclarations** : les fonctions et définitions ne sont plus présentées comme des théorèmes ; leur nature vient des jetons sémantiques de Lean.
+- **Récupération `-32801`** : un texte dépassé n'est plus renvoyé à Lean quand le document a changé pendant une requête.
+- **« Vérifié par Lean 4 » annoncé trop tôt** : le badge attend maintenant que Lean ait fini de traiter la version exacte du document. Un fichier long à traiter pouvait être annoncé « vérifié » avant que Lean ne signale son erreur.
+- **Lean restait en mémoire** après la fin d'une session où un fichier avait été rouvert. Le fichier est désormais fermé avant d'être rouvert, et l'arrêt porte sur `lake` et sur tous les processus qu'il a lancés.
+- **Connexion bloquée après des rechargements de page** : la session d'une page fermée ou rechargée s'arrête après 5 secondes, ou tout de suite si une nouvelle connexion a besoin de la place.
+- **Application desktop** : fermer la fenêtre arrête le bridge et Lean, et libère le port 43120, même si l'application s'interrompt brutalement. En mode dépôt, l'application lance `node --import tsx` au lieu de `npx tsx`.
+
+### Modifié
+
+- Le menu compact s'affiche sous 1024 px de large (768 px auparavant).
+
 ## [0.1.3] — 2026-12-19
 
 ### Corrigé
