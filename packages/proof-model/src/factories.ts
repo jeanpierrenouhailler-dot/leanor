@@ -18,6 +18,7 @@ import type {
   StepContextDiff,
   VerificationResult,
 } from './types';
+import type { FlowElaboration } from './validationFlow';
 
 export function isAuthoritativeLeanOrigin(origin: DataOrigin): boolean {
   return origin === 'lean-lsp' || origin === 'lean-rpc' || origin === 'lean-cli';
@@ -50,6 +51,11 @@ export function deriveVerificationResultFromDiagnostics(params: {
   diagnostics: Diagnostic[];
   leanConnected: boolean;
   hasReceivedLspDiagnostics: boolean;
+  /**
+   * Whether Lean finished processing exactly `documentVersion`. Without it the
+   * absence of errors means nothing: Lean publishes an empty batch first.
+   */
+  elaboration?: FlowElaboration;
   documentDirty?: boolean;
   diagnosticVersion?: number | null;
 }): VerificationResult {
@@ -143,6 +149,25 @@ export function deriveVerificationResultFromDiagnostics(params: {
       infoCount,
       checkedAt: now,
       summary: `Lean 4 reported ${errorCount} error(s).`,
+      origin: 'lean-lsp',
+    };
+  }
+
+  if (params.elaboration !== 'complete') {
+    const stopped = params.elaboration === 'failed';
+    return {
+      id: `verify-${params.documentVersion}-${Date.now()}`,
+      documentUri: params.documentUri,
+      documentVersion: params.documentVersion,
+      status: stopped ? 'not_verified' : 'checking',
+      authority: 'none',
+      errorCount,
+      warningCount,
+      infoCount,
+      checkedAt: now,
+      summary: stopped
+        ? 'Lean 4 stopped before it finished processing this document version.'
+        : 'Lean 4 is still processing this document version.',
       origin: 'lean-lsp',
     };
   }

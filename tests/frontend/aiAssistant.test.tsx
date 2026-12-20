@@ -261,6 +261,7 @@ describe('AI assistant UI (OpenRouter free models)', () => {
         ],
         leanConnected: true,
         hasReceivedLspDiagnostics: true,
+        elaboration: 'complete',
       }),
     });
 

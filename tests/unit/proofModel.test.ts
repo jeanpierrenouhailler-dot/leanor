@@ -71,11 +71,33 @@ describe('@lvl/proof-model authority & contracts', () => {
       diagnostics: [],
       leanConnected: true,
       hasReceivedLspDiagnostics: true,
+      elaboration: 'complete',
     });
     expect(result.status).toBe('verified_by_lean');
     expect(result.authority).toBe('lean-4');
     expect(result.errorCount).toBe(0);
   });
+
+  it.each([
+    [undefined, 'checking'],
+    ['in-progress', 'checking'],
+    ['failed', 'not_verified'],
+  ] as const)(
+    'never reads an empty batch as a verdict (elaboration: %s)',
+    (elaboration, status) => {
+      const result = deriveVerificationResultFromDiagnostics({
+        documentUri: 'file:///demo/Basic.lean',
+        documentVersion: 2,
+        diagnosticVersion: 2,
+        diagnostics: [],
+        leanConnected: true,
+        hasReceivedLspDiagnostics: true,
+        elaboration,
+      });
+      expect(result.status).toBe(status);
+      expect(result.authority).toBe('none');
+    },
+  );
 
   it('never marks dirty or version-mismatched documents as verified_by_lean', () => {
     const dirtyResult = deriveVerificationResultFromDiagnostics({

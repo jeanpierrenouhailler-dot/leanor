@@ -64,14 +64,29 @@ async function main() {
   const server = http.createServer(app);
   attachLeanBridgeWebSocket({ server, service, config, tokenManager });
 
+  let stopping = false;
   const shutdown = async () => {
+    if (stopping) {
+      return;
+    }
+    stopping = true;
+    server.close(); // No new session while the existing ones end.
     mathlibManager.stop();
     await service.shutdownAll();
-    server.close(() => process.exit(0));
+    // Open event streams would keep the server, hence this process, alive.
+    process.exit(0);
   };
 
   process.on('SIGINT', () => void shutdown());
   process.on('SIGTERM', () => void shutdown());
+
+  // The desktop shell holds the other end of this pipe. It closes whenever the
+  // shell ends, even by a crash, and it works on Windows, which has no SIGTERM.
+  if (process.env.LEAN_BRIDGE_EXIT_WITH_STDIN === '1') {
+    process.stdin.on('close', () => void shutdown());
+    process.stdin.on('error', () => void shutdown());
+    process.stdin.resume();
+  }
 
   server.listen(config.port, config.host, () => {
     console.log(`Lean Bridge listening strictly on http://${config.host}:${config.port}`);

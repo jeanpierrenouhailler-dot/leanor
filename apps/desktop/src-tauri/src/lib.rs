@@ -2,6 +2,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{Manager, RunEvent};
 
 struct BridgeProcessState {
@@ -133,67 +134,95 @@ fn hide_console_window(cmd: &mut Command) {
     let _ = cmd;
 }
 
+/// The bridge needs a few seconds at most to end its Lean processes.
+const BRIDGE_STOP_TIMEOUT: Duration = Duration::from_secs(8);
+
+/// Run the bridge with Node.js directly, never through a launcher such as `npx`:
+/// the child must be the bridge itself, or stopping it would leave the bridge alive.
+fn bridge_command(port: u16, working_dir: &Path, user_workspace: Option<&Path>) -> Command {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let mut cmd = Command::new(find_node(
+        std::env::var_os("PATH").as_deref(),
+        NODE_SYSTEM_DIRS,
+        home.as_deref(),
+    ));
+    cmd.current_dir(working_dir)
+        .env("LEAN_BRIDGE_HOST", "127.0.0.1")
+        .env("LEAN_BRIDGE_PORT", port.to_string())
+        .env(
+            "LEAN_BRIDGE_ALLOWED_ORIGINS",
+            "http://tauri.localhost,https://tauri.localhost,tauri://localhost",
+        )
+        // The bridge stops when this pipe closes, see `stop_bridge`.
+        .env("LEAN_BRIDGE_EXIT_WITH_STDIN", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    if let Some(dir) = user_workspace {
+        cmd.env("LEAN_WORKSPACE_ROOT", dir);
+    }
+    hide_console_window(&mut cmd);
+    cmd
+}
+
+/// Dev / repository mode: TypeScript sources, loaded through the local `tsx`.
+fn repository_bridge_command(
+    port: u16,
+    project_root: &Path,
+    user_workspace: Option<&Path>,
+) -> Command {
+    let mut cmd = bridge_command(port, project_root, user_workspace);
+    cmd.args(["--import", "tsx"])
+        .arg(project_root.join(BRIDGE_RELATIVE_ENTRY));
+    cmd
+}
+
+/// Packaged installer mode: the bundled self-contained Node bundle and demo assets.
+fn packaged_bridge_command(
+    port: u16,
+    resource_dir: &Path,
+    user_workspace: Option<&Path>,
+) -> Option<Command> {
+    let bundled_bridge = resource_dir.join("lean-bridge.cjs");
+    let bundled_demo_root = resource_dir.join("lean/examples");
+    if !bundled_bridge.is_file() || !bundled_demo_root.join("phase0-demo").is_dir() {
+        return None;
+    }
+    let mut cmd = bridge_command(port, resource_dir, user_workspace);
+    cmd.arg(&bundled_bridge)
+        .env("LEAN_BRIDGE_DEMO_ROOT", &bundled_demo_root);
+    Some(cmd)
+}
+
 fn spawn_local_bridge(port: u16, resource_dir: Option<&Path>) -> Option<Child> {
     let user_workspace = resolve_user_workspace_root();
     if let Some(dir) = &user_workspace {
         let _ = std::fs::create_dir_all(dir);
     }
-    if let Some(project_root) = resolve_project_root() {
-        let bridge_entry = project_root.join(BRIDGE_RELATIVE_ENTRY);
+    let mut cmd = match resolve_project_root() {
+        Some(root) => repository_bridge_command(port, &root, user_workspace.as_deref()),
+        None => packaged_bridge_command(
+            port,
+            &without_verbatim_prefix(resource_dir?),
+            user_workspace.as_deref(),
+        )?,
+    };
+    cmd.spawn().ok()
+}
 
-        // Dev / repository mode: spawn local Lean Bridge strictly bound to loopback 127.0.0.1 without shell invocation.
-        let mut cmd = Command::new("npx");
-        cmd.arg("tsx")
-            .arg(bridge_entry)
-            .current_dir(&project_root)
-            .env("LEAN_BRIDGE_HOST", "127.0.0.1")
-            .env("LEAN_BRIDGE_PORT", port.to_string())
-            .env(
-                "LEAN_BRIDGE_ALLOWED_ORIGINS",
-                "http://tauri.localhost,https://tauri.localhost,tauri://localhost",
-            )
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped());
-        if let Some(dir) = &user_workspace {
-            cmd.env("LEAN_WORKSPACE_ROOT", dir);
+/// Close the bridge's standard input, which asks it to end its Lean processes and
+/// exit, then wait for it. Killing it outright comes last: Lean could survive it.
+fn stop_bridge(mut child: Child, timeout: Duration) {
+    drop(child.stdin.take());
+    let deadline = Instant::now() + timeout;
+    while matches!(child.try_wait(), Ok(None)) {
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            break;
         }
-
-        return cmd.spawn().ok();
+        std::thread::sleep(Duration::from_millis(20));
     }
-
-    // Packaged installer mode: use the bundled self-contained Node bundle and demo assets.
-    let res_dir = &without_verbatim_prefix(resource_dir?);
-    let bundled_bridge = res_dir.join("lean-bridge.cjs");
-    let bundled_demo_root = res_dir.join("lean/examples");
-    if bundled_bridge.is_file() && bundled_demo_root.join("phase0-demo").is_dir() {
-        let home = std::env::var_os("HOME").map(PathBuf::from);
-        let mut cmd = Command::new(find_node(
-            std::env::var_os("PATH").as_deref(),
-            NODE_SYSTEM_DIRS,
-            home.as_deref(),
-        ));
-        cmd.arg(&bundled_bridge)
-            .current_dir(res_dir)
-            .env("LEAN_BRIDGE_HOST", "127.0.0.1")
-            .env("LEAN_BRIDGE_PORT", port.to_string())
-            .env("LEAN_BRIDGE_DEMO_ROOT", &bundled_demo_root)
-            .env(
-                "LEAN_BRIDGE_ALLOWED_ORIGINS",
-                "http://tauri.localhost,https://tauri.localhost,tauri://localhost",
-            )
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped());
-        if let Some(dir) = &user_workspace {
-            cmd.env("LEAN_WORKSPACE_ROOT", dir);
-        }
-        hide_console_window(&mut cmd);
-
-        return cmd.spawn().ok();
-    }
-
-    None
+    let _ = child.wait();
 }
 
 pub fn run() {
@@ -220,9 +249,8 @@ pub fn run() {
         if let RunEvent::Exit = event {
             let state = app_handle.state::<BridgeProcessState>();
             if let Ok(mut guard) = state.child.lock() {
-                if let Some(mut child) = guard.take() {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                if let Some(child) = guard.take() {
+                    stop_bridge(child, BRIDGE_STOP_TIMEOUT);
                 }
             };
         }
@@ -268,5 +296,77 @@ mod tests {
         assert_eq!(found, on_path.join("node"));
 
         std::fs::remove_dir_all(&tmp).unwrap();
+    }
+
+    fn free_port() -> u16 {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.local_addr().unwrap().port()
+    }
+
+    fn accepts_connections(port: u16) -> bool {
+        std::net::TcpStream::connect(("127.0.0.1", port)).is_ok()
+    }
+
+    /// Starts the bridge, waits until it listens, stops it, and checks it is gone.
+    fn assert_stops_and_frees_its_port(mut cmd: Command, port: u16) {
+        let child = cmd.stderr(Stdio::inherit()).spawn().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while !accepts_connections(port) {
+            assert!(Instant::now() < deadline, "the bridge never started");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+
+        let started = Instant::now();
+        stop_bridge(child, BRIDGE_STOP_TIMEOUT);
+
+        assert!(!accepts_connections(port), "the bridge still listens");
+        assert!(started.elapsed() < BRIDGE_STOP_TIMEOUT, "it had to be killed");
+    }
+
+    fn repository_root() -> PathBuf {
+        find_project_root_from(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap()
+    }
+
+    #[test]
+    fn closing_the_app_stops_the_repository_bridge() {
+        let root = repository_root();
+        if !root.join("node_modules/tsx").exists() {
+            eprintln!("skipped: JavaScript dependencies are not installed");
+            return;
+        }
+        let port = free_port();
+        assert_stops_and_frees_its_port(repository_bridge_command(port, &root, None), port);
+    }
+
+    #[test]
+    fn closing_the_app_stops_the_packaged_bridge() {
+        let root = repository_root();
+        let bundle = root.join("dist-bridge/lean-bridge.cjs");
+        if !bundle.is_file() {
+            eprintln!("skipped: run `npm run build:bridge` first");
+            return;
+        }
+        let resources = std::env::temp_dir().join(format!("lvl-resources-{}", std::process::id()));
+        std::fs::create_dir_all(resources.join("lean/examples/phase0-demo")).unwrap();
+        std::fs::copy(&bundle, resources.join("lean-bridge.cjs")).unwrap();
+
+        let port = free_port();
+        let cmd = packaged_bridge_command(port, &resources, None).unwrap();
+        assert_stops_and_frees_its_port(cmd, port);
+
+        std::fs::remove_dir_all(&resources).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn kills_a_bridge_that_does_not_stop_by_itself() {
+        let child = Command::new("sleep")
+            .arg("30")
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let started = Instant::now();
+        stop_bridge(child, Duration::from_millis(200));
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 }

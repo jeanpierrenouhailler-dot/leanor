@@ -14,6 +14,7 @@ const verified = deriveVerificationResultFromDiagnostics({
   diagnostics: [] as Diagnostic[],
   leanConnected: true,
   hasReceivedLspDiagnostics: true,
+  elaboration: 'complete',
 });
 const failed = deriveVerificationResultFromDiagnostics({
   documentUri: 'file:///demo/Basic.lean',
