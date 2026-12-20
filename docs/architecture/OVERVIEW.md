@@ -30,7 +30,7 @@ Lean Visual Lab enforces strict separation across responsibilities:
 | Flow Map P1 | Validation explorer: map of one theorem | `docs/specifications/VALIDATION_FLOW_MAP.md` | ✅ MVP delivered, validated by the maintainer (2026-12-19) |
 | Flow Map P2 | Dependencies and axioms of one declaration, on demand | `docs/specifications/VALIDATION_FLOW_MAP.md` | ✅ Delivered (declaration, file and project maps), validated by the maintainer (2026-12-20) |
 | Flow Map P3 | Validation stages, with a second check by Lean's kernel | `docs/specifications/VALIDATION_FLOW_MAP.md` | ✅ Delivered, validated by the maintainer (2026-12-20) |
-| Flow Map P4 | Search, filters, mini-map and levels of detail (batch 1); SVG, PNG and JSON exports and version comparison (batch 2); AI explanations (batch 3) | `docs/specifications/VALIDATION_FLOW_MAP.md` | Batch 1 validated by the maintainer; batch 2 implemented, awaiting validation; batch 3 not started |
+| Flow Map P4 | Search, filters, mini-map and levels of detail (batch 1); SVG, PNG and JSON exports and version comparison (batch 2); AI explanations (batch 3) | `docs/specifications/VALIDATION_FLOW_MAP.md` | All three batches validated by the maintainer |
 
 Local (Lean 4.36.0 + Rust/Tauri) and container validation reports live in `docs/reports/`.
 

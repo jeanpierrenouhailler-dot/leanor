@@ -8,7 +8,13 @@ import {
   isOriginAllowed,
   SessionTokenManager,
 } from './security';
-import { isOpenRouterFreeModelId, OpenRouterClient, OpenRouterError } from './openRouter';
+import {
+  AI_FOCUS_KINDS,
+  isOpenRouterFreeModelId,
+  OpenRouterClient,
+  OpenRouterError,
+  type AiFocusKind,
+} from './openRouter';
 import { MathlibProjectManager, MathlibSetupError } from './mathlib';
 import type { LocalLeanBridgeService } from './bridgeService';
 import type { BridgeConfig } from './types';
@@ -700,7 +706,19 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
         verificationStatus,
         question,
         targetId,
+        focus,
       } = req.body ?? {};
+      if (
+        focus !== undefined &&
+        focus !== null &&
+        !(AI_FOCUS_KINDS as readonly unknown[]).includes(focus)
+      ) {
+        throw new BridgeSecurityError(
+          `focus must be one of ${AI_FOCUS_KINDS.join(', ')}.`,
+          'INVALID_INPUT',
+          400,
+        );
+      }
       if (language !== 'fr' && language !== 'en') {
         throw new BridgeSecurityError("language must be 'fr' or 'en'.", 'INVALID_INPUT', 400);
       }
@@ -759,6 +777,7 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
           diagnostics: Array.isArray(diagnostics) ? (diagnostics as string[]) : [],
           verificationStatus: verificationStatus ?? null,
           question: question ?? null,
+          focus: (focus as AiFocusKind | undefined) ?? null,
         },
         targetId: typeof targetId === 'string' && targetId ? targetId : 'ai-explain',
         explanationId: `ai-explanation-${Date.now()}`,

@@ -34,6 +34,8 @@ export interface FlowInspectorProps {
   onOpenNode?: (node: FlowNode) => void;
   headingRef?: React.Ref<HTMLHeadingElement>;
   level: DisclosureLevel;
+  /** Content the app adds to the details of a node, such as an AI explanation. */
+  nodeExtra?: (node: FlowNode) => React.ReactNode;
   t: FlowDictionary;
 }
 
@@ -69,6 +71,7 @@ export const FlowInspector: React.FC<FlowInspectorProps> = ({
   onOpenNode,
   headingRef,
   level,
+  nodeExtra,
   t,
 }) => {
   const i = t.inspector;
@@ -457,6 +460,9 @@ export const FlowInspector: React.FC<FlowInspectorProps> = ({
       )}
 
       {isDiscovery ? null : readingNote}
+
+      {/* After everything Lean reported, never mixed with it. */}
+      {node && nodeExtra ? nodeExtra(node) : null}
 
       {rawData.length > 0 ? (
         <Section title={i.rawData}>

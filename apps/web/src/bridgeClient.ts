@@ -57,6 +57,8 @@ export interface AiExplainRequest {
   verificationStatus?: string | null;
   question?: string | null;
   targetId?: string | null;
+  /** Element of the validation map the explanation is about. */
+  focus?: 'declaration' | 'constant' | 'goal' | 'step' | 'verdict' | null;
 }
 
 export interface DocumentSyncResponse {

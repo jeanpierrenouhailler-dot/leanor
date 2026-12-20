@@ -156,3 +156,87 @@ describe('export menu and comparison panel', () => {
     expect(screen.queryByRole('region', { name: t.compare.title })).toBeNull();
   });
 });
+
+describe('explanation of an element by the AI', () => {
+  it('is a proposal apart from Lean, says what it sends, and tells an outdated text', async () => {
+    const { fireEvent, render, screen } = await import('@testing-library/react');
+    const { FlowAiExplanation } = await import('../../apps/web/src/components/FlowAiExplanation');
+    const { vi } = await import('vitest');
+    const flow = flowOf(['constructor', 'exact hP', 'exact hQ']);
+    const step = flow.nodes.find((node) => node.label === 'exact hP')!;
+    const onExplain = vi.fn();
+    const props = {
+      node: step,
+      canExplain: true,
+      configured: true,
+      model: 'vendor/model:free',
+      stored: null,
+      isBusy: false,
+      errorCode: null,
+      onExplain,
+      t,
+    };
+    const { rerender } = render(<FlowAiExplanation {...props} />);
+    expect(screen.getByText(t.provenance['ai-proposal'])).toBeInTheDocument();
+    expect(screen.getByText(/Envoyé à OpenRouter/)).toHaveTextContent('vendor/model:free');
+    fireEvent.click(screen.getByRole('button', { name: t.ai.explain }));
+    expect(onExplain).toHaveBeenCalledTimes(1);
+
+    const stored = {
+      explanation: {
+        id: 'e',
+        targetId: step.id,
+        language: 'fr' as const,
+        title: 'demo',
+        body: 'Cette tactique ferme le but P.',
+        origin: 'ai-proposal' as const,
+        isFormalProof: false as const,
+      },
+      documentVersion: step.documentVersion,
+      code: step.code,
+      model: 'vendor/model:free',
+    };
+    rerender(<FlowAiExplanation {...props} stored={stored as never} />);
+    expect(screen.getByText('Cette tactique ferme le but P.')).toBeInTheDocument();
+    expect(screen.getByText(/non vérifiée par Lean/)).toBeInTheDocument();
+    expect(screen.queryByText(t.ai.outdated)).toBeNull();
+    expect(screen.getByRole('button', { name: t.ai.again })).toBeInTheDocument();
+    rerender(<FlowAiExplanation {...props} stored={{ ...stored, code: 'exact hQ' } as never} />);
+    expect(screen.getByText(t.ai.outdated)).toBeInTheDocument();
+
+    rerender(<FlowAiExplanation {...props} errorCode="AI_RATE_LIMITED" />);
+    expect(screen.getByRole('alert')).toHaveTextContent(t.ai.errors.AI_RATE_LIMITED);
+    rerender(<FlowAiExplanation {...props} canExplain={false} />);
+    expect(screen.queryByRole('button', { name: t.ai.explain })).toBeNull();
+    expect(screen.getByText(t.ai.unavailable)).toBeInTheDocument();
+    rerender(<FlowAiExplanation {...props} configured={false} />);
+    expect(screen.getByText(t.ai.notConfigured)).toBeInTheDocument();
+  });
+
+  it('is offered in the details of an element of the map, never on a relation', async () => {
+    const { fireEvent, render, screen } = await import('@testing-library/react');
+    const { ValidationFlowMap } = await import('@lvl/visualizations');
+    const flow = flowOf(['constructor', 'exact hP', 'exact hQ']);
+    const step = flow.nodes.find((node) => node.label === 'exact hP')!;
+    const edge = flow.edges[0]!;
+    const base = {
+      flow,
+      onSelect: () => {},
+      collapsed: new Set<string>(),
+      onCollapsedChange: () => {},
+      initialViewport: null,
+      onViewportChange: () => {},
+      onShowInCode: () => {},
+      onOpenWorkbench: () => {},
+      nodeExtra: (node: { id: string }) => <p>extra for {node.id}</p>,
+      t,
+    };
+    const { rerender } = render(
+      <ValidationFlowMap {...base} selection={{ type: 'node', id: step.id }} />,
+    );
+    expect(screen.getByText(`extra for ${step.id}`)).toBeInTheDocument();
+    rerender(<ValidationFlowMap {...base} selection={{ type: 'edge', id: edge.id }} />);
+    expect(screen.queryByText(/extra for/)).toBeNull();
+    void fireEvent;
+  });
+});

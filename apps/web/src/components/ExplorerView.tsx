@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, RefreshCw } from 'lucide-react';
 import type { TranslationDictionary } from '@lvl/i18n';
 import {
+  aiFocusOf,
+  buildFlowAiRequest,
   earlierVersions,
   headerFailureStages,
   initialCollapsedDependencies,
@@ -12,6 +14,8 @@ import {
   type Document,
   type DocumentDeclaration,
   type DocumentRange,
+  type Explanation,
+  type FlowAiRequest,
   type GraphTarget,
   type Project,
   type ProjectGraph,
@@ -34,6 +38,7 @@ import type { FlowTarget } from '../useValidationFlow';
 import { useDisclosureLevel } from '../useDisclosureLevel';
 import { DependencyBar } from './DependencyBar';
 import { DisclosureLevelSwitch } from './DisclosureLevelSwitch';
+import { FlowAiExplanation, type StoredFlowExplanation } from './FlowAiExplanation';
 import { GraphBar } from './GraphBar';
 import { SourcePanel } from './SourcePanel';
 
@@ -52,6 +57,16 @@ export interface ExplorerMapView {
   groupsFolded?: boolean;
   /** Versions of the declaration Lean finished with in this session. */
   versions?: readonly ValidationFlow[];
+  /** AI explanations of its elements, by node id. */
+  explanations?: Readonly<Record<string, StoredFlowExplanation>>;
+}
+
+/** The AI assistant as the page sees it; the app owns the bridge. */
+export interface ExplorerAiAssistant {
+  configured: boolean;
+  model: string | null;
+  language: 'fr' | 'en';
+  explain: (request: FlowAiRequest) => Promise<Explanation>;
 }
 
 export interface ExplorerViewProps {
@@ -85,6 +100,7 @@ export interface ExplorerViewProps {
   onRefresh: () => void;
   onChangeContent: (content: string) => void;
   onOpenWorkbench: (range: DocumentRange) => void;
+  ai: ExplorerAiAssistant;
   t: TranslationDictionary;
 }
 
@@ -144,6 +160,7 @@ const TargetMap: React.FC<
     | 'mapViews'
     | 'onChangeContent'
     | 'onOpenWorkbench'
+    | 'ai'
     | 't'
   > & {
     flow: ValidationFlow;
@@ -165,10 +182,21 @@ const TargetMap: React.FC<
   mapViews,
   onChangeContent,
   onOpenWorkbench,
+  ai,
   t,
 }) => {
   const [initial] = useState<ExplorerMapView>(
     () => mapViews.get(viewKey) ?? { viewport: null, collapsed: null, selection: null },
+  );
+  const [explanations, setExplanations] = useState(initial.explanations ?? {});
+  const [aiBusy, setAiBusy] = useState<ReadonlySet<string>>(new Set());
+  const [aiErrors, setAiErrors] = useState<Readonly<Record<string, string>>>({});
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
   );
   const [selection, setSelection] = useState(initial.selection);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
@@ -203,6 +231,47 @@ const TargetMap: React.FC<
     setVersions(nextVersions);
     save({ versions: nextVersions });
   }
+
+  const explain = async (nodeId: string) => {
+    const request = buildFlowAiRequest(flow, nodeId, ai.language);
+    const node = flow.nodes.find((candidate) => candidate.id === nodeId);
+    if (!request || !node || aiBusy.has(nodeId)) {
+      return;
+    }
+    setAiBusy((busy) => new Set(busy).add(nodeId));
+    setAiErrors(({ [nodeId]: _, ...rest }) => rest);
+    let stored: StoredFlowExplanation | null = null;
+    let errorCode: string | null = null;
+    try {
+      const explanation = await ai.explain(request);
+      stored = {
+        explanation,
+        documentVersion: node.documentVersion,
+        code: node.code,
+        model: ai.model,
+      };
+    } catch (error) {
+      errorCode = (error as { code?: unknown }).code?.toString() ?? 'other';
+    }
+    // Kept for the session even when the page was left meanwhile.
+    const saved = mapViews.get(viewKey)?.explanations ?? {};
+    if (stored) {
+      save({ explanations: { ...saved, [nodeId]: stored } });
+    }
+    if (!mounted.current) {
+      return;
+    }
+    setAiBusy((busy) => {
+      const next = new Set(busy);
+      next.delete(nodeId);
+      return next;
+    });
+    if (stored) {
+      setExplanations((current) => ({ ...current, [nodeId]: stored! }));
+    } else {
+      setAiErrors((current) => ({ ...current, [nodeId]: errorCode! }));
+    }
+  };
 
   const select = (next: FlowSelection | null) => {
     setMessageRange(null);
@@ -254,6 +323,21 @@ const TargetMap: React.FC<
         }}
         onOpenWorkbench={onOpenWorkbench}
         level={detailLevel}
+        nodeExtra={(node) =>
+          aiFocusOf(node, flow) ? (
+            <FlowAiExplanation
+              node={node}
+              canExplain={isCurrent && flow.elaboration === 'complete'}
+              configured={ai.configured}
+              model={ai.model}
+              stored={explanations[node.id] ?? null}
+              isBusy={aiBusy.has(node.id)}
+              errorCode={aiErrors[node.id] ?? null}
+              onExplain={() => void explain(node.id)}
+              t={t.flow}
+            />
+          ) : null
+        }
         t={t.flow}
       />
       <VersionComparison
@@ -383,6 +467,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   onRefresh,
   onChangeContent,
   onOpenWorkbench,
+  ai,
   t,
 }) => {
   const f = t.flow;
@@ -659,6 +744,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           mapViews={mapViews}
           onChangeContent={onChangeContent}
           onOpenWorkbench={onOpenWorkbench}
+          ai={ai}
           t={t}
         />
       ) : activeDocument && project && level !== 'project' ? (

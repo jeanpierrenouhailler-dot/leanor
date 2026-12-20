@@ -14,10 +14,12 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le proj
 - **Étapes de la validation** : une bande au-dessus de la carte d'un théorème indique ce que Lean a confirmé, de la lecture des imports au noyau, avec ses messages. L'analyse des dépendances distingue une erreur de syntaxe des autres et fait revérifier la preuve par le noyau : une preuve qui l'avait contourné passe en « Erreur ». Un import introuvable est expliqué dans la page.
 - **Se repérer dans une carte** : recherche et filtres qui estompent le reste sans le retirer, mini-carte, et niveaux Découverte, Intermédiaire et Expert partagés avec l'espace de travail.
 - **Exporter et comparer** : export d'une carte en SVG, PNG ou JSON, préparé sur l'ordinateur, sans le chemin du dossier ; comparaison d'une déclaration avec ses versions précédentes de la session (verdict, énoncé, code, étapes, buts, dépendances), chaque version gardant le verdict de Lean.
+- **Explication d'un élément par l'IA** : dans l'Explorateur, l'assistant pédagogique explique une déclaration, un but, une étape, le verdict ou une constante utilisée, à partir des seules données de Lean de cet élément ; l'explication est marquée « Proposition d'IA » et ne change aucun statut.
 - **Reconnexion au bridge** : la perte de connexion est signalée et la reprise automatique ; le texte non enregistré est conservé et Lean n'est jamais relancé sans l'utilisateur.
 
 ### Corrigé
 
+- **Réglages de l'IA bloqués par un catalogue lent** : les délais d'OpenRouter couvrent maintenant toute la réponse, et pas seulement ses en-têtes.
 - **Nature des déclarations** : les fonctions et définitions ne sont plus présentées comme des théorèmes ; leur nature vient des jetons sémantiques de Lean.
 - **Récupération `-32801`** : un texte dépassé n'est plus renvoyé à Lean quand le document a changé pendant une requête.
 - **« Vérifié par Lean 4 » annoncé trop tôt** : le badge attend maintenant que Lean ait fini de traiter la version exacte du document. Un fichier long à traiter pouvait être annoncé « vérifié » avant que Lean ne signale son erreur.

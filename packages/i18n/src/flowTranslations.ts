@@ -314,6 +314,27 @@ export interface FlowDictionary {
     stale: string;
     notAProof: string;
   };
+  ai: {
+    title: string;
+    intro: string;
+    notConfigured: string;
+    unavailable: string;
+    sent: string;
+    model: string;
+    explain: string;
+    again: string;
+    busy: string;
+    outdated: string;
+    disclaimer: string;
+    writtenBy: string;
+    errors: {
+      AI_NOT_CONFIGURED: string;
+      AI_AUTH_FAILED: string;
+      AI_RATE_LIMITED: string;
+      AI_REQUEST_FAILED: string;
+      other: string;
+    };
+  };
   compare: {
     title: string;
     available: string;
@@ -879,6 +900,32 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       stale: 'Code modifié depuis la vérification : aucun statut n’est confirmé.',
       notAProof:
         'Statuts rapportés par Lean au moment de la capture. Seul Lean 4 établit la validité d’une preuve.',
+    },
+    ai: {
+      title: 'Explication par l’IA',
+      intro:
+        'Une explication en langage courant de cet élément, rédigée par un modèle gratuit. C’est une proposition : elle ne vérifie rien et ne change aucun statut.',
+      notConfigured:
+        'Assistant non configuré : renseignez une clé OpenRouter et un modèle gratuit dans les Paramètres.',
+      unavailable:
+        'Disponible quand Lean a fini de vérifier la version affichée, pour une déclaration, un but, une étape, le verdict ou une constante utilisée.',
+      sent: 'Envoyé à OpenRouter : le nom de la déclaration, le code de l’élément, ses buts et hypothèses, les messages de Lean et son statut. Rien d’autre du projet, ni le chemin du dossier.',
+      model: 'Modèle : {model}.',
+      explain: 'Expliquer cet élément',
+      again: 'Expliquer de nouveau',
+      busy: 'L’IA rédige son explication…',
+      outdated:
+        'Écrite pour une version précédente de cet élément : elle peut ne plus correspondre.',
+      disclaimer:
+        'Proposition d’IA, non vérifiée par Lean. Seul Lean 4 établit la validité d’une preuve.',
+      writtenBy: 'Rédigée par {model}.',
+      errors: {
+        AI_NOT_CONFIGURED: 'Assistant non configuré.',
+        AI_AUTH_FAILED: 'OpenRouter a refusé la clé.',
+        AI_RATE_LIMITED: 'Limite des modèles gratuits atteinte : réessayez plus tard.',
+        AI_REQUEST_FAILED: 'OpenRouter n’a pas répondu à temps ou a échoué : réessayez.',
+        other: 'L’explication n’a pas pu être obtenue.',
+      },
     },
     compare: {
       title: 'Comparer avec une version précédente',
@@ -1476,6 +1523,31 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       stale: 'Code changed since the check: no status is confirmed.',
       notAProof:
         'Statuses reported by Lean at the time of capture. Only Lean 4 establishes that a proof is valid.',
+    },
+    ai: {
+      title: 'Explanation by the AI',
+      intro:
+        'A plain-language explanation of this element, written by a free model. It is a proposal: it checks nothing and changes no status.',
+      notConfigured:
+        'Assistant not configured: enter an OpenRouter key and a free model in the Settings.',
+      unavailable:
+        'Available once Lean has finished checking the displayed version, for a declaration, a goal, a step, the verdict or a constant used.',
+      sent: 'Sent to OpenRouter: the name of the declaration, the code of the element, its goals and hypotheses, the messages of Lean and its status. Nothing else of the project, nor the path of the folder.',
+      model: 'Model: {model}.',
+      explain: 'Explain this element',
+      again: 'Explain again',
+      busy: 'The AI is writing its explanation…',
+      outdated: 'Written for an earlier version of this element: it may no longer match.',
+      disclaimer:
+        'AI proposal, not checked by Lean. Only Lean 4 establishes that a proof is valid.',
+      writtenBy: 'Written by {model}.',
+      errors: {
+        AI_NOT_CONFIGURED: 'Assistant not configured.',
+        AI_AUTH_FAILED: 'OpenRouter refused the key.',
+        AI_RATE_LIMITED: 'Limit of the free models reached: try again later.',
+        AI_REQUEST_FAILED: 'OpenRouter did not answer in time or failed: try again.',
+        other: 'The explanation could not be obtained.',
+      },
     },
     compare: {
       title: 'Compare with an earlier version',

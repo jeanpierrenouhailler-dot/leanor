@@ -12,6 +12,7 @@ import {
   type DocumentRange,
   type EngineConnectionState,
   type Explanation,
+  type FlowAiRequest,
   type LeanEnvironment,
   type LeanSession,
   type Project,
@@ -1764,6 +1765,16 @@ export function App() {
     verification,
   ]);
 
+  const explorerAi = useMemo(
+    () => ({
+      configured: aiStatus?.configured ?? false,
+      model: aiStatus?.model ?? null,
+      language: locale,
+      explain: (request: FlowAiRequest) => bridge.explainWithAi(request),
+    }),
+    [aiStatus, bridge, locale],
+  );
+
   return (
     <div
       className={`min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 ${
@@ -1944,6 +1955,7 @@ export function App() {
               setCursorPos(range.start);
               setActivePage('workbench');
             }}
+            ai={explorerAi}
             t={t}
           />
         ) : null}

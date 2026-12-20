@@ -22,6 +22,7 @@ Carte interactive du parcours d'un théorème : son énoncé, les buts que Lean 
 11. **Découverte, Intermédiaire, Expert** : le même réglage que dans l'espace de travail, mémorisé. « Découverte » place l'explication en premier et replie les détails techniques ; « Expert » ajoute les données brutes (identifiants, règle, positions). Les statuts, avertissements et limites restent visibles à tous les niveaux.
 12. **Exporter** (barre d'outils) : **SVG** et **PNG** reproduisent la carte affichée (branches repliées signalées « + n masqués »), avec la version du document, l'heure de lecture et la mention que seul Lean 4 établit la validité ; sur une carte périmée, la mention dit qu'aucun statut n'est confirmé. **JSON** contient toutes les données de la carte, branches repliées comprises. Le fichier est préparé sur l'ordinateur, sans réseau ; il contient le code et les messages de Lean, mais pas le chemin du dossier. Une très grande carte est réduite en PNG (8 000 px de côté au plus) ; le message le signale.
 13. **Comparer avec une version précédente** (sous la carte d'un élément) : chaque fois que Lean termine une version de la déclaration, elle est gardée pour la session (8 au plus, rien n'est écrit sur le disque). Choisir une version montre le verdict avant et après, si l'énoncé a changé, les lignes de code ajoutées ou retirées, les étapes de validation, étapes de preuve, buts, dépendances et axiomes ajoutés, retirés ou dont le statut a changé. Un élément présent dans la version affichée s'ouvre d'un clic. Les dépendances et axiomes ne sont comparés que si les deux versions ont été analysées entièrement. La comparaison est **calculée par l'application** ; chaque version garde le verdict que Lean lui a donné, et aucune n'est déclarée juste par comparaison.
+14. **Explication par l'IA** (détails d'une déclaration, d'un but, d'une étape, du verdict ou d'une constante utilisée) : « Expliquer cet élément » demande à l'assistant pédagogique (modèle gratuit OpenRouter, configuré dans les Paramètres) une explication en langage courant. Elle est marquée « Proposition d'IA, non vérifiée par Lean », placée après tout ce que Lean rapporte, et ne change aucun statut. Le bouton n'apparaît qu'une fois la version affichée vérifiée par Lean. Sont envoyés : le nom de la déclaration, le code de l'élément, les buts que la carte lui relie et leurs hypothèses, ses messages de Lean (tous pour la déclaration et le verdict) et son statut ; jamais le chemin du dossier ni le reste du projet. L'explication est gardée pour la session ; si l'élément change, elle est signalée « écrite pour une version précédente ».
 
 | Action | Souris / tactile | Clavier (carte active) |
 | --- | --- | --- |
@@ -43,7 +44,7 @@ Carte interactive du parcours d'un théorème : son énoncé, les buts que Lean 
 | **Non vérifié** | Rien n'est confirmé : code modifié, Lean déconnecté, étape sans état rapporté, étape placée après une erreur. |
 | **Non applicable** | La notion n'a pas de sens (un axiome n'a pas de preuve). |
 | **Pédagogique** | Explication écrite par l'application, dans un encadré à part. |
-| **IA** | Réservé ; **aucune donnée d'IA n'entre dans cette carte**. |
+| **IA** | Explication d'un élément par l'assistant, à la demande, dans un encadré « Proposition d'IA » placé après les données de Lean. **Elle n'ajoute ni nœud, ni relation, ni statut.** |
 
 Chaque statut a une icône et un libellé : la couleur n'est jamais le seul indice. Après une modification, les nœuds passent en bordure pointillée.
 
@@ -60,6 +61,7 @@ Lean (lean --server)
 
 - **Les statuts sont calculés dans `proof-model`, côté bridge**, à partir des réponses de Lean. L'interface ne peut que les retirer (`markFlowStale`), jamais en accorder.
 - `ValidationFlowMap` ne contient aucune logique formelle : `layout.ts` (placement, navigation), `viewport.ts` (zoom, cadrage), `FlowCanvas`, `FlowNodeCard`, `FlowEdgePath`, `FlowToolbar`, `FlowInspector`, `FlowLegend`, `search.ts` (recherche et filtres, fonctions pures), `FlowSearch`, `FlowMiniMap`, `exportMap.ts` (scène commune au SVG et au PNG, JSON ; fonctions pures sauf le dessin PNG), `FlowExport`, `VersionComparison`.
+- Explications par l'IA : `flowAiContext.ts` (`proof-model`, fonctions pures `aiFocusOf` et `buildFlowAiRequest` : ce qui est envoyé), `POST /api/bridge/ai/explain` (champ `focus`), `FlowAiExplanation.tsx` (web), placé par `nodeExtra` dans `FlowInspector`.
 - Comparaison de versions : `compareFlows.ts` (`proof-model`, fonctions pures `recordVersion`, `earlierVersions`, `compareFlows`).
 - Dépendances : `dependencyProbe.ts` (programme Lean), `dependencyAnalysis.ts` (exécution), `attachDependencies.ts` (modèle, fonction pure), `useFlowDependencies.ts` et `DependencyBar.tsx` (interface).
 - Étapes : `validationStages.ts` (modèle, fonctions pures), `StageBand.tsx` (affichage).
@@ -223,6 +225,7 @@ Au-delà de 200 nœuds, les branches profondes sont repliées au départ. Au-del
 - **Nouveau type de nœud** : compléter `KIND_ICONS`, `nodeTitle`, `nodeSummary`, puis `FlowInspector`.
 - **Nouvelle version de Lean** : lancer les tests d'intégration avec elle. Les écarts d'API se traitent dans `dependencyProbe.ts` avec `whenDefined%` et `firstOf%`.
 - **Export** : le PNG est dessiné sur un canevas à partir de la même scène que le SVG, sans image intermédiaire : la politique de sécurité de la fenêtre desktop n'a pas à autoriser `blob:` pour les images. Tout texte passe par `escapeXml`. Le JSON retire `documentUri`.
+- **IA** : l'assistant ne reçoit que ce que `buildFlowAiRequest` extrait de la carte, dans les limites acceptées par le bridge. Son texte n'est jamais relu pour créer un nœud, une relation ou un statut. L'invite lui interdit d'affirmer une dépendance que Lean n'a pas rapportée et de déclarer une preuve valide.
 - Ne jamais analyser le texte source pour en déduire une étape ou une dépendance.
 
 ## 11. Procédure de test
@@ -233,6 +236,7 @@ npm run dev                                # dans un autre terminal, port 3000
 node tests/e2e/explorer.e2e.mjs            # parcours complet, Chromium + vrai Lean
 npm run build                              # puis, port 3000 libre :
 node tests/e2e/explorerResilience.e2e.mjs  # erreurs, mort de Lean, mort du bridge
+node tests/e2e/explorerAi.e2e.mjs          # explications par l'IA, OpenRouter remplacé localement
 ```
 
 `CHROMIUM_BIN` choisit le navigateur ; `E2E_SCREENSHOTS=<dossier>` enregistre des captures.

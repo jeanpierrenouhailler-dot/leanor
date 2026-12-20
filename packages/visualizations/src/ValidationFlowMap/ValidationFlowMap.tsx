@@ -26,6 +26,8 @@ export interface ValidationFlowMapProps {
   onOpenNode?: (node: FlowNode) => void;
   /** Amount of detail; statuses, warnings and limits are shown at every level. */
   level?: DisclosureLevel;
+  /** Content the app adds to the details of a node, such as an AI explanation. */
+  nodeExtra?: (node: FlowNode) => React.ReactNode;
   t: FlowDictionary;
 }
 
@@ -45,6 +47,7 @@ export const ValidationFlowMap: React.FC<ValidationFlowMapProps> = ({
   onOpenWorkbench,
   onOpenNode,
   level = 'intermediate',
+  nodeExtra,
   t,
 }) => {
   const canvas = useRef<FlowCanvasHandle>(null);
@@ -194,6 +197,7 @@ export const ValidationFlowMap: React.FC<ValidationFlowMapProps> = ({
           onOpenNode={onOpenNode}
           headingRef={detailsHeading}
           level={level}
+          nodeExtra={nodeExtra}
           t={t}
         />
       </aside>

@@ -5,9 +5,17 @@ import {
   extractChatCompletionContent,
   filterFreeModels,
   isOpenRouterFreeModelId,
+  FALLBACK_FREE_MODELS,
   OpenRouterClient,
   OpenRouterError,
 } from '@lvl/lean-bridge';
+
+/** Headers arrive at once; the body never does. */
+const stalledBody = async () =>
+  new Response(new ReadableStream({ start() {} }), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
 
 describe('OpenRouter free-model AI assistant (bridge)', () => {
   it('accepts only OpenRouter :free model ids', () => {
@@ -175,5 +183,56 @@ describe('OpenRouter free-model AI assistant (bridge)', () => {
         explanationId: 'exp-2',
       }),
     ).rejects.toBeInstanceOf(OpenRouterError);
+  });
+
+  it('gives up on a catalogue whose body never ends, and uses the offline list', async () => {
+    const client = new OpenRouterClient({ fetchImpl: stalledBody, modelsTimeoutMs: 50 });
+    const started = Date.now();
+    await expect(client.listFreeModels()).resolves.toEqual(FALLBACK_FREE_MODELS);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it('gives up on an explanation whose body never ends', async () => {
+    const client = new OpenRouterClient({
+      apiKey: 'sk-or-test-1234567890',
+      model: 'deepseek/deepseek-chat-v3-0324:free',
+      fetchImpl: stalledBody,
+      explainTimeoutMs: 50,
+    });
+    await expect(
+      client.explain({
+        request: {
+          language: 'fr',
+          theoremName: 't',
+          tacticSource: null,
+          goalText: null,
+          hypotheses: [],
+        },
+        targetId: 'x',
+        explanationId: 'y',
+      }),
+    ).rejects.toMatchObject({ code: 'AI_REQUEST_FAILED', statusCode: 502 });
+  });
+
+  it('names the selected element of the map, and forbids invented relations', () => {
+    const [system, user] = buildAiExplanationMessages({
+      language: 'fr',
+      theoremName: 'demo',
+      tacticSource: 'exact hP',
+      goalText: null,
+      hypotheses: [],
+      focus: 'step',
+    });
+    expect(user!.content).toContain('Selected element of the validation map: one tactic step');
+    expect(system!.content).toContain('Never state that one element depends on');
+    expect(
+      buildAiExplanationMessages({
+        language: 'en',
+        theoremName: null,
+        tacticSource: null,
+        goalText: null,
+        hypotheses: [],
+      })[1]!.content,
+    ).not.toContain('Selected element');
   });
 });
