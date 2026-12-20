@@ -4,7 +4,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   assertSafeProcessArgs,
   createLeanBridgeRouter,
@@ -53,7 +53,7 @@ describe('Lean Bridge security controls', () => {
       maxConcurrentSessions: 1,
       commandTimeoutMs: 2000,
       lspRequestTimeoutMs: 400,
-      tokenTtlMs: 5000,
+      tokenTtlMs: 60_000,
     };
 
     // Transport factory simulating a stalled non-responsive child process for timeout/kill test
@@ -81,6 +81,13 @@ describe('Lean Bridge security controls', () => {
       },
     });
 
+    // The bridge falls back to its own list of models: these tests never use the network.
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      new URL(input instanceof Request ? input.url : input).hostname === '127.0.0.1'
+        ? realFetch(input, init)
+        : Promise.reject(new TypeError('No network in tests')),
+    );
     tokenManager = new SessionTokenManager(config.tokenTtlMs);
     const { router } = createLeanBridgeRouter({ service, config, tokenManager });
     const app = express();
@@ -98,6 +105,7 @@ describe('Lean Bridge security controls', () => {
   });
 
   afterAll(async () => {
+    vi.unstubAllGlobals();
     await service.shutdownAll();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -268,6 +276,74 @@ describe('Lean Bridge security controls', () => {
       }),
     });
     expect(subexprRes.status).toBe(400);
+  });
+
+  it.each(['/proof-flow', '/proof-flow/dependencies'])(
+    'protects and validates %s',
+    async (route) => {
+      const valid = {
+        sessionId: 's1',
+        relativePath: 'a.lean',
+        declarationName: 't',
+        occurrence: 0,
+        version: 1,
+      };
+      const post = (body: unknown, authorization?: string) =>
+        fetch(`${baseUrl}${route}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(authorization ? { Authorization: authorization } : {}),
+          },
+          body: JSON.stringify(body),
+        });
+      expect((await post(valid)).status).toBe(401);
+
+      const bearer = `Bearer ${tokenManager.issueToken().token}`;
+      for (const change of [
+        { sessionId: '' },
+        { relativePath: 4 },
+        { declarationName: ' ' },
+        { declarationName: 'x'.repeat(501) },
+        { occurrence: -1 },
+        { occurrence: 0.5 },
+        { version: 0 },
+        { version: '1' },
+      ]) {
+        const res = await post({ ...valid, ...change }, bearer);
+        expect(res.status, JSON.stringify(change).slice(0, 60)).toBe(400);
+      }
+      const unknown = await post(valid, bearer);
+      expect(unknown.status).toBe(404);
+      expect(await unknown.json()).toMatchObject({ error: 'SESSION_NOT_FOUND' });
+    },
+  );
+
+  it('protects and validates the project and file maps', async () => {
+    const post = (route: string, body: unknown, authorization?: string) =>
+      fetch(`${baseUrl}/proof-flow/${route}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(authorization ? { Authorization: authorization } : {}),
+        },
+        body: JSON.stringify(body),
+      });
+    const bearer = `Bearer ${tokenManager.issueToken().token}`;
+    const file = { sessionId: 's1', relativePath: 'a.lean', version: 1 };
+    for (const [route, valid, changes] of [
+      ['project', { sessionId: 's1' }, [{ sessionId: ' ' }, { sessionId: 4 }]],
+      ['file', file, [{ sessionId: '' }, { relativePath: 4 }, { version: 0 }, { version: '1' }]],
+    ] as Array<[string, object, object[]]>) {
+      expect((await post(route, valid)).status).toBe(401);
+      for (const change of changes) {
+        const res = await post(route, { ...valid, ...change }, bearer);
+        expect(res.status, `${route} ${JSON.stringify(change)}`).toBe(400);
+      }
+      const unknown = await post(route, valid, bearer);
+      expect(unknown.status).toBe(404);
+      expect(await unknown.json()).toMatchObject({ error: 'SESSION_NOT_FOUND' });
+    }
   });
 
   it('rejects unsafe process arguments and non-loopback host bindings', () => {
