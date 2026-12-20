@@ -44,11 +44,13 @@ import {
   StaticExampleNotice,
   StatusLabel,
 } from '@lvl/ui';
-import { ProofFlowVisualizer, ProofStateView, type DisclosureLevel } from '@lvl/visualizations';
+import { ProofFlowVisualizer, ProofStateView } from '@lvl/visualizations';
 import { AiAssistantCard } from './AiAssistantCard';
+import { DisclosureLevelSwitch } from './DisclosureLevelSwitch';
 import { ProjectDeleteModal, ProjectRenameModal } from './ProjectActionModal';
 import { VerificationBadge } from './VerificationBadge';
 import type { BridgeLogRecord } from '../bridgeClient';
+import { useDisclosureLevel } from '../useDisclosureLevel';
 
 /**
  * Project settings files (lakefile, toolchain pin, manifest…) are not Lean
@@ -123,7 +125,6 @@ export interface WorkbenchViewProps {
   onExplainWithAi?: () => void;
 }
 
-const STORAGE_DISCLOSURE_KEY = 'lvl.disclosureLevel';
 type BottomTab = 'diagnostics' | 'verification' | 'logs';
 type RightTab = 'state' | 'flow';
 
@@ -181,25 +182,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   const [bottomTab, setBottomTab] = useState<BottomTab>('diagnostics');
   const [rightTab, setRightTab] = useState<RightTab>('state');
   const [editorMode, setEditorMode] = useState<'edit' | 'formatted'>('edit');
-  const [disclosureLevel, setDisclosureLevel] = useState<DisclosureLevel>(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_DISCLOSURE_KEY);
-      if (saved === 'discovery' || saved === 'intermediate' || saved === 'expert') {
-        return saved;
-      }
-      return 'intermediate';
-    } catch {
-      return 'intermediate';
-    }
-  });
-  const handleChangeDisclosureLevel = (level: DisclosureLevel) => {
-    setDisclosureLevel(level);
-    try {
-      window.localStorage.setItem(STORAGE_DISCLOSURE_KEY, level);
-    } catch {
-      // Ignore storage error
-    }
-  };
+  const [disclosureLevel, setDisclosureLevel] = useDisclosureLevel();
   const [externalPathInput, setExternalPathInput] = useState('');
   const [showProjectDetails, setShowProjectDetails] = useState(false);
   const [projectSearch, setProjectSearch] = useState('');
@@ -970,27 +953,11 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                   />
                 </div>
 
-                <div
-                  role="group"
-                  aria-label={t.proof.disclosureLabel}
-                  className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-                >
-                  {(['discovery', 'intermediate', 'expert'] as const).map((level) => (
-                    <button
-                      key={level}
-                      type="button"
-                      aria-pressed={disclosureLevel === level}
-                      onClick={() => handleChangeDisclosureLevel(level)}
-                      className={`px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                        disclosureLevel === level
-                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                      }`}
-                    >
-                      {t.proof.disclosureLevels[level]}
-                    </button>
-                  ))}
-                </div>
+                <DisclosureLevelSwitch
+                  level={disclosureLevel}
+                  onChange={setDisclosureLevel}
+                  t={t}
+                />
               </div>
 
               {rightTab === 'state' ? (
