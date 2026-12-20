@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import type { Readable, Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import {
+  decodeSemanticTokens,
   encodeLspMessage,
   extractPlainTextFromTaggedText,
   extractTaggedTextTree,
@@ -10,6 +11,7 @@ import {
   isJsonRpcRequest,
   isJsonRpcResponse,
   LspMessageParser,
+  type DecodedSemanticToken,
   type FileProgressParams,
   type InfoToInteractiveResult,
   type InitializeParams,
@@ -28,12 +30,15 @@ import {
   type PlainGoalResult,
   type PlainTermGoalResult,
   type PublishDiagnosticsParams,
+  type SemanticTokensLegend,
+  type SemanticTokensResult,
 } from '@lvl/lean-protocol';
 import type {
   Dependency,
   Diagnostic,
   DiagnosticSeverity,
   DocumentDeclaration,
+  DocumentPosition,
   DocumentRange,
   Goal,
   Hypothesis,
@@ -43,12 +48,14 @@ import type {
   SubexprPopupInfo,
 } from '@lvl/proof-model';
 import {
+  comparePositions,
   computeStepContextDiff,
   createUnavailableProofSnapshot,
   createUnavailableProofTimeline,
   createUnresolvedDependency,
   deriveProofGraphFromTimeline,
 } from '@lvl/proof-model';
+import { isProcessTreeRunning, killProcessTree, OWN_PROCESS_GROUP } from './processTree';
 import { assertSafeProcessArgs } from './security';
 
 export interface LspTransport {
@@ -56,7 +63,10 @@ export interface LspTransport {
   stdout: Readable;
   stderr?: Readable | null;
   pid: number | null;
+  /** Signals the process and everything it started. */
   kill: (signal?: NodeJS.Signals) => boolean;
+  /** False once nothing is left of it. By default, trusts the exit event. */
+  isRunning?: () => boolean;
   onExit: (listener: (code: number | null, signal: NodeJS.Signals | null) => void) => void;
 }
 
@@ -74,6 +84,11 @@ interface PendingRequest {
   reject: (err: Error) => void;
   timer: NodeJS.Timeout;
 }
+
+/** Lean may publish its last diagnostics just after the "done" marker. */
+const ELABORATION_SETTLE_MS = 200;
+const GRACEFUL_EXIT_MS = 2000;
+const SIGNAL_EXIT_MS = 1000;
 
 function mapLspSeverity(severity?: 1 | 2 | 3 | 4): DiagnosticSeverity {
   switch (severity) {
@@ -98,15 +113,23 @@ export class LeanLspClient extends EventEmitter {
   private readonly diagnosticsByUri = new Map<string, Diagnostic[]>();
   private readonly diagnosticVersionsByUri = new Map<string, number | null>();
   private readonly expectedDocumentVersionByUri = new Map<string, number>();
-  private readonly fileProgressDoneByUri = new Set<string>();
+  /** Version whose processing Lean reported as finished. */
+  private readonly fileProgressDoneByUri = new Map<string, number | null>();
+  /** Documents whose finished processing also had time to publish everything. */
+  private readonly settledUris = new Set<string>();
+  private readonly settleTimers = new Map<string, NodeJS.Timeout>();
+  private readonly fileProgressFatalByUri = new Set<string>();
   private readonly fileProgressAtByUri = new Map<string, number>();
   private readonly openDocumentUris = new Set<string>();
+  /** Documents sent with didOpen and not closed since, whatever was lost here. */
+  private readonly serverOpenUris = new Set<string>();
   private readonly rpcSessionByUri = new Map<string, string>();
   private readonly rpcKeepAliveTimers = new Map<string, NodeJS.Timeout>();
   private transport: LspTransport | null = null;
   private nextRequestId = 1;
   private capabilities: Record<string, unknown> | null = null;
   private closed = false;
+  private shutdownPromise: Promise<void> | null = null;
 
   public constructor(options: LeanLspClientOptions) {
     super();
@@ -132,6 +155,7 @@ export class LeanLspClient extends EventEmitter {
         cwd: this.options.projectRoot,
         shell: false,
         stdio: ['pipe', 'pipe', 'pipe'],
+        detached: OWN_PROCESS_GROUP,
       });
       if (!child.stdin || !child.stdout) {
         throw new Error('Failed to open stdio pipes for Lean LSP process.');
@@ -141,7 +165,8 @@ export class LeanLspClient extends EventEmitter {
         stdout: child.stdout,
         stderr: child.stderr,
         pid: child.pid ?? null,
-        kill: (signal) => child.kill(signal),
+        kill: (signal) => killProcessTree(child, signal ?? 'SIGTERM'),
+        isRunning: () => isProcessTreeRunning(child),
         onExit: (cb) => child.on('exit', cb),
       };
     }
@@ -158,6 +183,9 @@ export class LeanLspClient extends EventEmitter {
       }
     });
 
+    // Writing to a Lean process that just died must not take the bridge down.
+    this.transport.stdin.on('error', (err: Error) => this.emit('protocolError', err));
+
     this.transport.stderr?.on('data', (chunk: Buffer) => {
       const text = chunk.toString('utf8').trim();
       if (text) {
@@ -167,6 +195,9 @@ export class LeanLspClient extends EventEmitter {
 
     this.transport.onExit((code, signal) => {
       this.closed = true;
+      for (const uri of Array.from(this.settleTimers.keys())) {
+        this.clearElaboration(uri);
+      }
       for (const [id, req] of this.pending.entries()) {
         clearTimeout(req.timer);
         req.reject(
@@ -221,11 +252,39 @@ export class LeanLspClient extends EventEmitter {
     return initResult;
   }
 
+  private clearElaboration(uri: string): void {
+    this.fileProgressDoneByUri.delete(uri);
+    this.fileProgressFatalByUri.delete(uri);
+    this.settledUris.delete(uri);
+    clearTimeout(this.settleTimers.get(uri));
+    this.settleTimers.delete(uri);
+  }
+
+  /** (Re)starts the settling delay of a document Lean finished processing. */
+  private scheduleSettled(uri: string): void {
+    this.settledUris.delete(uri);
+    clearTimeout(this.settleTimers.get(uri));
+    this.settleTimers.set(
+      uri,
+      setTimeout(() => {
+        this.settleTimers.delete(uri);
+        this.settledUris.add(uri);
+        this.emit('elaborationSettled', uri);
+      }, ELABORATION_SETTLE_MS),
+    );
+  }
+
   public openDocument(uri: string, text: string, version = 1): void {
     this.releaseRpcSession(uri);
+    // A second didOpen makes `lean --server` start a second worker and lose
+    // track of the first one, which then keeps the server alive at shutdown.
+    if (this.serverOpenUris.has(uri)) {
+      this.sendNotification('textDocument/didClose', { textDocument: { uri } });
+    }
+    this.serverOpenUris.add(uri);
     this.diagnosticsByUri.delete(uri);
     this.diagnosticVersionsByUri.delete(uri);
-    this.fileProgressDoneByUri.delete(uri);
+    this.clearElaboration(uri);
     this.expectedDocumentVersionByUri.set(uri, version);
     this.openDocumentUris.add(uri);
     this.sendNotification('textDocument/didOpen', {
@@ -248,7 +307,7 @@ export class LeanLspClient extends EventEmitter {
     }
     this.diagnosticsByUri.delete(uri);
     this.diagnosticVersionsByUri.delete(uri);
-    this.fileProgressDoneByUri.delete(uri);
+    this.clearElaboration(uri);
     this.expectedDocumentVersionByUri.set(uri, version);
     this.sendNotification('textDocument/didChange', {
       textDocument: { uri, version },
@@ -261,8 +320,9 @@ export class LeanLspClient extends EventEmitter {
     this.diagnosticsByUri.delete(uri);
     this.diagnosticVersionsByUri.delete(uri);
     this.expectedDocumentVersionByUri.delete(uri);
-    this.fileProgressDoneByUri.delete(uri);
+    this.clearElaboration(uri);
     this.openDocumentUris.delete(uri);
+    this.serverOpenUris.delete(uri);
     this.sendNotification('textDocument/didClose', {
       textDocument: { uri },
     });
@@ -277,7 +337,7 @@ export class LeanLspClient extends EventEmitter {
     this.rpcSessionByUri.delete(uri);
     this.diagnosticsByUri.delete(uri);
     this.diagnosticVersionsByUri.delete(uri);
-    this.fileProgressDoneByUri.delete(uri);
+    this.clearElaboration(uri);
     this.openDocumentUris.delete(uri);
   }
 
@@ -342,70 +402,214 @@ export class LeanLspClient extends EventEmitter {
     return this.fileProgressAtByUri.get(uri) ?? 0;
   }
 
+  /**
+   * Resolves once Lean finished the document or reported an error, or when the
+   * delay expires. Lean publishes an empty batch before elaborating anything:
+   * receiving diagnostics is therefore not a result in itself.
+   */
   public async waitForDiagnostics(uri: string, timeoutMs = 4000): Promise<Diagnostic[]> {
-    const current = this.getDiagnostics(uri);
-    if (this.hasReceivedDiagnosticsFor(uri) && current.length > 0) {
-      return current;
-    }
-    return new Promise((resolve) => {
-      let settled = false;
-      let sawDone = this.fileProgressDoneByUri.has(uri);
-      let settleTimer: ReturnType<typeof setTimeout> | null = null;
-      const finish = () => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        clearTimeout(timer);
-        if (settleTimer) {
-          clearTimeout(settleTimer);
-        }
-        this.off('diagnostics', onDiag);
-        this.off('fileProgress', onProgress);
-        resolve(this.getDiagnostics(uri));
-      };
-      const timer = setTimeout(finish, timeoutMs);
-
-      const scheduleSettle = () => {
-        if (!settleTimer) {
-          settleTimer = setTimeout(finish, 200);
-        }
-      };
-
-      // Lean publishes an empty batch first, then elaboration results: only a
-      // non-empty publish or the fileProgress "done" marker means it settled.
-      const onDiag = (eventUri: string, diagnostics: Diagnostic[]) => {
-        if (eventUri !== uri) {
-          return;
-        }
-        if (diagnostics.length > 0) {
-          finish();
-        } else if (sawDone) {
-          scheduleSettle();
-        }
-      };
-      const onProgress = (params: FileProgressParams) => {
-        if (params.textDocument?.uri !== uri) {
-          return;
-        }
-        const items = params.processing ?? [];
-        const done = items.length === 0 || items.every((p) => p.kind === 2);
-        // Lean 4 may flush the elaboration diagnostics just after the done
-        // marker, so settle on done only after a short grace period.
-        if (done) {
-          sawDone = true;
-          if (this.hasReceivedDiagnosticsFor(uri)) {
-            scheduleSettle();
+    const isConclusive = () =>
+      this.settledUris.has(uri) || this.getDiagnostics(uri).some((d) => d.severity === 'error');
+    if (!isConclusive() && !this.closed) {
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          clearTimeout(timer);
+          this.off('diagnostics', onEvent);
+          this.off('elaborationSettled', onEvent);
+          this.off('exit', finish);
+          resolve();
+        };
+        const onEvent = (eventUri: string) => {
+          if (eventUri === uri && isConclusive()) {
+            finish();
           }
-        }
-      };
-      this.on('diagnostics', onDiag);
-      this.on('fileProgress', onProgress);
+        };
+        const timer = setTimeout(finish, timeoutMs);
+        this.on('diagnostics', onEvent);
+        this.on('elaborationSettled', onEvent);
+        this.on('exit', finish);
+      });
+    }
+    return this.getDiagnostics(uri);
+  }
 
-      if (sawDone && this.hasReceivedDiagnosticsFor(uri)) {
-        scheduleSettle();
+  /**
+   * Structured tactic goals at a position (`Lean.Widget.getInteractiveGoals`).
+   * Null means Lean has no tactic state there, which differs from "no goals".
+   */
+  private async queryInteractiveGoals(
+    uri: string,
+    line: number,
+    character: number,
+    signal?: AbortSignal,
+  ): Promise<Goal[] | null> {
+    const position = { line, character };
+    let rpcSessionId = this.rpcSessionByUri.get(uri);
+    if (!rpcSessionId) {
+      const conn = (await this.sendRequest(
+        '$/lean/rpc/connect',
+        { uri },
+        signal,
+      )) as LeanRpcConnectResult;
+      if (conn?.sessionId) {
+        rpcSessionId = conn.sessionId;
+        this.rpcSessionByUri.set(uri, rpcSessionId);
+        this.startRpcKeepAlive(uri, rpcSessionId);
       }
+    }
+    if (!rpcSessionId) {
+      throw new Error('Lean RPC session is unavailable.');
+    }
+    const interactive = (await this.sendRequest(
+      '$/lean/rpc/call',
+      {
+        sessionId: rpcSessionId,
+        method: 'Lean.Widget.getInteractiveGoals',
+        params: { textDocument: { uri }, position },
+        textDocument: { uri },
+        position,
+      },
+      signal,
+    )) as LeanRpcInteractiveGoalsResult | null;
+    if (!interactive || !Array.isArray(interactive.goals)) {
+      return null;
+    }
+    return interactive.goals.map((g, idx) => {
+      const hypotheses: Hypothesis[] = (g.hyps ?? []).map((h, hIdx) => ({
+        id: `hyp-${idx}-${hIdx}`,
+        fvarId: h.fvarIds?.[0] ?? null,
+        names: h.names ?? ['_'],
+        typeText: extractPlainTextFromTaggedText(h.type),
+        typeNodes: extractTaggedTextTree(h.type),
+        valueText: h.val ? extractPlainTextFromTaggedText(h.val) : null,
+        isInstance: Boolean(h.isInstance),
+        isHidden: Boolean(h.isRemoved),
+        origin: 'lean-rpc',
+      }));
+
+      const targetTypeText = extractPlainTextFromTaggedText(g.type);
+      return {
+        id: `goal-${idx}`,
+        mvarId: g.mvarId ?? null,
+        userName: g.userName ?? null,
+        hypotheses,
+        targetTypeText,
+        targetTypeNodes: extractTaggedTextTree(g.type),
+        rawPrettyText: targetTypeText,
+        origin: 'lean-rpc',
+      };
     });
+  }
+
+  /** Drops an RPC session Lean no longer accepts and retries once. */
+  public async getInteractiveGoals(
+    uri: string,
+    line: number,
+    character: number,
+    signal?: AbortSignal,
+  ): Promise<Goal[] | null> {
+    const sessionId = this.rpcSessionByUri.get(uri);
+    try {
+      return await this.queryInteractiveGoals(uri, line, character, signal);
+    } catch (err) {
+      if (signal?.aborted || this.closed || isClosedFileLspError(err)) {
+        throw err;
+      }
+      // Parallel queries may already have replaced the expired session.
+      if (sessionId && this.rpcSessionByUri.get(uri) === sessionId) {
+        this.stopRpcKeepAlive(uri);
+        this.rpcSessionByUri.delete(uri);
+      }
+      return this.queryInteractiveGoals(uri, line, character, signal);
+    }
+  }
+
+  /** Lean's own tokenization of the document; null when the server has none. */
+  public async getSemanticTokens(
+    uri: string,
+    documentText: string,
+    signal?: AbortSignal,
+  ): Promise<DecodedSemanticToken[] | null> {
+    const provider = this.capabilities?.['semanticTokensProvider'] as
+      { legend?: SemanticTokensLegend } | undefined;
+    if (!Array.isArray(provider?.legend?.tokenTypes)) {
+      return null;
+    }
+    const result = (await this.sendRequest(
+      'textDocument/semanticTokens/full',
+      { textDocument: { uri } },
+      signal,
+    )) as SemanticTokensResult | null;
+    return decodeSemanticTokens(result, provider.legend, documentText);
+  }
+
+  /** Raw hover: markdown text and the syntax range Lean attaches to it. */
+  public async getHover(
+    uri: string,
+    position: DocumentPosition,
+    signal?: AbortSignal,
+  ): Promise<{ text: string; range: DocumentRange | null } | null> {
+    const hover = (await this.sendRequest(
+      'textDocument/hover',
+      { textDocument: { uri }, position },
+      signal,
+    )) as LspHoverResult | null;
+    if (!hover?.contents) {
+      return null;
+    }
+    return { text: extractHoverMarkdownText(hover.contents), range: hover.range ?? null };
+  }
+
+  /** Whether Lean sees a term (and not a tactic) at this position. */
+  public async hasTermGoal(
+    uri: string,
+    position: DocumentPosition,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    const result = (await this.sendRequest(
+      '$/lean/plainTermGoal',
+      { textDocument: { uri }, position },
+      signal,
+    )) as PlainTermGoalResult | null;
+    return Boolean(result && typeof result.goal === 'string');
+  }
+
+  /** The server process ended, or its worker no longer knows the document. */
+  public isDocumentLost(err: unknown): boolean {
+    return this.closed || isClosedFileLspError(err);
+  }
+
+  /**
+   * Elaboration state of exactly this document version, from
+   * `$/lean/fileProgress`. Only `complete` allows reading "no error" as a verdict.
+   */
+  public getElaborationState(uri: string, version: number): 'complete' | 'in-progress' | 'failed' {
+    if (!this.settledUris.has(uri) || this.fileProgressDoneByUri.get(uri) !== version) {
+      return 'in-progress';
+    }
+    if (this.fileProgressFatalByUri.has(uri)) {
+      return 'failed';
+    }
+    return this.getDiagnosticVersion(uri) === version ? 'complete' : 'in-progress';
+  }
+
+  /** Waits until Lean finished this version, or the delay expires. */
+  public async waitForElaboration(
+    uri: string,
+    version: number,
+    timeoutMs: number,
+    signal?: AbortSignal,
+  ): Promise<'complete' | 'in-progress' | 'failed'> {
+    const deadline = Date.now() + timeoutMs;
+    while (
+      !signal?.aborted &&
+      !this.closed &&
+      Date.now() < deadline &&
+      this.getElaborationState(uri, version) === 'in-progress'
+    ) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+    }
+    return this.getElaborationState(uri, version);
   }
 
   /**
@@ -424,71 +628,21 @@ export class LeanLspClient extends EventEmitter {
     // 1. Attempt Lean RPC structured goals
     let closedFileError: unknown = null;
     try {
-      let rpcSessionId = this.rpcSessionByUri.get(uri);
-      if (!rpcSessionId) {
-        const conn = (await this.sendRequest('$/lean/rpc/connect', {
-          uri,
-        })) as LeanRpcConnectResult;
-        if (conn?.sessionId) {
-          rpcSessionId = conn.sessionId;
-          this.rpcSessionByUri.set(uri, rpcSessionId);
-          this.startRpcKeepAlive(uri, rpcSessionId);
-        }
-      }
-
-      if (rpcSessionId) {
-        const interactive = (await this.sendRequest('$/lean/rpc/call', {
-          sessionId: rpcSessionId,
-          method: 'Lean.Widget.getInteractiveGoals',
-          params: {
-            textDocument: { uri },
-            position,
-          },
-          textDocument: { uri },
+      const goals = await this.queryInteractiveGoals(uri, line, character);
+      if (goals) {
+        return {
+          id: `snapshot-rpc-${version}-${Date.now()}`,
+          documentUri: uri,
+          documentVersion: version,
           position,
-        })) as LeanRpcInteractiveGoalsResult | null;
-
-        if (interactive && Array.isArray(interactive.goals)) {
-          const goals: Goal[] = interactive.goals.map((g, idx) => {
-            const hypotheses: Hypothesis[] = (g.hyps ?? []).map((h, hIdx) => ({
-              id: `hyp-${idx}-${hIdx}`,
-              fvarId: h.fvarIds?.[0] ?? null,
-              names: h.names ?? ['_'],
-              typeText: extractPlainTextFromTaggedText(h.type),
-              typeNodes: extractTaggedTextTree(h.type),
-              valueText: h.val ? extractPlainTextFromTaggedText(h.val) : null,
-              isInstance: Boolean(h.isInstance),
-              isHidden: Boolean(h.isRemoved),
-              origin: 'lean-rpc',
-            }));
-
-            const targetTypeText = extractPlainTextFromTaggedText(g.type);
-            return {
-              id: `goal-${idx}`,
-              mvarId: g.mvarId ?? null,
-              userName: g.userName ?? null,
-              hypotheses,
-              targetTypeText,
-              targetTypeNodes: extractTaggedTextTree(g.type),
-              rawPrettyText: targetTypeText,
-              origin: 'lean-rpc',
-            };
-          });
-
-          return {
-            id: `snapshot-rpc-${version}-${Date.now()}`,
-            documentUri: uri,
-            documentVersion: version,
-            position,
-            availability: 'available',
-            goals,
-            termGoalText: null,
-            rawPlainGoal: null,
-            errorMessage: null,
-            origin: 'lean-rpc',
-            capturedAt: new Date().toISOString(),
-          };
-        }
+          availability: 'available',
+          goals,
+          termGoalText: null,
+          rawPlainGoal: null,
+          errorMessage: null,
+          origin: 'lean-rpc',
+          capturedAt: new Date().toISOString(),
+        };
       }
     } catch (err) {
       // Lean RPC may not be supported or session expired; fall back explicitly to plainGoal
@@ -571,7 +725,10 @@ export class LeanLspClient extends EventEmitter {
    * Queries Lean 4 LSP `textDocument/documentSymbol` to extract declarations
    * (theorems, lemmas, defs, examples, structures) without client-side syntax guessing.
    */
-  public async getDocumentSymbols(uri: string): Promise<DocumentDeclaration[]> {
+  public async getDocumentSymbols(
+    uri: string,
+    documentText?: string,
+  ): Promise<DocumentDeclaration[]> {
     const raw = (await this.sendRequest('textDocument/documentSymbol', {
       textDocument: { uri },
     })) as Array<LspDocumentSymbol | Record<string, unknown>> | null;
@@ -616,7 +773,44 @@ export class LeanLspClient extends EventEmitter {
     for (const rootSym of raw) {
       visit(rootSym);
     }
-    return flattened;
+    return documentText === undefined
+      ? flattened
+      : this.refineDeclarationKinds(uri, documentText, flattened);
+  }
+
+  /**
+   * Lean gives every declaration symbol the same LSP kind, so `def` and
+   * `theorem` are indistinguishable there. Its semantic tokens do carry the
+   * declaration keyword: use it when available, keep the symbol kind otherwise.
+   */
+  private async refineDeclarationKinds(
+    uri: string,
+    documentText: string,
+    declarations: DocumentDeclaration[],
+  ): Promise<DocumentDeclaration[]> {
+    let tokens: DecodedSemanticToken[] | null = null;
+    try {
+      tokens = await this.getSemanticTokens(uri, documentText);
+    } catch (err) {
+      if (isClosedFileLspError(err)) {
+        throw err;
+      }
+    }
+    if (!tokens) {
+      return declarations;
+    }
+    const keywords = tokens.filter((tok) => DECLARATION_KEYWORD_KINDS.has(tok.text));
+    return declarations.map((decl) => {
+      const token = keywords.find(
+        (tok) =>
+          tok.type === 'keyword' &&
+          comparePositions(tok.range.start, decl.range.start) >= 0 &&
+          comparePositions(tok.range.start, decl.selectionRange.start) <= 0,
+      );
+      return token
+        ? { ...decl, keyword: token.text, kind: DECLARATION_KEYWORD_KINDS.get(token.text)! }
+        : { ...decl, keyword: null };
+    });
   }
 
   /**
@@ -940,43 +1134,54 @@ export class LeanLspClient extends EventEmitter {
     return [...resolved, ...unresolved];
   }
 
-  public async shutdown(): Promise<void> {
-    if (!this.transport || this.closed) {
+  /** Idempotent: every caller waits for the same, complete stop. */
+  public shutdown(): Promise<void> {
+    this.shutdownPromise ??= this.stopProcess();
+    return this.shutdownPromise;
+  }
+
+  private async stopProcess(): Promise<void> {
+    if (!this.transport) {
       return;
     }
 
-    for (const uri of Array.from(this.rpcSessionByUri.keys())) {
-      this.releaseRpcSession(uri);
-    }
-
-    try {
-      await Promise.race([
-        this.sendRequest('shutdown', null),
-        new Promise<void>((resolve) => setTimeout(resolve, 1500)),
-      ]);
-      this.sendNotification('exit', null);
-    } catch {
-      // Proceed to forced termination if graceful shutdown fails
-    }
-
-    await new Promise<void>((resolve) => {
-      if (!this.transport || this.closed) {
-        resolve();
-        return;
+    if (!this.closed) {
+      for (const uri of Array.from(this.rpcSessionByUri.keys())) {
+        this.releaseRpcSession(uri);
       }
-      const killTimer = setTimeout(() => {
-        this.transport?.kill('SIGKILL');
-        resolve();
-      }, 1000);
+      try {
+        await Promise.race([
+          this.sendRequest('shutdown', null),
+          new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+        ]);
+        this.sendNotification('exit', null);
+      } catch {
+        // Proceed to forced termination if graceful shutdown fails
+      }
+    }
 
-      this.transport.onExit(() => {
-        clearTimeout(killTimer);
-        resolve();
-      });
+    // Lean ends its own workers when it exits by itself: signals come second.
+    if (!(await this.waitUntilStopped(GRACEFUL_EXIT_MS))) {
       this.transport.kill('SIGTERM');
-    });
+      if (!(await this.waitUntilStopped(SIGNAL_EXIT_MS))) {
+        this.transport.kill('SIGKILL');
+        await this.waitUntilStopped(SIGNAL_EXIT_MS);
+      }
+    }
 
     this.closed = true;
+  }
+
+  private async waitUntilStopped(timeoutMs: number): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    const isRunning = () => !this.closed || (this.transport?.isRunning?.() ?? false);
+    while (isRunning()) {
+      if (Date.now() >= deadline) {
+        return false;
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    }
+    return true;
   }
 
   public sendRequest(method: string, params?: unknown, signal?: AbortSignal): Promise<unknown> {
@@ -1002,7 +1207,9 @@ export class LeanLspClient extends EventEmitter {
 
       const onAbort = () => {
         clearTimeout(timer);
-        this.pending.delete(id);
+        if (this.pending.delete(id)) {
+          this.sendNotification('$/cancelRequest', { id });
+        }
         reject(new Error(`LSP request '${method}' cancelled.`));
       };
 
@@ -1112,6 +1319,9 @@ export class LeanLspClient extends EventEmitter {
       );
       this.diagnosticsByUri.set(params.uri, mapped);
       this.diagnosticVersionsByUri.set(params.uri, params.version ?? null);
+      if (this.fileProgressDoneByUri.has(params.uri)) {
+        this.scheduleSettled(params.uri);
+      }
       this.emit('diagnostics', params.uri, mapped);
       return;
     }
@@ -1131,10 +1341,13 @@ export class LeanLspClient extends EventEmitter {
         }
         const items = params.processing ?? [];
         const done = items.length === 0 || items.every((p) => p.kind === 2);
+        this.clearElaboration(uri);
         if (done) {
-          this.fileProgressDoneByUri.add(uri);
-        } else {
-          this.fileProgressDoneByUri.delete(uri);
+          this.fileProgressDoneByUri.set(uri, progressVersion ?? null);
+          if (items.length > 0) {
+            this.fileProgressFatalByUri.add(uri);
+          }
+          this.scheduleSettled(uri);
         }
         this.fileProgressAtByUri.set(uri, Date.now());
         this.emit('fileProgress', params);
@@ -1142,6 +1355,20 @@ export class LeanLspClient extends EventEmitter {
     }
   }
 }
+
+const DECLARATION_KEYWORD_KINDS: ReadonlyMap<string, DocumentDeclaration['kind']> = new Map([
+  ['theorem', 'theorem'],
+  ['lemma', 'lemma'],
+  ['example', 'example'],
+  ['def', 'def'],
+  ['abbrev', 'def'],
+  ['instance', 'def'],
+  ['opaque', 'def'],
+  ['inductive', 'inductive'],
+  ['structure', 'structure'],
+  ['class', 'structure'],
+  ['axiom', 'other'],
+]);
 
 function isClosedFileLspError(err: unknown): boolean {
   const message = err instanceof Error ? err.message : String(err);

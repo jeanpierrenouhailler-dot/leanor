@@ -13,12 +13,24 @@ import type {
   VerificationResult,
 } from '@lvl/proof-model';
 import {
+  attachAnalysis,
+  buildValidationFlow,
   createUnavailableProofSnapshot,
   createUnavailableProofTimeline,
   deriveVerificationResultFromDiagnostics,
+  buildFileGraph,
+  buildProjectGraph,
 } from '@lvl/proof-model';
-import { detectLeanEnvironment, inspectLeanProject } from './detector';
+import {
+  analyseDependencies,
+  analyseFile,
+  readProjectImports,
+  type ProbeOutcome,
+  type ProbeParams,
+} from './dependencyAnalysis';
+import { detectLeanEnvironment, inspectLeanProject, listLeanSources } from './detector';
 import { LeanLspClient, type LspTransport } from './lspClient';
+import { observeDeclaration } from './proofFlow';
 import {
   BridgeSecurityError,
   resolveSafePath,
@@ -38,6 +50,9 @@ import type {
   ProofTimelineResponse,
   SubexprInfoResponse,
   TimelineQueryPosition,
+  ValidationFlowQuery,
+  ValidationFlowResponse,
+  ProjectGraphResponse,
 } from './types';
 
 interface ActiveSessionRecord {
@@ -45,28 +60,55 @@ interface ActiveSessionRecord {
   project: Project;
   client: LeanLspClient;
   documents: Map<string, Document>;
+  /** Page that started the session; null for callers that stop it themselves. */
+  clientId: string | null;
+  executable: string;
+  /** Arguments leading to the `lean` command (`env lean` behind Lake). */
+  leanArgs: string[];
+}
+
+/** Event stream of one page, identified by the id it generated when loading. */
+interface ClientPresence {
+  streams: number;
+  releaseTimer: NodeJS.Timeout | null;
+}
+
+/** A second elaboration of a large Mathlib file takes minutes, not seconds. */
+const DEPENDENCY_TIMEOUT_MS = 180_000;
+
+/** The only analysis running: each one loads Lean's libraries again. */
+interface RunningAnalysis {
+  sessionId: string;
+  controller: AbortController;
+  done: Promise<unknown>;
 }
 
 export interface LocalLeanBridgeOptions {
   config: BridgeConfig;
   demoProjectPath: string;
   customTransportFactory?: (project: Project) => LspTransport;
+  /** Delay left to a page to reopen its event stream before its sessions end. */
+  clientReconnectGraceMs?: number;
 }
 
 export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeService {
   private readonly config: BridgeConfig;
   private readonly demoProjectPath: string;
   private readonly customTransportFactory?: (project: Project) => LspTransport;
+  private readonly clientReconnectGraceMs: number;
   private readonly sessions = new Map<string, ActiveSessionRecord>();
+  private readonly clients = new Map<string, ClientPresence>();
   private readonly logs: BridgeLogEntry[] = [];
   private readonly trustRegistry: WorkspaceTrustRegistry;
   private cachedEnvironment: LeanEnvironment | null = null;
+  private analysis: RunningAnalysis | null = null;
 
   public constructor(options: LocalLeanBridgeOptions) {
     super();
     this.config = options.config;
     this.demoProjectPath = path.resolve(options.demoProjectPath);
     this.customTransportFactory = options.customTransportFactory;
+    this.clientReconnectGraceMs = options.clientReconnectGraceMs ?? 5000;
     this.trustRegistry = new WorkspaceTrustRegistry(this.demoProjectPath);
   }
 
@@ -412,7 +454,18 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     };
   }
 
-  public async startSession(projectPath: string): Promise<LeanSession> {
+  public async startSession(
+    projectPath: string,
+    clientId: string | null = null,
+  ): Promise<LeanSession> {
+    if (this.sessions.size >= this.config.maxConcurrentSessions) {
+      // A reloaded page must not wait for the delay given to the previous one.
+      await Promise.all(
+        Array.from(this.clients)
+          .filter(([, presence]) => presence.streams === 0)
+          .map(([id]) => this.releaseClient(id)),
+      );
+    }
     if (this.sessions.size >= this.config.maxConcurrentSessions) {
       throw new BridgeSecurityError(
         `Maximum concurrent Lean sessions (${this.config.maxConcurrentSessions}) reached.`,
@@ -445,7 +498,8 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
 
     const useLake = Boolean(env.lake.installed && project.lakefileKind !== 'none');
     const executable = useLake ? (env.lake.path ?? 'lake') : (env.lean.path ?? 'lean');
-    const args = useLake ? ['env', 'lean', '--server'] : ['--server'];
+    const leanArgs = useLake ? ['env', 'lean'] : [];
+    const args = [...leanArgs, '--server'];
 
     const sessionId = `session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const startedAt = new Date().toISOString();
@@ -467,6 +521,14 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
         diagnostics,
         version: client.getDiagnosticVersion(uri),
       });
+    });
+
+    client.on('elaborationSettled', (uri: string) => {
+      const rec = this.sessions.get(sessionId);
+      const doc = rec && Array.from(rec.documents.values()).find((d) => d.uri === uri);
+      if (rec && doc) {
+        this.emit('verification', { sessionId, verification: this.verificationOf(rec, doc) });
+      }
     });
 
     client.on('fileProgress', (progress: unknown) => {
@@ -495,6 +557,7 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
           this.emit('sessionChanged', rec.session);
         }
         this.sessions.delete(sessionId);
+        void this.cancelAnalysis(sessionId);
       },
     );
 
@@ -503,7 +566,13 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       'lsp',
       `Starting Lean LSP session using ${path.basename(executable)} ${args.join(' ')}`,
     );
-    const initResult = await client.startAndInitialize();
+    let initResult: Awaited<ReturnType<LeanLspClient['startAndInitialize']>>;
+    try {
+      initResult = await client.startAndInitialize();
+    } catch (err) {
+      await client.shutdown(); // No session refers to this process: end it here.
+      throw err;
+    }
 
     const session: LeanSession = {
       id: sessionId,
@@ -525,6 +594,9 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       project,
       client,
       documents: new Map(),
+      clientId,
+      executable,
+      leanArgs,
     });
 
     this.emit('sessionChanged', session);
@@ -537,11 +609,77 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       return;
     }
     rec.session.state = 'stopping';
-    await rec.client.shutdown();
+    await Promise.all([this.cancelAnalysis(sessionId), rec.client.shutdown()]);
     rec.session.state = 'stopped';
     this.sessions.delete(sessionId);
     this.appendLog('info', 'lsp', `Lean LSP session ${sessionId} stopped cleanly.`);
     this.emit('sessionChanged', rec.session);
+  }
+
+  /** A page opened its event stream: it is alive, its sessions are kept. */
+  public clientConnected(clientId: string): void {
+    const presence = this.clients.get(clientId) ?? { streams: 0, releaseTimer: null };
+    presence.streams += 1;
+    if (presence.releaseTimer) {
+      clearTimeout(presence.releaseTimer);
+      presence.releaseTimer = null;
+    }
+    this.clients.set(clientId, presence);
+  }
+
+  /**
+   * A page lost its event stream: reloaded, closed, or briefly disconnected.
+   * Nobody else knows its sessions, so they end unless it comes back in time.
+   */
+  public clientDisconnected(clientId: string): void {
+    const presence = this.clients.get(clientId);
+    if (!presence) {
+      return;
+    }
+    presence.streams -= 1;
+    if (presence.streams === 0) {
+      presence.releaseTimer = setTimeout(
+        () => void this.releaseClient(clientId),
+        this.clientReconnectGraceMs,
+      );
+      presence.releaseTimer.unref();
+    }
+  }
+
+  /** Ids of the sessions started by this page that are still running. */
+  public sessionIdsOf(clientId: string): string[] {
+    return Array.from(this.sessions.values())
+      .filter((rec) => rec.clientId === clientId && rec.session.state !== 'stopping')
+      .map((rec) => rec.session.id);
+  }
+
+  private async releaseClient(clientId: string): Promise<void> {
+    const presence = this.clients.get(clientId);
+    if (presence?.releaseTimer) {
+      clearTimeout(presence.releaseTimer);
+    }
+    this.clients.delete(clientId);
+    const orphans = Array.from(this.sessions.values()).filter((rec) => rec.clientId === clientId);
+    for (const { session } of orphans) {
+      this.appendLog('info', 'bridge', `Page closed or reloaded: stopping session ${session.id}.`);
+    }
+    await Promise.all(orphans.map(({ session }) => this.stopSession(session.id)));
+  }
+
+  /** The only verdict on an open document: Lean's, for its current version. */
+  private verificationOf(
+    rec: Pick<ActiveSessionRecord, 'client'>,
+    doc: Document,
+  ): VerificationResult {
+    return deriveVerificationResultFromDiagnostics({
+      documentUri: doc.uri,
+      documentVersion: doc.version,
+      diagnosticVersion: rec.client.getDiagnosticVersion(doc.uri),
+      diagnostics: rec.client.getDiagnostics(doc.uri),
+      leanConnected: true,
+      hasReceivedLspDiagnostics: rec.client.hasReceivedDiagnosticsFor(doc.uri, doc.version),
+      elaboration: rec.client.getElaborationState(doc.uri, doc.version),
+    });
   }
 
   public async openDocument(
@@ -554,7 +692,9 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     const content = contentOverride ?? baseDoc.content;
     const document: Document = {
       ...baseDoc,
-      version: 1,
+      // Reopening gets a new version: late messages about the previous opening
+      // can then never be taken for results about this one.
+      version: (rec.documents.get(relativePath)?.version ?? 0) + 1,
       content,
       isDirty: contentOverride !== undefined && contentOverride !== baseDoc.content,
       isStaticExample: false,
@@ -566,17 +706,7 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     rec.session.lastActivityAt = document.updatedAt;
     rec.client.openDocument(document.uri, document.content, document.version);
     const diagnostics = await rec.client.waitForDiagnostics(document.uri, 2500);
-    const verification = deriveVerificationResultFromDiagnostics({
-      documentUri: document.uri,
-      documentVersion: document.version,
-      diagnosticVersion: rec.client.getDiagnosticVersion(document.uri),
-      diagnostics,
-      leanConnected: true,
-      hasReceivedLspDiagnostics: rec.client.hasReceivedDiagnosticsFor(
-        document.uri,
-        document.version,
-      ),
-    });
+    const verification = this.verificationOf(rec, document);
 
     return { document, diagnostics, verification };
   }
@@ -623,14 +753,7 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       rec.client.openDocument(document.uri, content, version);
       diagnostics = await rec.client.waitForDiagnostics(document.uri, 2500);
     }
-    const verification = deriveVerificationResultFromDiagnostics({
-      documentUri: document.uri,
-      documentVersion: version,
-      diagnosticVersion: rec.client.getDiagnosticVersion(document.uri),
-      diagnostics,
-      leanConnected: true,
-      hasReceivedLspDiagnostics: rec.client.hasReceivedDiagnosticsFor(document.uri, version),
-    });
+    const verification = this.verificationOf(rec, document);
 
     return { document, diagnostics, verification };
   }
@@ -667,8 +790,11 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     if (!doc) {
       return { declarations: [] };
     }
+    if (LocalLeanBridgeService.hasHeaderFailed(rec, doc)) {
+      return { declarations: [], headerFailed: true };
+    }
     const declarations = await this.withClosedFileRecovery(rec, relativePath, doc, () =>
-      rec.client.getDocumentSymbols(doc.uri),
+      rec.client.getDocumentSymbols(doc.uri, doc.content),
     );
     return { declarations };
   }
@@ -723,15 +849,7 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     const snapshot = await this.withClosedFileRecovery(rec, relativePath, doc, () =>
       rec.client.getProofSnapshot(doc.uri, doc.version, line, character),
     );
-    const diagnostics = rec.client.getDiagnostics(doc.uri);
-    const verification = deriveVerificationResultFromDiagnostics({
-      documentUri: doc.uri,
-      documentVersion: doc.version,
-      diagnosticVersion: rec.client.getDiagnosticVersion(doc.uri),
-      diagnostics,
-      leanConnected: true,
-      hasReceivedLspDiagnostics: rec.client.hasReceivedDiagnosticsFor(doc.uri, doc.version),
-    });
+    const verification = this.verificationOf(rec, doc);
     return { snapshot, verification };
   }
 
@@ -743,7 +861,7 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
    * re-registers and re-elaborates it), and retry the operation once.
    */
   private async withClosedFileRecovery<T>(
-    rec: { client: LeanLspClient },
+    rec: Pick<ActiveSessionRecord, 'client' | 'documents'>,
     relativePath: string,
     doc: Document,
     op: () => Promise<T>,
@@ -754,6 +872,9 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       if (!LocalLeanBridgeService.isClosedFileError(err)) {
         throw err;
       }
+      // Lean also answers -32801 when the content changed under a pending
+      // request: re-opening would then push this outdated text back to Lean.
+      LocalLeanBridgeService.assertCurrentDocument(rec, relativePath, doc);
       this.appendLog(
         'warn',
         'lsp',
@@ -763,6 +884,20 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       rec.client.openDocument(doc.uri, doc.content, doc.version);
       await rec.client.waitForDiagnostics(doc.uri, 2500);
       return op();
+    }
+  }
+
+  private static assertCurrentDocument(
+    rec: Pick<ActiveSessionRecord, 'documents'>,
+    relativePath: string,
+    doc: Document,
+  ): void {
+    if (rec.documents.get(relativePath) !== doc) {
+      throw new BridgeSecurityError(
+        'The document changed while Lean was answering; the result was discarded.',
+        'STALE_DOCUMENT',
+        409,
+      );
     }
   }
 
@@ -799,16 +934,316 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     const timeline = await this.withClosedFileRecovery(rec, relativePath, doc, () =>
       rec.client.getProofTimeline(doc.uri, doc.version, positions, doc.content, theoremName),
     );
-    const diagnostics = rec.client.getDiagnostics(doc.uri);
-    const verification = deriveVerificationResultFromDiagnostics({
-      documentUri: doc.uri,
-      documentVersion: doc.version,
-      diagnosticVersion: rec.client.getDiagnosticVersion(doc.uri),
-      diagnostics,
-      leanConnected: true,
-      hasReceivedLspDiagnostics: rec.client.hasReceivedDiagnosticsFor(doc.uri, doc.version),
-    });
+    const verification = this.verificationOf(rec, doc);
     return { timeline, verification };
+  }
+
+  /**
+   * Observes one declaration for the Validation Flow Map. The answer always
+   * describes exactly `query.version`: an outdated request is refused, never
+   * answered with another version's data.
+   */
+  public async getValidationFlow(
+    sessionId: string,
+    relativePath: string,
+    query: ValidationFlowQuery,
+    signal?: AbortSignal,
+  ): Promise<ValidationFlowResponse> {
+    const { rec, doc } = this.requireCurrentDocument(sessionId, relativePath, query.version);
+
+    try {
+      const observation = await this.withClosedFileRecovery(rec, relativePath, doc, async () => {
+        const elaboration = await rec.client.waitForElaboration(doc.uri, doc.version, 1500, signal);
+        LocalLeanBridgeService.assertHeaderRead(rec, doc);
+        const declarations = await rec.client.getDocumentSymbols(doc.uri, doc.content);
+        const declaration = declarations.filter((d) => d.name === query.declarationName)[
+          query.occurrence
+        ];
+        if (!declaration) {
+          throw new BridgeSecurityError(
+            'Lean reports no such declaration in this document version.',
+            elaboration === 'in-progress' ? 'ELABORATION_PENDING' : 'DECLARATION_NOT_FOUND',
+            elaboration === 'in-progress' ? 409 : 404,
+          );
+        }
+        return observeDeclaration({
+          client: rec.client,
+          uri: doc.uri,
+          relativePath,
+          version: doc.version,
+          content: doc.content,
+          declaration,
+          occurrence: query.occurrence,
+          elaboration,
+          signal,
+        });
+      });
+      LocalLeanBridgeService.assertCurrentDocument(rec, relativePath, doc);
+      return { flow: buildValidationFlow(observation) };
+    } catch (err) {
+      if (!(err instanceof BridgeSecurityError) && !this.sessions.has(sessionId)) {
+        throw new BridgeSecurityError(
+          'The Lean process ended during the analysis.',
+          'SESSION_NOT_FOUND',
+          404,
+        );
+      }
+      throw err;
+    }
+  }
+
+  /** The open document, provided it is still the version the caller displays. */
+  private requireCurrentDocument(
+    sessionId: string,
+    relativePath: string,
+    version: number,
+  ): { rec: ActiveSessionRecord; doc: Document } {
+    const rec = this.requireSession(sessionId);
+    const safeFile = resolveSafeRelativePath(rec.project.rootPath, relativePath);
+    if (!fs.existsSync(safeFile)) {
+      throw new BridgeSecurityError(
+        'The Lean file no longer exists (deleted or renamed).',
+        'FILE_NOT_FOUND',
+        404,
+      );
+    }
+    const doc = rec.documents.get(relativePath);
+    if (!doc) {
+      throw new BridgeSecurityError(
+        'The document is not open in this Lean session.',
+        'DOCUMENT_NOT_OPEN',
+        409,
+      );
+    }
+    if (doc.version !== version) {
+      throw new BridgeSecurityError(
+        'The requested document version is not the one Lean is working on.',
+        'STALE_DOCUMENT',
+        409,
+      );
+    }
+    rec.session.lastActivityAt = new Date().toISOString();
+    return { rec, doc };
+  }
+
+  /**
+   * Lean reports a fatal error when it gives up on the header, before looking at
+   * any declaration: all it published is then about the header. A worker that
+   * crashed reports one too, but with the messages of the declarations, or none.
+   */
+  private static hasHeaderFailed(rec: Pick<ActiveSessionRecord, 'client'>, doc: Document): boolean {
+    const diagnostics = rec.client.getDiagnostics(doc.uri);
+    return (
+      rec.client.getElaborationState(doc.uri, doc.version) === 'failed' &&
+      diagnostics.length > 0 &&
+      diagnostics.every((diagnostic) => diagnostic.severity === 'error')
+    );
+  }
+
+  private static assertHeaderRead(rec: Pick<ActiveSessionRecord, 'client'>, doc: Document): void {
+    if (LocalLeanBridgeService.hasHeaderFailed(rec, doc)) {
+      throw new BridgeSecurityError(
+        'Lean could not read the header of the file (imports).',
+        'HEADER_FAILED',
+        422,
+      );
+    }
+  }
+
+  private async cancelAnalysis(sessionId: string): Promise<void> {
+    if (this.analysis?.sessionId === sessionId) {
+      this.analysis.controller.abort();
+      await this.analysis.done;
+    }
+  }
+
+  /**
+   * Completes the flow of a declaration with what only Lean's environment knows.
+   * Refuses to answer rather than mix two different elaborations.
+   */
+  public async getValidationFlowWithDependencies(
+    sessionId: string,
+    relativePath: string,
+    query: ValidationFlowQuery,
+    signal?: AbortSignal,
+  ): Promise<ValidationFlowResponse> {
+    const { flow } = await this.getValidationFlow(sessionId, relativePath, query, signal);
+    const rec = this.requireSession(sessionId);
+    const doc = rec.documents.get(relativePath);
+    if (!doc || doc.version !== query.version) {
+      throw new BridgeSecurityError('The document changed.', 'STALE_DOCUMENT', 409);
+    }
+    if (flow.elaboration === 'in-progress') {
+      throw new BridgeSecurityError(
+        'Lean has not finished this document version.',
+        'ELABORATION_PENDING',
+        409,
+      );
+    }
+    const result = await this.runAnalysis(sessionId, flow.declaration.name, signal, (params) =>
+      analyseDependencies({
+        ...params,
+        content: doc.content,
+        position: flow.declaration.selectionRange.start,
+        declarationName: flow.declaration.name,
+      }),
+    );
+    LocalLeanBridgeService.assertCurrentDocument(rec, relativePath, doc);
+    LocalLeanBridgeService.assertSameErrors(rec, doc, result.errorLines);
+    return { flow: attachAnalysis(flow, result, doc.content) };
+  }
+
+  /** Map of the project's files, from the imports Lean reads in their headers. */
+  public async getProjectGraph(
+    sessionId: string,
+    signal?: AbortSignal,
+  ): Promise<ProjectGraphResponse> {
+    const rec = this.requireSession(sessionId);
+    const files = listLeanSources(rec.project.rootPath).map((relativePath) => ({
+      relativePath,
+      // Unsaved edits live in the session: they are what the reader sees.
+      text: rec.documents.get(relativePath)?.content ?? null,
+    }));
+    const result = await this.runAnalysis(sessionId, 'project imports', signal, (params) =>
+      readProjectImports({ ...params, files }),
+    );
+    return {
+      graph: buildProjectGraph({ ...result, capturedAt: new Date().toISOString() }),
+    };
+  }
+
+  /** Map of the declarations of one open file, for exactly `version`. */
+  public async getFileGraph(
+    sessionId: string,
+    relativePath: string,
+    version: number,
+    signal?: AbortSignal,
+  ): Promise<ProjectGraphResponse> {
+    const { rec, doc } = this.requireCurrentDocument(sessionId, relativePath, version);
+    const declarations = await this.withClosedFileRecovery(rec, relativePath, doc, async () => {
+      const elaboration = await rec.client.waitForElaboration(doc.uri, doc.version, 1500, signal);
+      if (elaboration === 'in-progress') {
+        throw new BridgeSecurityError(
+          'Lean has not finished this document version.',
+          'ELABORATION_PENDING',
+          409,
+        );
+      }
+      LocalLeanBridgeService.assertHeaderRead(rec, doc);
+      return rec.client.getDocumentSymbols(doc.uri, doc.content);
+    });
+    const files = listLeanSources(rec.project.rootPath).map((file) => ({
+      relativePath: file,
+      text: null,
+    }));
+    const result = await this.runAnalysis(sessionId, relativePath, signal, (params) =>
+      analyseFile({ ...params, content: doc.content, files }),
+    );
+    LocalLeanBridgeService.assertCurrentDocument(rec, relativePath, doc);
+    LocalLeanBridgeService.assertSameErrors(rec, doc, result.errorLines);
+    return {
+      graph: buildFileGraph({
+        relativePath,
+        documentVersion: doc.version,
+        documentText: doc.content,
+        declarations,
+        diagnostics: rec.client.getDiagnostics(doc.uri),
+        observation: result.observation,
+      }),
+    };
+  }
+
+  /**
+   * The second run ignores the options of the lakefile: the same errors, at the
+   * same places, are required before its answer is attached to this document.
+   */
+  private static assertSameErrors(
+    rec: ActiveSessionRecord,
+    doc: Document,
+    errorLines: number[],
+  ): void {
+    const serverErrors = rec.client
+      .getDiagnostics(doc.uri)
+      .filter((diagnostic) => diagnostic.severity === 'error')
+      .map((diagnostic) => diagnostic.range.start.line);
+    const key = (lines: number[]) =>
+      Array.from(new Set(lines))
+        .sort((a, b) => a - b)
+        .join();
+    if (key(serverErrors) !== key(errorLines)) {
+      throw new BridgeSecurityError(
+        'A second elaboration of the file did not give the same errors as the Lean server.',
+        'DEPENDENCIES_MISMATCH',
+        422,
+      );
+    }
+  }
+
+  /** Runs the Lean probe for a session: trusted project only, one run at a time. */
+  private async runAnalysis<T>(
+    sessionId: string,
+    subject: string,
+    signal: AbortSignal | undefined,
+    start: (params: ProbeParams) => Promise<ProbeOutcome<T>>,
+  ): Promise<T> {
+    const rec = this.requireSession(sessionId);
+    // Trust may have been revoked while the session was running.
+    if (!this.trustRegistry.isTrusted(rec.project.rootPath)) {
+      throw new BridgeSecurityError(
+        'Workspace trust approval is required before running Lean on this project.',
+        'PROJECT_NOT_TRUSTED',
+        403,
+      );
+    }
+    while (this.analysis?.controller.signal.aborted) {
+      await this.analysis.done; // A cancelled run is about to release its memory.
+    }
+    if (this.analysis) {
+      throw new BridgeSecurityError('Another analysis is running.', 'ANALYSIS_BUSY', 409);
+    }
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    if (signal?.aborted) {
+      abort();
+    }
+    signal?.addEventListener('abort', abort, { once: true });
+
+    const run = start({
+      projectRoot: rec.project.rootPath,
+      executable: rec.executable,
+      leanArgs: rec.leanArgs,
+      timeoutMs: this.config.dependencyTimeoutMs ?? DEPENDENCY_TIMEOUT_MS,
+      signal: controller.signal,
+    });
+    const analysis: RunningAnalysis = {
+      sessionId,
+      controller,
+      done: run
+        .catch(() => undefined)
+        .then(() => {
+          if (this.analysis === analysis) {
+            this.analysis = null;
+          }
+        }),
+    };
+    this.analysis = analysis;
+    this.appendLog('info', 'process', `Analysis started for '${subject}'.`);
+
+    let outcome: ProbeOutcome<T>;
+    try {
+      outcome = await run;
+    } finally {
+      signal?.removeEventListener('abort', abort);
+    }
+    if (outcome.failure !== null) {
+      this.appendLog('warn', 'process', `Analysis failed: ${outcome.failure}`);
+      throw new BridgeSecurityError(
+        'This Lean version or project does not support the analysis (see the log).',
+        'DEPENDENCIES_UNSUPPORTED',
+        422,
+      );
+    }
+    return outcome.result;
   }
 
   public getLogs(limit = 100): BridgeLogEntry[] {

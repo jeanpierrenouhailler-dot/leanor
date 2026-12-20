@@ -4,6 +4,7 @@ import {
   createUnavailableProofSnapshot,
   createUnavailableProofTimeline,
   deriveVerificationResultFromDiagnostics,
+  isProvableDeclaration,
   type Diagnostic,
   type Document,
   type DocumentDeclaration,
@@ -32,8 +33,18 @@ import { SettingsModal } from './components/SettingsModal';
 import { GuidedWorkflow, type GuidedWorkflowContext } from './components/GuidedWorkflow';
 import { OnboardingTour } from './components/OnboardingTour';
 import { DocsView } from './components/DocsView';
+import {
+  ExplorerView,
+  listTargets,
+  type ExplorerLevel,
+  type ExplorerMapView,
+  type ExplorerSyncState,
+} from './components/ExplorerView';
 import { MathlibLibraryView } from './components/MathlibLibraryView';
 import { type MathlibCatalogEntry } from './mathlibCatalog';
+import { useFlowDependencies } from './useFlowDependencies';
+import { useProjectGraph } from './useProjectGraph';
+import { useValidationFlow, type FlowTarget, type LeanSyncPoint } from './useValidationFlow';
 import { TopHeader, type ActivePage } from './components/TopHeader';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { WorkbenchView } from './components/WorkbenchView';
@@ -44,6 +55,9 @@ const STORAGE_LOCALE_KEY = 'lvl.locale';
 const STORAGE_THEME_KEY = 'lvl.theme';
 export const VERIFICATION_INACTIVITY_MS = 3 * 60 * 1000;
 export const VERIFICATION_MAX_TOTAL_MS = 10 * 60 * 1000;
+/** Typing pause before the explorer sends an edit to Lean. */
+export const EXPLORER_SYNC_DELAY_MS = 700;
+const BRIDGE_RETRY_MS = 2000;
 
 export interface FileProgressSummary {
   isProcessing: boolean;
@@ -151,6 +165,16 @@ export function collectTimelinePositions(
   return positions.length > 0 ? positions : [fallbackPos];
 }
 
+function toSyncPoint(sessionId: string, document: Document): LeanSyncPoint {
+  return {
+    sessionId,
+    relativePath: document.relativePath,
+    uri: document.uri,
+    version: document.version,
+    content: document.content,
+  };
+}
+
 export function App() {
   const [locale, setLocale] = useState<SupportedLocale>(() => {
     try {
@@ -240,12 +264,55 @@ export function App() {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
+  // What Lean holds, as opposed to what the editor shows. Null until a document
+  // has been opened in the current session.
+  const [leanSync, setLeanSync] = useState<LeanSyncPoint | null>(null);
+  const [explorerTarget, setExplorerTarget] = useState<FlowTarget | null>(null);
+  const [explorerLevel, setExplorerLevel] = useState<ExplorerLevel>('element');
+  /** Document whose header Lean could not read, or whose imports it could not load. */
+  const [headerFailedSync, setHeaderFailedSync] = useState<LeanSyncPoint | null>(null);
+  const [explorerSyncError, setExplorerSyncError] = useState<{
+    content: string;
+    message: string;
+  } | null>(null);
+  const [pendingDocumentOps, setPendingDocumentOps] = useState(0);
+  const isSyncing = pendingDocumentOps > 0;
+  const [bridgeLost, setBridgeLost] = useState(false);
+  const [streamGeneration, setStreamGeneration] = useState(0);
+  const [explorerMapViews] = useState(() => new Map<string, ExplorerMapView>());
+
   const activeDocumentRef = useRef<Document | null>(null);
   activeDocumentRef.current = activeDocument;
   const sessionRef = useRef<LeanSession | null>(null);
   sessionRef.current = session;
   const environmentRef = useRef<LeanEnvironment | null>(null);
   environmentRef.current = environment;
+  const leanSyncRef = useRef<LeanSyncPoint | null>(null);
+  leanSyncRef.current = leanSync;
+  // Opening or updating a document in Lean. Counted rather than flagged: a
+  // file can be selected while the previous one is still being opened.
+  const pendingDocumentOpsRef = useRef(0);
+  const trackDocumentOp = useCallback(<T,>(operation: Promise<T>): Promise<T> => {
+    setPendingDocumentOps((pendingDocumentOpsRef.current += 1));
+    return operation.finally(() => setPendingDocumentOps((pendingDocumentOpsRef.current -= 1)));
+  }, []);
+  // Last verdict streamed by the bridge. It can overtake the HTTP answer that
+  // carries the document, or an answer computed before Lean finished.
+  const streamedVerdictRef = useRef<{
+    sessionId: string;
+    verification: VerificationResult;
+  } | null>(null);
+  const latestVerdict = useCallback(
+    (sessionId: string, answered: VerificationResult): VerificationResult => {
+      const streamed = streamedVerdictRef.current;
+      return streamed?.sessionId === sessionId &&
+        streamed.verification.documentUri === answered.documentUri &&
+        streamed.verification.documentVersion === answered.documentVersion
+        ? streamed.verification
+        : answered;
+    },
+    [],
+  );
   const editorContentRef = useRef<string>('');
   editorContentRef.current = editorContent;
   const hasUnsyncedEditsRef = useRef(false);
@@ -402,6 +469,66 @@ export function App() {
     }
   }, [bridgeAvailable, refreshAvailableProjects]);
 
+  const handleSessionLost = useCallback(() => {
+    setSession(null);
+    setLeanSync(null);
+    setIsFileProcessing(false);
+    setFileProgressInfo(null);
+    clearVerificationWatchdog();
+    setConnectionState(environmentRef.current?.lean.installed ? 'ready' : 'not_installed');
+    // Without a session nothing is confirmed by Lean any more.
+    const doc = activeDocumentRef.current;
+    if (doc) {
+      setVerification(
+        deriveVerificationResultFromDiagnostics({
+          documentUri: doc.uri,
+          documentVersion: doc.version,
+          diagnostics: [],
+          leanConnected: false,
+          hasReceivedLspDiagnostics: false,
+        }),
+      );
+    }
+  }, [clearVerificationWatchdog]);
+
+  const handleBridgeConnectionLost = useCallback(async () => {
+    // A dropped stream does not mean a dead bridge: only its health tells.
+    if (await bridge.checkHealth()) {
+      setStreamGeneration((generation) => generation + 1);
+      return;
+    }
+    setBridgeLost(true);
+    setBridgeAvailable(false);
+    handleSessionLost();
+    setConnectionState('unavailable');
+  }, [bridge, handleSessionLost]);
+
+  // Lean itself is never restarted silently: reconnecting stays a user action.
+  useEffect(() => {
+    if (!bridgeLost) {
+      return;
+    }
+    let checking = false;
+    const timer = window.setInterval(() => {
+      if (checking) {
+        return;
+      }
+      checking = true;
+      void bridge
+        .checkHealth()
+        .then(async (healthy) => {
+          if (healthy) {
+            setBridgeLost(false);
+            await refreshEnvironment();
+          }
+        })
+        .finally(() => {
+          checking = false;
+        });
+    }, BRIDGE_RETRY_MS);
+    return () => window.clearInterval(timer);
+  }, [bridge, bridgeLost, refreshEnvironment]);
+
   // Real-time WebSocket stream for diagnostics, fileProgress, session updates, and sanitized logs
   useEffect(() => {
     if (!bridgeAvailable) {
@@ -412,7 +539,36 @@ export function App() {
 
     void bridge
       .connectEventStream({
+        onVerification: (payload) => {
+          streamedVerdictRef.current = payload;
+          const currentDoc = activeDocumentRef.current;
+          if (
+            payload.sessionId !== sessionRef.current?.id ||
+            payload.verification.documentUri !== currentDoc?.uri ||
+            payload.verification.documentVersion !== currentDoc.version ||
+            hasUnsyncedEditsRef.current
+          ) {
+            return;
+          }
+          setVerification(payload.verification);
+          setIsFileProcessing(false);
+          setFileProgressInfo(null);
+          clearVerificationWatchdog();
+        },
+        onActiveSessions: (sessionIds) => {
+          const current = sessionRef.current;
+          if (current && streamGeneration > 0 && !sessionIds.includes(current.id)) {
+            handleSessionLost();
+          }
+        },
         onDiagnostics: (payload) => {
+          const streamed = streamedVerdictRef.current;
+          if (
+            streamed?.sessionId === payload.sessionId &&
+            streamed.verification.documentUri === payload.uri
+          ) {
+            streamedVerdictRef.current = null; // Another verdict will follow.
+          }
           const currentDoc = activeDocumentRef.current;
           if (!currentDoc || payload.uri !== currentDoc.uri || hasUnsyncedEditsRef.current) {
             return;
@@ -432,9 +588,8 @@ export function App() {
             return;
           }
           setDiagnostics(payload.diagnostics);
-          setIsFileProcessing(false);
-          setFileProgressInfo(null);
-          clearVerificationWatchdog();
+          // A batch may confirm an error, never its absence: the first one is
+          // always empty. `onVerification` brings the final verdict.
           setVerification(
             deriveVerificationResultFromDiagnostics({
               documentUri: currentDoc.uri,
@@ -481,15 +636,12 @@ export function App() {
             return;
           }
           if (updatedSession.state === 'stopped' || updatedSession.state === 'error') {
-            setSession(null);
-            setIsFileProcessing(false);
-            setFileProgressInfo(null);
-            clearVerificationWatchdog();
-            setConnectionState(environmentRef.current?.lean.installed ? 'ready' : 'not_installed');
+            handleSessionLost();
           } else {
             setSession(updatedSession);
           }
         },
+        onConnectionLost: () => void handleBridgeConnectionLost(),
       })
       .then((fn) => {
         if (cancelled) {
@@ -506,7 +658,15 @@ export function App() {
       cancelled = true;
       disconnect?.();
     };
-  }, [bridge, bridgeAvailable, clearVerificationWatchdog, refreshVerificationWatchdogOnProgress]);
+  }, [
+    bridge,
+    bridgeAvailable,
+    clearVerificationWatchdog,
+    handleBridgeConnectionLost,
+    handleSessionLost,
+    refreshVerificationWatchdogOnProgress,
+    streamGeneration,
+  ]);
 
   const selectFile = useCallback(
     async (proj: Project, relativePath: string, activeSession: LeanSession | null) => {
@@ -522,17 +682,20 @@ export function App() {
       setSubexprUnavailable(false);
       setIsFileProcessing(false);
       setFileProgressInfo(null);
+      setLeanSync(null);
+      setExplorerSyncError(null);
       clearVerificationWatchdog();
       try {
         if (activeSession) {
-          const res = await bridge.openDocument(activeSession.id, relativePath);
+          const res = await trackDocumentOp(bridge.openDocument(activeSession.id, relativePath));
           if (seq !== fileOpSeqRef.current) {
             return;
           }
           setActiveDocument(res.document);
           setEditorContent(res.document.content);
+          setLeanSync(toSyncPoint(activeSession.id, res.document));
           setDiagnostics(res.diagnostics);
-          setVerification(res.verification);
+          setVerification(latestVerdict(activeSession.id, res.verification));
           const proof = await bridge.getProofState(activeSession.id, relativePath, 0, 0);
           if (seq !== fileOpSeqRef.current) {
             return;
@@ -562,7 +725,7 @@ export function App() {
           }
           await refreshLogs();
         } else {
-          const doc = await bridge.readProjectFile(proj.rootPath, relativePath);
+          const doc = await trackDocumentOp(bridge.readProjectFile(proj.rootPath, relativePath));
           if (seq !== fileOpSeqRef.current) {
             return;
           }
@@ -601,30 +764,33 @@ export function App() {
         }
       }
     },
-    [bridge, clearVerificationWatchdog, refreshLogs],
+    [bridge, clearVerificationWatchdog, latestVerdict, refreshLogs, trackDocumentOp],
   );
 
-  const handleOpenDemoProject = useCallback(async () => {
-    setConnectionError(null);
-    try {
-      const projects = await bridge.listProjects();
-      const demo = projects[0] ?? null;
-      if (!demo) {
-        setConnectionError('Isolated demo project not found on disk.');
-        return;
+  const handleOpenDemoProject = useCallback(
+    async (initialFile = 'Phase0Demo.lean') => {
+      setConnectionError(null);
+      try {
+        const projects = await bridge.listProjects();
+        const demo = projects[0] ?? null;
+        if (!demo) {
+          setConnectionError('Isolated demo project not found on disk.');
+          return;
+        }
+        setProject(demo);
+        const preferredFile =
+          demo.files.find((f) => f.relativePath === initialFile) ??
+          demo.files.find((f) => f.extension === '.lean');
+        if (preferredFile) {
+          await selectFile(demo, preferredFile.relativePath, session);
+        }
+        await refreshLogs();
+      } catch (err) {
+        setConnectionError(err instanceof Error ? err.message : 'Unable to open demo project');
       }
-      setProject(demo);
-      const preferredFile =
-        demo.files.find((f) => f.relativePath === 'Phase0Demo.lean') ??
-        demo.files.find((f) => f.extension === '.lean');
-      if (preferredFile) {
-        await selectFile(demo, preferredFile.relativePath, session);
-      }
-      await refreshLogs();
-    } catch (err) {
-      setConnectionError(err instanceof Error ? err.message : 'Unable to open demo project');
-    }
-  }, [bridge, refreshLogs, selectFile, session]);
+    },
+    [bridge, refreshLogs, selectFile, session],
+  );
 
   const handleInspectExternalProject = useCallback(
     async (projectPath: string) => {
@@ -922,15 +1088,20 @@ export function App() {
       const seq = ++fileOpSeqRef.current;
       const targetPath = activeDocument.relativePath;
       const nextVersion = activeDocument.version + 1;
+      setExplorerSyncError(null);
       try {
-        const res = await bridge.updateDocument(session.id, targetPath, content, nextVersion);
+        const res = await trackDocumentOp(
+          bridge.updateDocument(session.id, targetPath, content, nextVersion),
+        );
         if (seq !== fileOpSeqRef.current) {
           return;
         }
+        setLeanSync(toSyncPoint(session.id, res.document));
         const editedDuringFlight = editorContentRef.current !== content;
         hasUnsyncedEditsRef.current = editedDuringFlight;
         setActiveDocument(res.document);
         setDiagnostics(res.diagnostics);
+        const verdict = latestVerdict(session.id, res.verification);
         setVerification(
           editedDuringFlight
             ? deriveVerificationResultFromDiagnostics({
@@ -941,9 +1112,11 @@ export function App() {
                 hasReceivedLspDiagnostics: false,
                 documentDirty: true,
               })
-            : res.verification,
+            : verdict,
         );
-        armVerificationWatchdog();
+        if (verdict.status === 'checking') {
+          armVerificationWatchdog();
+        }
         const proof = await bridge.getProofState(
           session.id,
           targetPath,
@@ -967,16 +1140,271 @@ export function App() {
         await refreshLogs();
       } catch (err) {
         if (seq === fileOpSeqRef.current) {
-          setConnectionError(err instanceof Error ? err.message : 'Failed to sync document');
+          const message = err instanceof Error ? err.message : 'Failed to sync document';
+          setConnectionError(message);
+          if (err instanceof BridgeHttpError && err.code === 'SESSION_NOT_FOUND') {
+            handleSessionLost();
+          } else if (leanSyncRef.current?.content !== content) {
+            setExplorerSyncError({ content, message });
+          }
         }
       }
     },
-    [activeDocument, armVerificationWatchdog, bridge, cursorPos, refreshLogs, session],
+    [
+      activeDocument,
+      armVerificationWatchdog,
+      bridge,
+      cursorPos,
+      handleSessionLost,
+      latestVerdict,
+      refreshLogs,
+      session,
+      trackDocumentOp,
+    ],
   );
 
   const handleSyncDocument = useCallback(async () => {
     await syncDocumentContent(editorContent);
   }, [editorContent, syncDocumentContent]);
+
+  // ── Validation explorer ─────────────────────────────────────────────────
+  // Lean's copy of the open document, if it belongs to the current session.
+  const currentSync =
+    leanSync &&
+    session?.id === leanSync.sessionId &&
+    activeDocument?.relativePath === leanSync.relativePath
+      ? leanSync
+      : null;
+  const isInSync = currentSync !== null && currentSync.content === editorContent;
+
+  /** Opens the edited text in a session that does not hold the document yet. */
+  const openEditorContentInLean = useCallback(
+    async (activeSession: LeanSession, relativePath: string, content: string) => {
+      const seq = ++fileOpSeqRef.current;
+      setExplorerSyncError(null);
+      try {
+        const res = await trackDocumentOp(
+          bridge.openDocument(activeSession.id, relativePath, content),
+        );
+        if (seq !== fileOpSeqRef.current) {
+          return;
+        }
+        hasUnsyncedEditsRef.current = editorContentRef.current !== content;
+        setActiveDocument(res.document);
+        setLeanSync(toSyncPoint(activeSession.id, res.document));
+        setDiagnostics(res.diagnostics);
+        if (!hasUnsyncedEditsRef.current) {
+          setVerification(latestVerdict(activeSession.id, res.verification));
+        }
+      } catch (err) {
+        if (seq !== fileOpSeqRef.current) {
+          return;
+        }
+        if (err instanceof BridgeHttpError && err.code === 'SESSION_NOT_FOUND') {
+          handleSessionLost();
+        } else {
+          setExplorerSyncError({
+            content,
+            message: err instanceof Error ? err.message : 'Failed to open document',
+          });
+        }
+      }
+    },
+    [bridge, handleSessionLost, latestVerdict, trackDocumentOp],
+  );
+
+  const explorerDocumentPath = activeDocument?.relativePath.endsWith('.lean')
+    ? activeDocument.relativePath
+    : null;
+  const explorerSyncFailed = explorerSyncError?.content === editorContent;
+
+  // One synchronization at a time: when it ends, `isSyncing` re-runs this effect
+  // and the text typed meanwhile is sent in turn. Intermediate texts never are.
+  useEffect(() => {
+    if (
+      activePage !== 'explorer' ||
+      !session ||
+      !explorerDocumentPath ||
+      isInSync ||
+      isSyncing ||
+      explorerSyncFailed
+    ) {
+      return;
+    }
+    const timer = setTimeout(
+      () => {
+        if (pendingDocumentOpsRef.current > 0) {
+          return;
+        }
+        if (currentSync) {
+          void syncDocumentContent(editorContent);
+        } else {
+          void openEditorContentInLean(session, explorerDocumentPath, editorContent);
+        }
+      },
+      currentSync ? EXPLORER_SYNC_DELAY_MS : 50,
+    );
+    return () => clearTimeout(timer);
+  }, [
+    activePage,
+    currentSync,
+    editorContent,
+    explorerDocumentPath,
+    explorerSyncFailed,
+    isInSync,
+    isSyncing,
+    openEditorContentInLean,
+    session,
+    syncDocumentContent,
+  ]);
+
+  // The kind of a declaration (theorem, def…) is only known once Lean has
+  // processed it: ask again while the outline is empty or incomplete.
+  useEffect(() => {
+    if (activePage !== 'explorer' || !currentSync || !isInSync) {
+      return;
+    }
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+    const load = async () => {
+      attempts += 1;
+      let complete = false;
+      try {
+        const { declarations: symbols, headerFailed } = await bridge.getDocumentOutline(
+          currentSync.sessionId,
+          currentSync.relativePath,
+        );
+        if (cancelled) {
+          return;
+        }
+        setHeaderFailedSync(headerFailed ? currentSync : null);
+        complete =
+          headerFailed || (symbols.length > 0 && symbols.every((symbol) => symbol.keyword));
+        if (symbols.length > 0 || !isFileProcessing) {
+          setDeclarations(symbols);
+        }
+      } catch {
+        // Keep the previous outline; the next attempt may succeed.
+      }
+      if (!cancelled && !complete && attempts < 8) {
+        timer = setTimeout(() => void load(), 1000);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+      if (timer) {
+        clearTimeout(timer);
+      }
+    };
+  }, [activePage, bridge, currentSync, isFileProcessing, isInSync]);
+
+  // Until the reader chooses, follow the declaration selected in the workbench
+  // or the first theorem. A chosen target is kept even when an edit removes it.
+  const explorerDefaultTarget = useMemo(() => {
+    const options = explorerDocumentPath ? listTargets(declarations, explorerDocumentPath) : [];
+    const pick =
+      options.find(
+        (option) =>
+          option.declaration.id === selectedDeclarationId &&
+          isProvableDeclaration(option.declaration),
+      ) ?? options.find((option) => isProvableDeclaration(option.declaration));
+    return pick
+      ? { relativePath: pick.relativePath, name: pick.name, occurrence: pick.occurrence }
+      : null;
+  }, [declarations, explorerDocumentPath, selectedDeclarationId]);
+  useEffect(() => {
+    if (
+      activePage === 'explorer' &&
+      explorerDefaultTarget &&
+      explorerTarget?.relativePath !== explorerDocumentPath
+    ) {
+      setExplorerTarget(explorerDefaultTarget);
+    }
+  }, [activePage, explorerDefaultTarget, explorerDocumentPath, explorerTarget]);
+  const activeExplorerTarget =
+    explorerTarget?.relativePath === explorerDocumentPath ? explorerTarget : null;
+
+  const isElementShown = activePage === 'explorer' && explorerLevel === 'element';
+  const validationFlow = useValidationFlow({
+    bridge,
+    syncPoint: isElementShown && isInSync ? currentSync : null,
+    target: activeExplorerTarget,
+    leanActivity: diagnostics,
+    onDocumentLost: useCallback(() => setLeanSync(null), []),
+    onSessionLost: handleSessionLost,
+  });
+
+  const flowDependencies = useFlowDependencies({
+    bridge,
+    syncPoint: isElementShown && isInSync ? currentSync : null,
+    target: activeExplorerTarget,
+    flow: validationFlow.flow,
+  });
+
+  const projectGraph = useProjectGraph({
+    subject: session?.id ?? null,
+    revision: session?.id ?? null,
+    auto: true,
+    isDisplayed: activePage === 'explorer' && explorerLevel === 'project',
+    request: (signal) => bridge.getProjectGraph(session!.id, signal),
+    onSessionLost: handleSessionLost,
+  });
+  const fileGraph = useProjectGraph({
+    subject:
+      session && explorerDocumentPath ? JSON.stringify([session.id, explorerDocumentPath]) : null,
+    revision: isInSync && !isFileProcessing ? currentSync : null,
+    auto: false,
+    isDisplayed: activePage === 'explorer' && explorerLevel === 'file',
+    request: (signal) =>
+      bridge.getFileGraph(
+        currentSync!.sessionId,
+        currentSync!.relativePath,
+        currentSync!.version,
+        signal,
+      ),
+    onSessionLost: handleSessionLost,
+  });
+
+  const explorerSyncState = ((): ExplorerSyncState => {
+    if (!bridgeAvailable) return 'no-bridge';
+    if (!session) return 'no-session';
+    if (explorerLevel === 'project') return 'ready';
+    if (explorerSyncFailed) return 'error';
+    if (explorerDocumentPath && (isSyncing || !currentSync)) return 'syncing';
+    if (explorerDocumentPath && !isInSync) return 'unsynced';
+    if (explorerLevel === 'file') {
+      return !explorerDocumentPath ? 'no-target' : isFileProcessing ? 'elaborating' : 'ready';
+    }
+    if (headerFailedSync !== null && headerFailedSync === currentSync) return 'header-failed';
+    if (!activeExplorerTarget) return isFileProcessing ? 'elaborating' : 'no-target';
+    return validationFlow.phase === 'idle' ? 'loading' : validationFlow.phase;
+  })();
+
+  const handleEditorChange = useCallback(
+    (content: string) => {
+      hasUnsyncedEditsRef.current = true;
+      subexprSeqRef.current += 1;
+      setEditorContent(content);
+      setInspectedSubexpr(null);
+      setSubexprUnavailable(false);
+      setActiveDocument((prev) => (prev ? { ...prev, isDirty: true } : prev));
+      if (activeDocument) {
+        setVerification(
+          deriveVerificationResultFromDiagnostics({
+            documentUri: activeDocument.uri,
+            documentVersion: activeDocument.version,
+            diagnostics: [],
+            leanConnected: Boolean(session),
+            hasReceivedLspDiagnostics: false,
+            documentDirty: true,
+          }),
+        );
+      }
+    },
+    [activeDocument, session],
+  );
 
   const refreshMathlibStatus = useCallback(async () => {
     try {
@@ -1098,7 +1526,7 @@ export function App() {
       }
       setProofSnapshot(proof.snapshot);
       if (!hasUnsyncedEditsRef.current) {
-        setVerification(proof.verification);
+        setVerification(latestVerdict(session.id, proof.verification));
       }
       await refreshLogs();
     } catch (err) {
@@ -1106,7 +1534,7 @@ export function App() {
         setConnectionError(err instanceof Error ? err.message : 'Failed to query proof state');
       }
     }
-  }, [activeDocument, bridge, cursorPos, refreshLogs, session]);
+  }, [activeDocument, bridge, cursorPos, latestVerdict, refreshLogs, session]);
 
   const handleQueryTimeline = useCallback(async () => {
     if (!session || !activeDocument) {
@@ -1128,7 +1556,7 @@ export function App() {
       }
       setProofTimeline(res.timeline);
       if (!hasUnsyncedEditsRef.current) {
-        setVerification(res.verification);
+        setVerification(latestVerdict(session.id, res.verification));
       }
       await refreshLogs();
     } catch (err) {
@@ -1142,6 +1570,7 @@ export function App() {
     cursorPos,
     declarations,
     editorContent,
+    latestVerdict,
     refreshLogs,
     selectedDeclarationId,
     session,
@@ -1181,7 +1610,7 @@ export function App() {
         }
         setProofTimeline(timelineRes.timeline);
         if (!hasUnsyncedEditsRef.current) {
-          setVerification(timelineRes.verification);
+          setVerification(latestVerdict(session.id, timelineRes.verification));
         }
         // No Lean goal exists at the declaration line, nor at the start of the
         // ':= by' line: plainGoal only reports goals on tactic lines, before
@@ -1232,7 +1661,7 @@ export function App() {
         }
       }
     },
-    [activeDocument, bridge, editorContent, refreshLogs, session],
+    [activeDocument, bridge, editorContent, latestVerdict, refreshLogs, session],
   );
 
   const handleInspectSubexpr = useCallback(
@@ -1336,7 +1765,12 @@ export function App() {
   ]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div
+      className={`min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 ${
+        // Hidden tooltips near the edge would widen the page on small screens.
+        activePage === 'explorer' ? 'overflow-x-clip' : ''
+      }`}
+    >
       <TopHeader
         activePage={activePage}
         onNavigate={setActivePage}
@@ -1436,26 +1870,7 @@ export function App() {
               }
             }}
             onSelectDeclaration={(decl) => void handleSelectDeclaration(decl)}
-            onChangeEditorContent={(val) => {
-              hasUnsyncedEditsRef.current = true;
-              subexprSeqRef.current += 1;
-              setEditorContent(val);
-              setInspectedSubexpr(null);
-              setSubexprUnavailable(false);
-              setActiveDocument((prev) => (prev ? { ...prev, isDirty: true } : prev));
-              if (activeDocument) {
-                setVerification(
-                  deriveVerificationResultFromDiagnostics({
-                    documentUri: activeDocument.uri,
-                    documentVersion: activeDocument.version,
-                    diagnostics: [],
-                    leanConnected: Boolean(session),
-                    hasReceivedLspDiagnostics: false,
-                    documentDirty: true,
-                  }),
-                );
-              }
-            }}
+            onChangeEditorContent={handleEditorChange}
             onCursorChange={(pos) => {
               setCursorPos((prev) => {
                 if (prev.line !== pos.line || prev.character !== pos.character) {
@@ -1485,6 +1900,51 @@ export function App() {
             aiModel={aiStatus?.model ?? null}
             subexprStale={Boolean(inspectedSubexpr && activeDocument?.isDirty)}
             onExplainWithAi={() => void handleExplainWithAi()}
+          />
+        ) : null}
+
+        {activePage === 'explorer' ? (
+          <ExplorerView
+            project={project}
+            activeDocument={activeDocument}
+            editorContent={editorContent}
+            diagnostics={diagnostics}
+            declarations={declarations}
+            target={activeExplorerTarget}
+            flow={flowDependencies.flow}
+            dependencyPhase={flowDependencies.phase}
+            dependencyErrorCode={flowDependencies.errorCode}
+            onAnalyseDependencies={flowDependencies.analyse}
+            onCancelDependencies={flowDependencies.cancel}
+            level={explorerLevel}
+            onChangeLevel={setExplorerLevel}
+            projectGraph={projectGraph}
+            fileGraph={fileGraph}
+            syncState={explorerSyncState}
+            syncError={explorerSyncFailed ? explorerSyncError.message : validationFlow.errorMessage}
+            connectionError={connectionError}
+            bridgeLost={bridgeLost}
+            hasSession={session !== null}
+            canConnect={connectionState === 'ready' || connectionState === 'error'}
+            mapViews={explorerMapViews}
+            onOpenDemoProject={() => void handleOpenDemoProject('Phase0Demo/Basic.lean')}
+            onConnectLean={() => void handleConnectLean()}
+            onSelectFile={(relativePath) => {
+              if (project) {
+                void selectFile(project, relativePath, session);
+              }
+            }}
+            onSelectTarget={setExplorerTarget}
+            onRefresh={() => {
+              setExplorerSyncError(null);
+              validationFlow.refresh();
+            }}
+            onChangeContent={handleEditorChange}
+            onOpenWorkbench={(range) => {
+              setCursorPos(range.start);
+              setActivePage('workbench');
+            }}
+            t={t}
           />
         ) : null}
 

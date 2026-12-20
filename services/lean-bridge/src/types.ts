@@ -8,6 +8,8 @@ import type {
   ProofSnapshot,
   ProofTimeline,
   SubexprPopupInfo,
+  ProjectGraph,
+  ValidationFlow,
   VerificationResult,
 } from '@lvl/proof-model';
 
@@ -35,6 +37,8 @@ export interface BridgeConfig {
   mathlibWorkspaceRoot?: string | null;
   /** Trust reverse-proxy forwarded host headers (disabled by default for local loopback). */
   trustProxy?: boolean;
+  /** Upper bound on one dependency analysis (second elaboration of a file). */
+  dependencyTimeoutMs?: number;
 }
 
 export interface LeanInstallationInfo {
@@ -57,8 +61,26 @@ export interface ProofTimelineResponse {
   verification: VerificationResult;
 }
 
+export interface ValidationFlowQuery {
+  declarationName: string;
+  /** Index among the declarations sharing this name (`example`). */
+  occurrence: number;
+  /** Document version the caller displays: any other one is refused as stale. */
+  version: number;
+}
+
+export interface ValidationFlowResponse {
+  flow: ValidationFlow;
+}
+
+export interface ProjectGraphResponse {
+  graph: ProjectGraph;
+}
+
 export interface DocumentSymbolsResponse {
   declarations: DocumentDeclaration[];
+  /** Lean gave up on the header of the file: it listed no declaration. */
+  headerFailed?: boolean;
 }
 
 export interface SubexprInfoResponse {
@@ -82,7 +104,7 @@ export interface LeanBridgeService {
   trustProject(projectPath: string): Promise<Project>;
   revokeProjectTrust(projectPath: string): Promise<Project>;
   readProjectFile(projectPath: string, relativePath: string): Promise<Document>;
-  startSession(projectPath: string): Promise<LeanSession>;
+  startSession(projectPath: string, clientId?: string | null): Promise<LeanSession>;
   stopSession(sessionId: string): Promise<void>;
   openDocument(
     sessionId: string,
@@ -118,6 +140,26 @@ export interface LeanBridgeService {
     positions: TimelineQueryPosition[],
     theoremName?: string | null,
   ): Promise<ProofTimelineResponse>;
+  getValidationFlow(
+    sessionId: string,
+    relativePath: string,
+    query: ValidationFlowQuery,
+    signal?: AbortSignal,
+  ): Promise<ValidationFlowResponse>;
+  /** Same map, completed with the dependencies and axioms read by a second run. */
+  getValidationFlowWithDependencies(
+    sessionId: string,
+    relativePath: string,
+    query: ValidationFlowQuery,
+    signal?: AbortSignal,
+  ): Promise<ValidationFlowResponse>;
+  getProjectGraph(sessionId: string, signal?: AbortSignal): Promise<ProjectGraphResponse>;
+  getFileGraph(
+    sessionId: string,
+    relativePath: string,
+    version: number,
+    signal?: AbortSignal,
+  ): Promise<ProjectGraphResponse>;
   getLogs(limit?: number): BridgeLogEntry[];
   shutdownAll(): Promise<void>;
 }

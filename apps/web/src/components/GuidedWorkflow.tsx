@@ -73,19 +73,26 @@ function clampPosition(pos: PanelPosition, width: number, height: number): Panel
 const isPageActive = (page: ActivePage | null, activePage: ActivePage) =>
   page === null || page === activePage;
 
+function readStoredCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(STORAGE_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
   context,
   activePage,
   onNavigate,
   t,
 }) => {
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return window.localStorage.getItem(STORAGE_COLLAPSED_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [collapsed, setCollapsed] = useState(readStoredCollapsed);
+  // The open panel would cover the details of the explorer's map: it starts
+  // folded there, and gets its stored state back on the other pages.
+  useEffect(() => {
+    setCollapsed(activePage === 'explorer' || readStoredCollapsed());
+  }, [activePage]);
   /** Manually selected step (go back to it); null = automatic tracking. */
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** Panel position; null = default anchored bottom-right. */
@@ -321,7 +328,9 @@ export const GuidedWorkflow: React.FC<GuidedWorkflowProps> = ({
       ? t.workflow.pageWelcome
       : page === 'workbench'
         ? t.workflow.pageWorkbench
-        : t.workflow.pageLibrary;
+        : page === 'explorer'
+          ? t.flow.title
+          : t.workflow.pageLibrary;
 
   const statusIcon = (step: WorkflowStep, isAutoActive: boolean) => {
     if (step.done && selectedId !== step.id) {

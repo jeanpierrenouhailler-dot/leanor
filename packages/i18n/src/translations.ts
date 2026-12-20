@@ -1,3 +1,5 @@
+import { flowTranslations, type FlowDictionary } from './flowTranslations';
+
 export type SupportedLocale = 'fr' | 'en';
 
 export interface GlossaryEntry {
@@ -21,6 +23,7 @@ export interface TranslationDictionary {
     workbench: string;
     documentation: string;
     library: string;
+    explorer: string;
     settings: string;
   };
   actions: {
@@ -407,6 +410,7 @@ export interface TranslationDictionary {
     autoMode: string;
     dragTip: string;
   };
+  flow: FlowDictionary;
   tooltips: { [key: string]: string };
 }
 
@@ -419,6 +423,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       workbench: 'Espace de travail',
       documentation: 'Documentation',
       library: 'Bibliothèque',
+      explorer: 'Explorateur',
       settings: 'Paramètres',
     },
     actions: {
@@ -975,6 +980,16 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         ],
       },
       {
+        id: 'validation-flow',
+        title: 'Lire une carte de validation',
+        paragraphs: [
+          "La page « Explorateur » montre le parcours d'un théorème : les buts à démontrer, les tactiques qui les ferment ou les remplacent, puis le verdict de Lean. Les buts et les tactiques sont ceux que le serveur Lean rapporte pour la version affichée du fichier ; une relation n'apparaît que si deux états observés la justifient, et un clic dessus donne sa raison.",
+          "« Validé » signifie que Lean a fini de traiter cette version, qu'il ne signale aucune erreur dans la déclaration, aucun « sorry », et aucun problème dans les déclarations précédentes du fichier. Le contrôle du noyau et la liste des axiomes utilisés ne sont pas rapportés séparément par le serveur : la carte les marque « non observable ».",
+          "Le bouton « Analyser les dépendances » complète la carte : Lean vérifie le fichier une seconde fois, puis indique ce que l'énoncé et la preuve utilisent, ainsi que les axiomes. Un théorème sans erreur peut reposer sur un « sorry » caché dans un autre fichier : il passe alors de « Validé » à « Avertissement ».",
+          "Le fil « Projet › Fichier › Élément » change de niveau : les fichiers du projet et leurs imports, puis les déclarations d'un fichier et leurs liens, puis la carte d'un théorème. Lire les imports ne valide aucun fichier.",
+        ],
+      },
+      {
         id: 'phases',
         title: 'Pourquoi parle-t-on de « phases » ?',
         paragraphs: [
@@ -1057,6 +1072,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       autoMode: 'Reprendre le suivi automatique',
       dragTip: 'Glissez cet en-tête pour déplacer le panneau.',
     },
+    flow: flowTranslations.fr,
     tooltips: {
       libOverview:
         'Catalogue curaté de théorèmes Mathlib réels, classés par domaine. Chaque théorème peut être rapatrié dans le projet mathlib-demo.',
@@ -1184,6 +1200,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       tbTour: 'Rejoue la visite guidée : parcours commenté, avec démo automatique des actions.',
       tbSettings: 'Ouvre les paramètres : langue, thème, bridge, assistant IA.',
       tbLocale: 'Bascule de langue FR/EN.',
+      navExplorer:
+        'Carte interactive d’un théorème : buts, tactiques et verdict observés par Lean.',
       navLibrary:
         'Bibliothèque Mathlib : catalogue de théorèmes réels à rapatrier et vérifier par Lean.',
       fileConfigLakefile:
@@ -1207,6 +1225,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       workbench: 'Workbench',
       documentation: 'Documentation',
       library: 'Library',
+      explorer: 'Explorer',
       settings: 'Settings',
     },
     actions: {
@@ -1762,6 +1781,16 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         ],
       },
       {
+        id: 'validation-flow',
+        title: 'Reading a validation map',
+        paragraphs: [
+          'The "Explorer" page shows the path of a theorem: the goals to prove, the tactics that close or replace them, then Lean\'s verdict. Goals and tactics are those the Lean server reports for the displayed version of the file; a relation only appears when two observed states justify it, and clicking it gives the reason.',
+          '"Validated" means Lean finished processing this version and reports no error in the declaration, no "sorry", and no problem in the earlier declarations of the file. The kernel check and the list of axioms used are not reported separately by the server: the map marks them "not observable".',
+          'The "Analyse dependencies" button completes the map: Lean checks the file a second time, then tells what the statement and the proof use, and the axioms. A theorem without errors may rely on a "sorry" hidden in another file: it then goes from "Validated" to "Warning".',
+          'The "Project › File › Element" trail changes level: the files of the project and their imports, then the declarations of a file and their links, then the map of a theorem. Reading imports validates no file.',
+        ],
+      },
+      {
         id: 'phases',
         title: 'Why do we talk about "phases"?',
         paragraphs: [
@@ -1842,6 +1871,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       autoMode: 'Resume automatic tracking',
       dragTip: 'Drag this header to move the panel.',
     },
+    flow: flowTranslations.en,
     tooltips: {
       libOverview:
         'Curated catalog of real Mathlib theorems, grouped by domain. Each theorem can be imported into the mathlib-demo project.',
@@ -1961,6 +1991,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       tbTour: 'Replays the guided tour: commented walkthrough with automatic demo of the actions.',
       tbSettings: 'Opens settings: language, theme, bridge, AI assistant.',
       tbLocale: 'FR/EN language switch.',
+      navExplorer: 'Interactive map of a theorem: goals, tactics and verdict observed by Lean.',
       navLibrary: 'Mathlib library: catalog of real theorems to import and verify with Lean.',
       fileConfigLakefile:
         'Build configuration file (TOML): declares compilation targets and dependencies such as Mathlib. This is not Lean code: Lean does not execute it.',

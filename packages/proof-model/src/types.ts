@@ -150,6 +150,12 @@ export interface DocumentDeclaration {
   name: string;
   kind: 'theorem' | 'lemma' | 'def' | 'example' | 'inductive' | 'structure' | 'namespace' | 'other';
   detail: string | null;
+  /**
+   * Declaration keyword tokenized by Lean (`theorem`, `def`…). Lean's document
+   * symbols give every declaration the same kind, so this is the only reliable
+   * way to tell a theorem from a function. Null/absent when not established.
+   */
+  keyword?: string | null;
   range: DocumentRange;
   selectionRange: DocumentRange;
   origin: 'lean-lsp' | 'static-example';

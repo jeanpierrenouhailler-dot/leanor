@@ -21,6 +21,9 @@ export interface CreateBridgeServerOptions {
   mathlibWorkspaceRoot?: string | null;
 }
 
+/** Random id a page generates when loading. It grants nothing: tokens do. */
+const CLIENT_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
+
 export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
   router: Router;
   tokenManager: SessionTokenManager;
@@ -288,7 +291,23 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
       if (typeof projectPath !== 'string' || !projectPath.trim()) {
         throw new BridgeSecurityError('projectPath is required.', 'INVALID_INPUT', 400);
       }
-      const session = await service.startSession(projectPath);
+      const clientId = req.body?.clientId ?? null;
+      if (
+        clientId !== null &&
+        (typeof clientId !== 'string' || !CLIENT_ID_PATTERN.test(clientId))
+      ) {
+        throw new BridgeSecurityError('clientId is invalid.', 'INVALID_INPUT', 400);
+      }
+      let abandoned = false;
+      res.on('close', () => {
+        abandoned = !res.writableFinished;
+      });
+      const session = await service.startSession(projectPath, clientId);
+      if (abandoned) {
+        // The page went away while Lean was starting: it will never use it.
+        await service.stopSession(session.id);
+        return;
+      }
       res.json({ session });
     } catch (err) {
       next(err);
@@ -517,6 +536,71 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
       next(err);
     }
   });
+
+  const isText = (value: unknown): value is string =>
+    typeof value === 'string' && value.trim() !== '';
+  const isIntegerFrom = (min: number, value: unknown): value is number =>
+    Number.isInteger(value) && (value as number) >= min;
+  const invalidInput = (message: string) => new BridgeSecurityError(message, 'INVALID_INPUT', 400);
+
+  /** The client aborts outdated analyses: stop working on them. */
+  const cancellable =
+    (answer: (body: Record<string, unknown>, signal: AbortSignal) => Promise<unknown>) =>
+    async (req: Request, res: Response, next: NextFunction) => {
+      const controller = new AbortController();
+      res.on('close', () => controller.abort());
+      try {
+        res.json(await answer(req.body ?? {}, controller.signal));
+      } catch (err) {
+        if (controller.signal.aborted) {
+          return;
+        }
+        next(err);
+      }
+    };
+  const flowRoute = (answer: LocalLeanBridgeService['getValidationFlow']) =>
+    cancellable(async (body, signal) => {
+      const { sessionId, relativePath, declarationName, occurrence, version } = body;
+      if (
+        !isText(sessionId) ||
+        !isText(relativePath) ||
+        !isText(declarationName) ||
+        declarationName.length > 500 ||
+        !isIntegerFrom(0, occurrence) ||
+        !isIntegerFrom(1, version)
+      ) {
+        throw invalidInput(
+          'sessionId, relativePath, declarationName, occurrence and version are required.',
+        );
+      }
+      return answer(sessionId, relativePath, { declarationName, occurrence, version }, signal);
+    });
+  router.post(
+    '/proof-flow',
+    flowRoute((...args) => service.getValidationFlow(...args)),
+  );
+  router.post(
+    '/proof-flow/dependencies',
+    flowRoute((...args) => service.getValidationFlowWithDependencies(...args)),
+  );
+  router.post(
+    '/proof-flow/project',
+    cancellable(async ({ sessionId }, signal) => {
+      if (!isText(sessionId)) {
+        throw invalidInput('sessionId is required.');
+      }
+      return service.getProjectGraph(sessionId, signal);
+    }),
+  );
+  router.post(
+    '/proof-flow/file',
+    cancellable(async ({ sessionId, relativePath, version }, signal) => {
+      if (!isText(sessionId) || !isText(relativePath) || !isIntegerFrom(1, version)) {
+        throw invalidInput('sessionId, relativePath and version are required.');
+      }
+      return service.getFileGraph(sessionId, relativePath, version, signal);
+    }),
+  );
 
   router.get('/logs', (_req: Request, res: Response) => {
     res.json({ logs: service.getLogs(100) });
@@ -756,7 +840,19 @@ export function attachLeanBridgeWebSocket(params: {
       return;
     }
 
+    const clientId = reqUrl.searchParams.get('client') ?? '';
     wss.handleUpgrade(request, socket, head, (ws: WebSocket) => {
+      if (CLIENT_ID_PATTERN.test(clientId)) {
+        params.service.clientConnected(clientId);
+        ws.on('close', () => params.service.clientDisconnected(clientId));
+        // Lets a page that comes back learn that its session ended meanwhile.
+        ws.send(
+          JSON.stringify({
+            event: 'activeSessions',
+            payload: { sessionIds: params.service.sessionIdsOf(clientId) },
+          }),
+        );
+      }
       wss.emit('connection', ws, request);
     });
   });
@@ -771,6 +867,7 @@ export function attachLeanBridgeWebSocket(params: {
   };
 
   params.service.on('diagnostics', (data) => broadcast('diagnostics', data));
+  params.service.on('verification', (data) => broadcast('verification', data));
   params.service.on('fileProgress', (data) => broadcast('fileProgress', data));
   params.service.on('sessionChanged', (data) => broadcast('sessionChanged', data));
   params.service.on('log', (data) => broadcast('log', data));

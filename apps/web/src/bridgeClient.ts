@@ -9,6 +9,8 @@ import type {
   ProofSnapshot,
   ProofTimeline,
   SubexprPopupInfo,
+  ProjectGraph,
+  ValidationFlow,
   VerificationResult,
 } from '@lvl/proof-model';
 
@@ -94,9 +96,15 @@ export interface BridgeStreamHandlers {
     diagnostics: Diagnostic[];
     version?: number | null;
   }) => void;
+  /** Verdict of the bridge, once Lean finished one exact document version. */
+  onVerification?: (payload: { sessionId: string; verification: VerificationResult }) => void;
+  /** Sent when the stream opens: this page's sessions that are still running. */
+  onActiveSessions?: (sessionIds: string[]) => void;
   onFileProgress?: (payload: FileProgressEventPayload) => void;
   onLog?: (entry: BridgeLogRecord) => void;
   onSessionChanged?: (session: LeanSession) => void;
+  /** The stream was established, then lost without being closed by the app. */
+  onConnectionLost?: () => void;
 }
 
 export class BridgeHttpError extends Error {
@@ -111,12 +119,21 @@ export class BridgeHttpError extends Error {
   }
 }
 
+/** `crypto.randomUUID` only exists in secure contexts; `getRandomValues` always does. */
+function createClientId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
+
 /**
  * Authenticated HTTP client for the local Lean Bridge service.
  * Keeps ephemeral Bearer tokens strictly in JS memory (never localStorage/sessionStorage).
  */
 export class LeanBridgeClient {
   private readonly baseUrl: string;
+  /** Lets the bridge end this page's sessions once the page is gone. */
+  private readonly clientId = createClientId();
   private memoryToken: string | null = null;
   private tokenExpiresAtMs = 0;
 
@@ -155,7 +172,7 @@ export class LeanBridgeClient {
     return data.token;
   }
 
-  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  private async request<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
     const token = await this.ensureToken();
     const res = await fetch(`${this.baseUrl}${path}`, {
       ...init,
@@ -165,6 +182,12 @@ export class LeanBridgeClient {
         ...(init.headers ?? {}),
       },
     });
+
+    // A restarted bridge no longer knows our token: bootstrap a new one, once.
+    if (res.status === 401 && !retried) {
+      this.memoryToken = null;
+      return this.request<T>(path, init, true);
+    }
 
     if (!res.ok) {
       let message = `Bridge HTTP ${res.status}`;
@@ -254,7 +277,7 @@ export class LeanBridgeClient {
   public async startSession(projectPath: string): Promise<LeanSession> {
     const res = await this.request<{ session: LeanSession }>('/sessions/start', {
       method: 'POST',
-      body: JSON.stringify({ projectPath }),
+      body: JSON.stringify({ projectPath, clientId: this.clientId }),
     });
     return res.session;
   }
@@ -293,11 +316,18 @@ export class LeanBridgeClient {
     sessionId: string,
     relativePath: string,
   ): Promise<DocumentDeclaration[]> {
-    const res = await this.request<{ declarations: DocumentDeclaration[] }>('/document-symbols', {
+    return (await this.getDocumentOutline(sessionId, relativePath)).declarations;
+  }
+
+  /** Declarations of a file, or the fact that Lean gave up on its header. */
+  public async getDocumentOutline(
+    sessionId: string,
+    relativePath: string,
+  ): Promise<{ declarations: DocumentDeclaration[]; headerFailed?: boolean }> {
+    return this.request('/document-symbols', {
       method: 'POST',
       body: JSON.stringify({ sessionId, relativePath }),
     });
-    return res.declarations;
   }
 
   public async getSubexprInfo(
@@ -337,6 +367,61 @@ export class LeanBridgeClient {
       method: 'POST',
       body: JSON.stringify({ sessionId, relativePath, positions, theoremName }),
     });
+  }
+
+  /** Validation Flow Map of one declaration, for exactly this document version. */
+  public async getValidationFlow(
+    sessionId: string,
+    relativePath: string,
+    query: { declarationName: string; occurrence: number; version: number },
+    signal?: AbortSignal,
+  ): Promise<ValidationFlow> {
+    const res = await this.request<{ flow: ValidationFlow }>('/proof-flow', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, relativePath, ...query }),
+      signal,
+    });
+    return res.flow;
+  }
+
+  /** Same map with dependencies and axioms: Lean elaborates the file a second time. */
+  public async getValidationFlowWithDependencies(
+    sessionId: string,
+    relativePath: string,
+    query: { declarationName: string; occurrence: number; version: number },
+    signal?: AbortSignal,
+  ): Promise<ValidationFlow> {
+    const res = await this.request<{ flow: ValidationFlow }>('/proof-flow/dependencies', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, relativePath, ...query }),
+      signal,
+    });
+    return res.flow;
+  }
+
+  /** Map of the project's files: Lean reads their imports, and elaborates nothing. */
+  public async getProjectGraph(sessionId: string, signal?: AbortSignal): Promise<ProjectGraph> {
+    const res = await this.request<{ graph: ProjectGraph }>('/proof-flow/project', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId }),
+      signal,
+    });
+    return res.graph;
+  }
+
+  /** Map of one file's declarations: Lean elaborates the file a second time. */
+  public async getFileGraph(
+    sessionId: string,
+    relativePath: string,
+    version: number,
+    signal?: AbortSignal,
+  ): Promise<ProjectGraph> {
+    const res = await this.request<{ graph: ProjectGraph }>('/proof-flow/file', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, relativePath, version }),
+      signal,
+    });
+    return res.graph;
   }
 
   public async getLogs(): Promise<BridgeLogRecord[]> {
@@ -397,8 +482,20 @@ export class LeanBridgeClient {
     const wsBase = this.baseUrl.startsWith('http')
       ? this.baseUrl.replace(/^http/i, 'ws')
       : `${wsProtocol}//${window.location.host}${this.baseUrl}`;
-    const socket = new WebSocket(`${wsBase}/ws?token=${encodeURIComponent(token)}`);
+    const socket = new WebSocket(
+      `${wsBase}/ws?token=${encodeURIComponent(token)}&client=${this.clientId}`,
+    );
 
+    let opened = false;
+    let closedByApp = false;
+    socket.addEventListener('open', () => {
+      opened = true;
+    });
+    socket.addEventListener('close', () => {
+      if (opened && !closedByApp) {
+        handlers.onConnectionLost?.();
+      }
+    });
     socket.addEventListener('message', (event) => {
       try {
         const msg = JSON.parse(String(event.data)) as { event?: string; payload?: unknown };
@@ -411,6 +508,12 @@ export class LeanBridgeClient {
               version?: number | null;
             },
           );
+        } else if (msg.event === 'verification' && handlers.onVerification) {
+          handlers.onVerification(
+            msg.payload as { sessionId: string; verification: VerificationResult },
+          );
+        } else if (msg.event === 'activeSessions' && handlers.onActiveSessions) {
+          handlers.onActiveSessions((msg.payload as { sessionIds: string[] }).sessionIds);
         } else if (msg.event === 'fileProgress' && handlers.onFileProgress) {
           handlers.onFileProgress(msg.payload as FileProgressEventPayload);
         } else if (msg.event === 'log' && handlers.onLog) {
@@ -424,6 +527,7 @@ export class LeanBridgeClient {
     });
 
     return () => {
+      closedByApp = true;
       if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
         socket.close();
       }

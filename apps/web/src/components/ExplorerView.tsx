@@ -1,0 +1,680 @@
+import React, { useMemo, useState } from 'react';
+import { ChevronRight, RefreshCw } from 'lucide-react';
+import type { TranslationDictionary } from '@lvl/i18n';
+import {
+  earlierVersions,
+  headerFailureStages,
+  initialCollapsedDependencies,
+  isProvableDeclaration,
+  recordVersion,
+  stagesUnderAnalysis,
+  type Diagnostic,
+  type Document,
+  type DocumentDeclaration,
+  type DocumentRange,
+  type GraphTarget,
+  type Project,
+  type ProjectGraph,
+  type ValidationFlow,
+} from '@lvl/proof-model';
+import { Button, EmptyState, InfoTip, StatusLabel, type StatusTone } from '@lvl/ui';
+import {
+  FlowLegend,
+  initialCollapsedNodes,
+  StageBand,
+  ValidationFlowMap,
+  VersionComparison,
+  type DisclosureLevel,
+  type FlowSelection,
+  type FlowViewport,
+} from '@lvl/visualizations';
+import type { DependencyPhase } from '../useFlowDependencies';
+import type { ProjectGraphState } from '../useProjectGraph';
+import type { FlowTarget } from '../useValidationFlow';
+import { useDisclosureLevel } from '../useDisclosureLevel';
+import { DependencyBar } from './DependencyBar';
+import { DisclosureLevelSwitch } from './DisclosureLevelSwitch';
+import { GraphBar } from './GraphBar';
+import { SourcePanel } from './SourcePanel';
+
+export type ExplorerSyncState = keyof TranslationDictionary['flow']['sync'];
+
+/** From the widest map to the closest one. */
+export type ExplorerLevel = ProjectGraph['scope'] | 'element';
+const LEVELS: ExplorerLevel[] = ['project', 'file', 'element'];
+
+/** Reading position on one map, kept across edits and page changes. */
+export interface ExplorerMapView {
+  viewport: FlowViewport | null;
+  collapsed: ReadonlySet<string> | null;
+  selection: FlowSelection | null;
+  /** The dependency groups were folded once; the reader decides from then on. */
+  groupsFolded?: boolean;
+  /** Versions of the declaration Lean finished with in this session. */
+  versions?: readonly ValidationFlow[];
+}
+
+export interface ExplorerViewProps {
+  project: Project | null;
+  activeDocument: Document | null;
+  editorContent: string;
+  diagnostics: Diagnostic[];
+  declarations: DocumentDeclaration[];
+  target: FlowTarget | null;
+  flow: ValidationFlow | null;
+  level: ExplorerLevel;
+  onChangeLevel: (level: ExplorerLevel) => void;
+  projectGraph: ProjectGraphState;
+  fileGraph: ProjectGraphState;
+  syncState: ExplorerSyncState;
+  dependencyPhase: DependencyPhase;
+  dependencyErrorCode: string | null;
+  onAnalyseDependencies: () => void;
+  onCancelDependencies: () => void;
+  syncError: string | null;
+  connectionError: string | null;
+  bridgeLost: boolean;
+  hasSession: boolean;
+  canConnect: boolean;
+  /** Mutable store owned by the app: the page unmounts when leaving it. */
+  mapViews: Map<string, ExplorerMapView>;
+  onOpenDemoProject: () => void;
+  onConnectLean: () => void;
+  onSelectFile: (relativePath: string) => void;
+  onSelectTarget: (target: FlowTarget) => void;
+  onRefresh: () => void;
+  onChangeContent: (content: string) => void;
+  onOpenWorkbench: (range: DocumentRange) => void;
+  t: TranslationDictionary;
+}
+
+const SYNC_TONES: Record<ExplorerSyncState, StatusTone> = {
+  'no-bridge': 'error',
+  'no-session': 'neutral',
+  'no-target': 'neutral',
+  unsynced: 'warning',
+  syncing: 'pending',
+  loading: 'pending',
+  elaborating: 'pending',
+  ready: 'success',
+  'file-missing': 'error',
+  'declaration-missing': 'warning',
+  'header-failed': 'error',
+  error: 'error',
+};
+
+interface TargetOption extends FlowTarget {
+  key: string;
+  declaration: DocumentDeclaration;
+}
+
+export function listTargets(
+  declarations: DocumentDeclaration[],
+  relativePath: string,
+): TargetOption[] {
+  const seen = new Map<string, number>();
+  return declarations.map((declaration) => {
+    const occurrence = seen.get(declaration.name) ?? 0;
+    seen.set(declaration.name, occurrence + 1);
+    return {
+      key: `${occurrence}:${declaration.name}`,
+      relativePath,
+      name: declaration.name,
+      occurrence,
+      declaration,
+    };
+  });
+}
+
+const NOTHING_COLLAPSED: ReadonlySet<string> = new Set();
+
+const ALERT_CLASS =
+  'rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-4 py-2.5 text-sm text-red-800 dark:text-red-200 break-words';
+
+const selectClass =
+  'w-full min-w-0 h-9 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-sm text-slate-900 dark:text-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60';
+
+/** Map of one declaration with its own reading state. Remounted per target. */
+const TargetMap: React.FC<
+  Pick<
+    ExplorerViewProps,
+    | 'activeDocument'
+    | 'editorContent'
+    | 'diagnostics'
+    | 'mapViews'
+    | 'onChangeContent'
+    | 'onOpenWorkbench'
+    | 't'
+  > & {
+    flow: ValidationFlow;
+    viewKey: string;
+    isAnalysing: boolean;
+    /** False when the page shows those of the whole file instead. */
+    showStages: boolean;
+    detailLevel: DisclosureLevel;
+  }
+> = ({
+  flow,
+  viewKey,
+  isAnalysing,
+  showStages,
+  detailLevel,
+  activeDocument,
+  editorContent,
+  diagnostics,
+  mapViews,
+  onChangeContent,
+  onOpenWorkbench,
+  t,
+}) => {
+  const [initial] = useState<ExplorerMapView>(
+    () => mapViews.get(viewKey) ?? { viewport: null, collapsed: null, selection: null },
+  );
+  const [selection, setSelection] = useState(initial.selection);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
+    () => initial.collapsed ?? new Set(initialCollapsedNodes(flow)),
+  );
+  const [groupsFolded, setGroupsFolded] = useState(initial.groupsFolded ?? false);
+  const [revealRequest, setRevealRequest] = useState(0);
+  /** Place of a message of Lean, shown until another element is chosen. */
+  const [messageRange, setMessageRange] = useState<(DocumentRange & { version: number }) | null>(
+    null,
+  );
+  const save = (change: Partial<ExplorerMapView>) =>
+    mapViews.set(viewKey, {
+      ...(mapViews.get(viewKey) ?? { viewport: null, collapsed, selection }),
+      ...change,
+    });
+  // Adjusted while rendering, so that the hundreds of constants are never drawn.
+  if (Boolean(flow.dependencies) !== groupsFolded) {
+    setGroupsFolded(!groupsFolded);
+    if (flow.dependencies) {
+      const next = new Set([...collapsed, ...initialCollapsedDependencies(flow)]);
+      setCollapsed(next);
+      save({ collapsed: next, groupsFolded: true });
+    } else {
+      save({ groupsFolded: false });
+    }
+  }
+  const [saveViewport] = useState(() => (viewport: FlowViewport) => save({ viewport }));
+  const [versions, setVersions] = useState(initial.versions ?? []);
+  const nextVersions = recordVersion(versions, flow);
+  if (nextVersions !== versions) {
+    setVersions(nextVersions);
+    save({ versions: nextVersions });
+  }
+
+  const select = (next: FlowSelection | null) => {
+    setMessageRange(null);
+    setSelection(next);
+    save({ selection: next });
+  };
+  const selectedNode =
+    selection?.type === 'node' ? flow.nodes.find((node) => node.id === selection.id) : undefined;
+  // Positions of an outdated map may point anywhere in the edited text.
+  const isCurrent = flow.freshness === 'current';
+  const shownMessage = messageRange?.version === flow.documentVersion ? messageRange : null;
+  const highlight = isCurrent ? (shownMessage ?? selectedNode?.range ?? null) : null;
+
+  return (
+    <>
+      {showStages ? (
+        <StageBand
+          stages={isAnalysing ? stagesUnderAnalysis(flow.stages) : flow.stages}
+          onShowInCode={
+            isCurrent
+              ? (start) => {
+                  setMessageRange({
+                    start,
+                    end: { ...start, character: start.character + 1 },
+                    version: flow.documentVersion,
+                  });
+                  setRevealRequest((count) => count + 1);
+                }
+              : undefined
+          }
+          level={detailLevel}
+          t={t.flow}
+        />
+      ) : null}
+      <ValidationFlowMap
+        flow={flow}
+        selection={selection}
+        onSelect={select}
+        collapsed={collapsed}
+        onCollapsedChange={(next) => {
+          setCollapsed(next);
+          save({ collapsed: next });
+        }}
+        initialViewport={initial.viewport}
+        onViewportChange={saveViewport}
+        onShowInCode={() => {
+          setMessageRange(null);
+          setRevealRequest((count) => count + 1);
+        }}
+        onOpenWorkbench={onOpenWorkbench}
+        level={detailLevel}
+        t={t.flow}
+      />
+      <VersionComparison
+        versions={earlierVersions(versions, flow)}
+        current={isCurrent && flow.elaboration === 'complete' ? flow : null}
+        onSelectNode={(id) => select({ type: 'node', id })}
+        t={t.flow}
+      />
+      <SourcePanel
+        content={editorContent}
+        fileName={flow.relativePath}
+        unsaved={activeDocument?.isDirty ?? false}
+        highlight={highlight}
+        revealRequest={revealRequest}
+        diagnostics={flow.freshness === 'current' ? diagnostics : []}
+        onChange={onChangeContent}
+        t={t.flow}
+      />
+    </>
+  );
+};
+
+/** Map of the project or of one file. Remounted per subject. */
+const GraphMap: React.FC<
+  Pick<
+    ExplorerViewProps,
+    | 'activeDocument'
+    | 'editorContent'
+    | 'diagnostics'
+    | 'mapViews'
+    | 'onChangeContent'
+    | 'onOpenWorkbench'
+    | 't'
+  > & {
+    graph: ProjectGraph;
+    viewKey: string;
+    detailLevel: DisclosureLevel;
+    onOpen: (target: GraphTarget) => void;
+  }
+> = ({
+  graph,
+  viewKey,
+  detailLevel,
+  activeDocument,
+  editorContent,
+  diagnostics,
+  mapViews,
+  onChangeContent,
+  onOpenWorkbench,
+  onOpen,
+  t,
+}) => {
+  const [initial] = useState<ExplorerMapView>(
+    () => mapViews.get(viewKey) ?? { viewport: null, collapsed: null, selection: null },
+  );
+  const [selection, setSelection] = useState(initial.selection);
+  const [revealRequest, setRevealRequest] = useState(0);
+  const save = (change: Partial<ExplorerMapView>) =>
+    mapViews.set(viewKey, { ...(mapViews.get(viewKey) ?? initial), ...change });
+  const [saveViewport] = useState(() => (viewport: FlowViewport) => save({ viewport }));
+  const isCurrent = graph.freshness === 'current';
+  const selectedNode =
+    selection?.type === 'node' ? graph.nodes.find((node) => node.id === selection.id) : undefined;
+
+  return (
+    <>
+      <ValidationFlowMap
+        flow={graph}
+        selection={selection}
+        onSelect={(next) => {
+          setSelection(next);
+          save({ selection: next });
+        }}
+        collapsed={NOTHING_COLLAPSED}
+        onCollapsedChange={() => undefined}
+        initialViewport={initial.viewport}
+        onViewportChange={saveViewport}
+        onShowInCode={() => setRevealRequest((count) => count + 1)}
+        onOpenWorkbench={onOpenWorkbench}
+        onOpenNode={(node) => onOpen(graph.targets[node.id]!)}
+        level={detailLevel}
+        t={t.flow}
+      />
+      {graph.scope === 'file' ? (
+        <SourcePanel
+          content={editorContent}
+          fileName={graph.relativePath ?? ''}
+          unsaved={activeDocument?.isDirty ?? false}
+          highlight={isCurrent ? (selectedNode?.range ?? null) : null}
+          revealRequest={revealRequest}
+          diagnostics={isCurrent ? diagnostics : []}
+          onChange={onChangeContent}
+          t={t.flow}
+        />
+      ) : null}
+    </>
+  );
+};
+
+export const ExplorerView: React.FC<ExplorerViewProps> = ({
+  project,
+  activeDocument,
+  editorContent,
+  diagnostics,
+  declarations,
+  target,
+  flow: elementFlow,
+  level,
+  onChangeLevel,
+  projectGraph,
+  fileGraph,
+  syncState,
+  dependencyPhase,
+  dependencyErrorCode,
+  onAnalyseDependencies,
+  onCancelDependencies,
+  syncError,
+  connectionError,
+  bridgeLost,
+  hasSession,
+  canConnect,
+  mapViews,
+  onOpenDemoProject,
+  onConnectLean,
+  onSelectFile,
+  onSelectTarget,
+  onRefresh,
+  onChangeContent,
+  onOpenWorkbench,
+  t,
+}) => {
+  const f = t.flow;
+  const [detailLevel, setDetailLevel] = useDisclosureLevel();
+  const relativePath = activeDocument?.relativePath ?? '';
+  const options = useMemo(
+    () => listTargets(declarations, relativePath),
+    [declarations, relativePath],
+  );
+  const provable = options.filter((option) => isProvableDeclaration(option.declaration));
+  const others = options.filter((option) => !isProvableDeclaration(option.declaration));
+  const targetKey = target ? `${target.occurrence}:${target.name}` : '';
+  const leanFiles = project?.files.filter((file) => file.extension === '.lean') ?? [];
+  const flow = level === 'element' ? elementFlow : null;
+  const graphState = level === 'project' ? projectGraph : level === 'file' ? fileGraph : null;
+  const openTarget = ({ relativePath: file, declaration }: GraphTarget) => {
+    if (file !== relativePath) {
+      onSelectFile(file);
+    }
+    if (declaration) {
+      onSelectTarget({ relativePath: file, ...declaration });
+    }
+    onChangeLevel(declaration ? 'element' : 'file');
+  };
+  const root = flow?.nodes.find((node) => node.id === flow.rootNodeId);
+
+  const optionElement = (option: TargetOption) => (
+    <option key={option.key} value={option.key}>
+      {option.name}
+      {isProvableDeclaration(option.declaration) || !option.declaration.keyword
+        ? ''
+        : ` (${option.declaration.keyword})`}
+      {option.occurrence > 0 ? ` (${option.occurrence + 1})` : ''}
+      {` — l. ${option.declaration.selectionRange.start.line + 1}`}
+    </option>
+  );
+
+  return (
+    <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-4">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="min-w-0 mr-auto">
+          <div className="flex items-center gap-1.5">
+            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">{f.title}</h1>
+            <InfoTip text={f.tip} side="bottom" />
+          </div>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{f.subtitle}</p>
+        </div>
+        {project && level !== 'project' ? (
+          <>
+            <label className="w-full sm:w-56 text-xs font-medium text-slate-700 dark:text-slate-300">
+              {f.file}
+              <select
+                className={selectClass}
+                value={leanFiles.some((x) => x.relativePath === relativePath) ? relativePath : ''}
+                onChange={(event) => onSelectFile(event.target.value)}
+              >
+                <option value="" disabled>
+                  {f.chooseFile}
+                </option>
+                {leanFiles.map((file) => (
+                  <option key={file.relativePath} value={file.relativePath}>
+                    {file.relativePath}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {level === 'element' ? (
+              <label className="w-full sm:w-72 xl:w-80 2xl:w-96 text-xs font-medium text-slate-700 dark:text-slate-300">
+                {f.element}
+                <select
+                  className={selectClass}
+                  value={targetKey}
+                  disabled={options.length === 0 && !target}
+                  onChange={(event) => {
+                    const option = options.find((item) => item.key === event.target.value);
+                    if (option) {
+                      onSelectTarget({
+                        relativePath: option.relativePath,
+                        name: option.name,
+                        occurrence: option.occurrence,
+                      });
+                    }
+                  }}
+                >
+                  {target && options.some((option) => option.key === targetKey) ? null : (
+                    <option value={targetKey} disabled>
+                      {target ? `${target.name} (?)` : f.chooseElement}
+                    </option>
+                  )}
+                  {provable.length > 0 ? (
+                    <optgroup label={f.provableGroup}>{provable.map(optionElement)}</optgroup>
+                  ) : null}
+                  {others.length > 0 ? (
+                    <optgroup label={f.otherGroup}>{others.map(optionElement)}</optgroup>
+                  ) : null}
+                </select>
+              </label>
+            ) : null}
+          </>
+        ) : null}
+        <div className="flex items-center gap-2 min-h-9" role="status" aria-live="polite">
+          <StatusLabel tone={SYNC_TONES[syncState]} label={f.sync[syncState]} />
+        </div>
+        {project && hasSession && level === 'element' ? (
+          <Button size="sm" onClick={onRefresh}>
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            {f.refresh}
+          </Button>
+        ) : null}
+      </div>
+
+      {project ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <nav aria-label={f.levels.label}>
+            <ol className="flex flex-wrap items-center gap-1 text-sm">
+              {LEVELS.map((item, index) => {
+                const detail =
+                  item === 'project'
+                    ? project.name
+                    : item === 'file'
+                      ? relativePath
+                      : (target?.name ?? '');
+                return (
+                  <li key={item} className="flex items-center gap-1 min-w-0">
+                    {index > 0 ? (
+                      <ChevronRight
+                        className="w-4 h-4 shrink-0 text-slate-500"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-current={item === level ? 'page' : undefined}
+                      onClick={() => onChangeLevel(item)}
+                      className={`min-w-0 min-h-9 rounded-md px-2.5 py-1 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                        item === level
+                          ? 'bg-blue-100 dark:bg-blue-950 font-semibold text-blue-900 dark:text-blue-100'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {f.levels[item]}
+                      {detail ? (
+                        <span className="block max-w-56 truncate font-mono text-xs font-normal">
+                          {detail}
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+          {hasSession ? (
+            <DisclosureLevelSwitch level={detailLevel} onChange={setDetailLevel} t={t} />
+          ) : null}
+        </div>
+      ) : null}
+
+      {bridgeLost ? (
+        <p role="alert" className={ALERT_CLASS}>
+          {f.bridgeLost}
+        </p>
+      ) : null}
+      {!syncError && connectionError ? (
+        <p role="alert" className={ALERT_CLASS}>
+          {connectionError}
+        </p>
+      ) : null}
+      {syncError ? (
+        <p role="alert" className={ALERT_CLASS}>
+          {f.sync.error} : {syncError}
+        </p>
+      ) : null}
+      {(flow ?? graphState?.graph)?.freshness === 'stale' ? (
+        <p
+          role="note"
+          className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 px-4 py-2.5 text-sm text-amber-900 dark:text-amber-200"
+        >
+          {f.staleBanner}
+        </p>
+      ) : null}
+
+      {!project ? (
+        <EmptyState
+          title={f.noProject}
+          description={f.noProjectHint}
+          action={
+            <Button variant="primary" size="sm" onClick={onOpenDemoProject}>
+              {t.actions.openDemoProject}
+            </Button>
+          }
+        />
+      ) : !hasSession ? (
+        <EmptyState
+          title={f.noSession}
+          description={f.noSessionHint}
+          action={
+            <Button variant="primary" size="sm" disabled={!canConnect} onClick={onConnectLean}>
+              {t.actions.connectLean}
+            </Button>
+          }
+        />
+      ) : level === 'file' && !relativePath.endsWith('.lean') ? (
+        <EmptyState title={f.fileMap.noFile} description={f.fileMap.noFileHint} />
+      ) : level === 'element' && syncState === 'no-target' ? (
+        <EmptyState title={f.noDeclarations} description={f.noDeclarationsHint} />
+      ) : null}
+
+      {flow && flow.declaration.keyword && !isProvableDeclaration(flow.declaration) ? (
+        <EmptyState title={f.notAProofTitle} description={f.notAProofBody} />
+      ) : root?.kind === 'theorem' && root.proofStyle === 'term' ? (
+        <EmptyState title={f.termProofTitle} description={f.termProofBody} />
+      ) : null}
+
+      {level === 'element' && syncState === 'header-failed' ? (
+        <StageBand stages={headerFailureStages(diagnostics)} level={detailLevel} t={f} />
+      ) : flow && target ? (
+        <DependencyBar
+          flow={flow}
+          phase={dependencyPhase}
+          errorCode={dependencyErrorCode}
+          onAnalyse={onAnalyseDependencies}
+          onCancel={onCancelDependencies}
+          t={f}
+        />
+      ) : null}
+
+      {graphState && hasSession && (level === 'project' || relativePath.endsWith('.lean')) ? (
+        <GraphBar
+          scope={level === 'project' ? 'project' : 'file'}
+          graph={graphState.graph}
+          phase={graphState.phase}
+          errorCode={graphState.errorCode}
+          onLoad={graphState.load}
+          onCancel={graphState.cancel}
+          t={f}
+        />
+      ) : null}
+
+      {graphState?.graph && graphState.graph.nodes.length === 0 ? (
+        level === 'project' ? (
+          <EmptyState title={f.projectMap.empty} description={f.projectMap.emptyHint} />
+        ) : (
+          <EmptyState title={f.noDeclarations} description={f.noDeclarationsHint} />
+        )
+      ) : null}
+
+      {graphState?.graph && graphState.graph.nodes.length > 0 ? (
+        <GraphMap
+          key={`${level}:${graphState.graph.relativePath}`}
+          viewKey={`${level}:${project?.rootPath}:${graphState.graph.relativePath}`}
+          graph={graphState.graph}
+          detailLevel={detailLevel}
+          activeDocument={activeDocument}
+          editorContent={editorContent}
+          diagnostics={diagnostics}
+          mapViews={mapViews}
+          onChangeContent={onChangeContent}
+          onOpenWorkbench={onOpenWorkbench}
+          onOpen={openTarget}
+          t={t}
+        />
+      ) : flow && target ? (
+        <TargetMap
+          key={`${target.relativePath}:${targetKey}`}
+          viewKey={`${project?.rootPath}:${target.relativePath}:${targetKey}`}
+          flow={flow}
+          isAnalysing={dependencyPhase === 'running'}
+          detailLevel={detailLevel}
+          showStages={syncState !== 'header-failed'}
+          activeDocument={activeDocument}
+          editorContent={editorContent}
+          diagnostics={diagnostics}
+          mapViews={mapViews}
+          onChangeContent={onChangeContent}
+          onOpenWorkbench={onOpenWorkbench}
+          t={t}
+        />
+      ) : activeDocument && project && level !== 'project' ? (
+        <SourcePanel
+          content={editorContent}
+          fileName={activeDocument.relativePath}
+          unsaved={activeDocument.isDirty}
+          highlight={null}
+          revealRequest={0}
+          diagnostics={[]}
+          onChange={onChangeContent}
+          t={f}
+        />
+      ) : null}
+
+      {project ? <FlowLegend t={f} /> : null}
+    </main>
+  );
+};
