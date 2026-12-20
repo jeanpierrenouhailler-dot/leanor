@@ -265,8 +265,23 @@ function detectMathlibDependency(projectRoot: string): {
   return { hasMathlib: false, mathlibVersion: null };
 }
 
-function collectLeanFiles(rootDir: string, currentDir: string, depth = 0): ProjectFileEntry[] {
-  if (depth > 4) {
+/**
+ * Lean sources now on disk, without the Lake configuration. Looks deeper than the
+ * file list of a project, so that no file of the project passes for a library.
+ */
+export function listLeanSources(projectRoot: string): string[] {
+  return collectLeanFiles(projectRoot, projectRoot, 0, 12)
+    .filter((file) => file.extension === '.lean' && file.relativePath !== 'lakefile.lean')
+    .map((file) => file.relativePath);
+}
+
+function collectLeanFiles(
+  rootDir: string,
+  currentDir: string,
+  depth = 0,
+  maxDepth = 4,
+): ProjectFileEntry[] {
+  if (depth > maxDepth) {
     return [];
   }
   const entries = fs.readdirSync(currentDir, { withFileTypes: true });
@@ -278,7 +293,7 @@ function collectLeanFiles(rootDir: string, currentDir: string, depth = 0): Proje
     }
     const absPath = path.join(currentDir, entry.name);
     if (entry.isDirectory()) {
-      results.push(...collectLeanFiles(rootDir, absPath, depth + 1));
+      results.push(...collectLeanFiles(rootDir, absPath, depth + 1, maxDepth));
     } else if (
       entry.isFile() &&
       (entry.name.endsWith('.lean') ||
