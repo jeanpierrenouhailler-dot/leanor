@@ -30,7 +30,12 @@ import {
   type ProbeOutcome,
   type ProbeParams,
 } from './dependencyAnalysis';
-import { detectLeanEnvironment, inspectLeanProject, listLeanSources } from './detector';
+import {
+  detectLeanEnvironment,
+  inspectLeanProject,
+  listLeanSources,
+  probeProjectLeanVersion,
+} from './detector';
 import { LeanLspClient, type LspTransport } from './lspClient';
 import { observeDeclaration } from './proofFlow';
 import {
@@ -503,6 +508,15 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     const leanArgs = useLake ? ['env', 'lean'] : [];
     const args = [...leanArgs, '--server'];
 
+    const leanVersion = this.customTransportFactory
+      ? null
+      : await probeProjectLeanVersion(
+          executable,
+          leanArgs,
+          project.rootPath,
+          this.config.commandTimeoutMs,
+        );
+
     const sessionId = `session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const startedAt = new Date().toISOString();
 
@@ -583,6 +597,7 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       state: 'ready',
       pid: client.pid,
       command: `${path.basename(executable)} ${args.join(' ')}`,
+      leanVersion,
       serverCapabilities: initResult.capabilities ?? {},
       rpcAvailable: Boolean((initResult.capabilities as Record<string, unknown>)?.['experimental']),
       startedAt,

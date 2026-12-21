@@ -99,6 +99,7 @@ function runSafeCommand(
   executable: string,
   args: string[],
   timeoutMs: number,
+  cwd?: string,
 ): Promise<CommandProbeResult> {
   return new Promise((resolve) => {
     let settled = false;
@@ -106,6 +107,7 @@ function runSafeCommand(
 
     try {
       const child = spawn(executable, args, {
+        cwd,
         shell: false,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
@@ -152,6 +154,25 @@ function runSafeCommand(
       }
     }
   });
+}
+
+/**
+ * Version of the Lean a project runs, asked with the command of its session: the
+ * toolchain of the project may differ from the default one of the machine.
+ */
+export async function probeProjectLeanVersion(
+  executable: string,
+  leanArgs: string[],
+  projectRoot: string,
+  timeoutMs = 4000,
+): Promise<string | null> {
+  const args = [...leanArgs, '--version'];
+  assertSafeProcessArgs(args);
+  const result = await runSafeCommand(executable, args, timeoutMs, projectRoot);
+  if (!result.found || result.exitCode !== 0) return null;
+  // Lake and elan may print their own lines before the answer of Lean.
+  const lines = result.stdout.split(/\r?\n/).map((line) => line.trim());
+  return lines.find((line) => line.startsWith('Lean (version ')) ?? null;
 }
 
 export async function detectLeanEnvironment(timeoutMs = 4000): Promise<LeanEnvironment> {

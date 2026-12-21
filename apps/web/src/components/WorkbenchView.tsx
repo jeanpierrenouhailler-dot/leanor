@@ -234,7 +234,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   );
 
   const staticExplanation = useMemo(() => {
-    if (!activeDocument) {
+    if (!activeDocument || isLeanConnected) {
       return null;
     }
     return createStaticPedagogicalExplanation({
@@ -247,10 +247,10 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           : `Static note for ${activeDocument.relativePath}`,
       body:
         locale === 'fr'
-          ? 'Exemple statique : ce fichier appartient au projet isolé. Pour observer les diagnostics et buts réels, un moteur Lean 4 local doit être connecté.'
-          : 'Static example: this file belongs to the workspace project. To inspect real diagnostics and proof goals, a local Lean 4 engine must be connected.',
+          ? 'Exemple statique : Lean n’est pas connecté. Pour observer les diagnostics et les buts réels de ce fichier, connectez Lean 4.'
+          : 'Static example: Lean is not connected. To see the real diagnostics and goals of this file, connect Lean 4.',
     });
-  }, [activeDocument, locale]);
+  }, [activeDocument, isLeanConnected, locale]);
 
   const handleTextareaCursor = (el: HTMLTextAreaElement) => {
     const selectionStart = el.selectionStart ?? 0;

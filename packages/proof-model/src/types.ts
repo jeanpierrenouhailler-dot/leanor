@@ -103,6 +103,8 @@ export interface LeanSession {
   state: SessionState;
   pid: number | null;
   command: string | null;
+  /** Version printed by the Lean this session runs; null when it was not read. */
+  leanVersion?: string | null;
   serverCapabilities: Record<string, unknown> | null;
   rpcAvailable: boolean;
   startedAt: string;

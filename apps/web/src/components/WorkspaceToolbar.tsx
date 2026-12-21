@@ -7,6 +7,8 @@ import { Button, InfoTip, StatusLabel, type StatusTone } from '@lvl/ui';
 export interface WorkspaceToolbarProps {
   connectionState: EngineConnectionState;
   environment: LeanEnvironment | null;
+  /** Version of the Lean the current session runs. */
+  sessionLeanVersion: string | null;
   project: Project | null;
   locale: SupportedLocale;
   onChangeLocale: (locale: SupportedLocale) => void;
@@ -38,6 +40,7 @@ function mapConnectionTone(state: EngineConnectionState): StatusTone {
 export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
   connectionState,
   environment,
+  sessionLeanVersion,
   project,
   locale,
   onChangeLocale,
@@ -47,9 +50,15 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
   onOpenTour,
   t,
 }) => {
-  const leanVersionDetail = environment?.lean.installed
+  // The default Lean of the machine is not the one of a project with its own toolchain.
+  const machineLeanVersion = environment?.lean.installed
     ? (environment.lean.version ?? undefined)
     : undefined;
+  const leanVersionDetail =
+    sessionLeanVersion ??
+    (project?.leanToolchain
+      ? `${t.project.requestedToolchain} ${project.leanToolchain}`
+      : machineLeanVersion);
 
   return (
     <div className="w-full border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60">

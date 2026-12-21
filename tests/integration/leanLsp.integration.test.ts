@@ -25,6 +25,9 @@ describe.skipIf(!env.lean.installed)(
       const session = await service.startSession(demoProjectPath);
 
       try {
+        // The toolchain of the project, whatever the default Lean of the machine is.
+        expect(session.leanVersion).toMatch(/^Lean \(version 4\.14\.0,/);
+
         const validResult = await service.openDocument(session.id, 'Phase0Demo/Basic.lean');
         expect(validResult.verification.status).toBe('verified_by_lean');
 

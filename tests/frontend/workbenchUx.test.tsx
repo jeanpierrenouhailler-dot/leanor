@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
+import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDictionary } from '@lvl/i18n';
@@ -136,7 +137,7 @@ describe('UX progressive disclosure, stale subexpr notice, and Mathlib library s
       hasReceivedLspDiagnostics: false,
     });
 
-    render(
+    const view = (
       <WorkbenchView
         connectionState="ready"
         connectionError={null}
@@ -171,8 +172,9 @@ describe('UX progressive disclosure, stale subexpr notice, and Mathlib library s
         onQueryProofState={() => {}}
         onQueryTimeline={() => {}}
         onExplainWithAi={() => {}}
-      />,
+      />
     );
+    const { rerender } = render(view);
 
     const aiRegion = screen.getByRole('region', { name: t.ai.panelTitle });
     const proofRegion = screen.getByRole('region', { name: t.panels.proofInformation });
@@ -188,6 +190,11 @@ describe('UX progressive disclosure, stale subexpr notice, and Mathlib library s
       expect(window.localStorage.getItem('lvl.disclosureLevel')).toBe(level);
       expect(screen.getByText(t.proof.unknownOrUnavailable)).toBeInTheDocument();
     }
+
+    // The offline note asks to connect Lean: it leaves once Lean is connected.
+    expect(screen.getByText(t.proof.staticIllustrationTitle)).toBeInTheDocument();
+    rerender(React.cloneElement(view, { connectionState: 'connected' }));
+    expect(screen.queryByText(t.proof.staticIllustrationTitle)).not.toBeInTheDocument();
   });
 
   it('displays incompatible_toolchain warning and Mathlib setup cancel button', () => {

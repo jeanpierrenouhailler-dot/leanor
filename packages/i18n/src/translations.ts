@@ -84,6 +84,7 @@ export interface TranslationDictionary {
     noProjectDescription: string;
     isolatedDemoBadge: string;
     toolchainLabel: string;
+    requestedToolchain: string;
     mathlibLabel: string;
     mathlibPresent: string;
     mathlibAbsent: string;
@@ -522,6 +523,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       deleteModalTitle: 'Supprimer définitivement le projet ?',
       deleteWarningTitle: 'Suppression irréversible sur disque',
       toolchainLabel: 'Chaîne d’outils',
+      requestedToolchain: 'Lean demandé par le projet :',
       mathlibLabel: 'Mathlib',
       mathlibPresent: 'Détectée',
       mathlibAbsent: 'Absente (projet minimal)',
@@ -533,7 +535,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     editor: {
       staticExampleTitle: 'Exemple statique — Hors connexion moteur Lean',
       staticExampleNotice:
-        'Ce code provient du projet de démonstration sur disque. Sans session Lean active, aucune compilation ni preuve formelle n’est exécutée.',
+        'Ce code est celui du fichier sur disque. Sans session Lean active, aucune compilation ni preuve formelle n’est exécutée.',
       cursorLabel: 'Curseur',
       versionLabel: 'Version',
       unsavedChanges: 'Modifié localement',
@@ -1340,6 +1342,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       deleteModalTitle: 'Permanently delete project?',
       deleteWarningTitle: 'Irreversible deletion on disk',
       toolchainLabel: 'Toolchain',
+      requestedToolchain: 'Lean requested by the project:',
       mathlibLabel: 'Mathlib',
       mathlibPresent: 'Detected',
       mathlibAbsent: 'Absent (minimal project)',
@@ -1351,7 +1354,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     editor: {
       staticExampleTitle: 'Static example — Lean engine offline',
       staticExampleNotice:
-        'This file is loaded from the isolated demo directory. Without an active Lean session, no formal compilation or proof checking is performed.',
+        'This code is the file on disk. Without an active Lean session, no formal compilation or proof checking is performed.',
       cursorLabel: 'Cursor',
       versionLabel: 'Version',
       unsavedChanges: 'Modified locally',

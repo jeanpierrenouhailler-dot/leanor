@@ -1811,6 +1811,7 @@ export function App() {
       <WorkspaceToolbar
         connectionState={connectionState}
         environment={environment}
+        sessionLeanVersion={session?.leanVersion ?? null}
         project={project}
         locale={locale}
         onChangeLocale={setLocale}
