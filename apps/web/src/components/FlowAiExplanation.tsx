@@ -13,6 +13,10 @@ export interface StoredFlowExplanation {
   model: string | null;
 }
 
+/** Whether the element, or the document around it, changed since. */
+export const isOutdated = (stored: StoredFlowExplanation, node: FlowNode): boolean =>
+  stored.code !== node.code || stored.documentVersion !== node.documentVersion;
+
 export interface FlowAiExplanationProps {
   node: FlowNode;
   /** False on a stale map, or for an element without Lean data to send. */
@@ -42,9 +46,7 @@ export const FlowAiExplanation: React.FC<FlowAiExplanationProps> = ({
   t,
 }) => {
   const a = t.ai;
-  const outdated =
-    stored !== null &&
-    (stored.code !== node.code || stored.documentVersion !== node.documentVersion);
+  const outdated = stored !== null && isOutdated(stored, node);
   const error = errorCode ? (a.errors[errorCode as keyof typeof a.errors] ?? a.errors.other) : null;
 
   return (

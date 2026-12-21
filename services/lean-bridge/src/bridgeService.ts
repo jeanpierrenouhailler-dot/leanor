@@ -5,8 +5,10 @@ import { pathToFileURL } from 'node:url';
 import type {
   Diagnostic,
   Document,
+  DocumentPosition,
   LeanEnvironment,
   LeanSession,
+  LeanWidgetsResponse,
   Project,
   ProofSnapshot,
   ProofTimeline,
@@ -1110,6 +1112,36 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     return {
       graph: buildProjectGraph({ ...result, capturedAt: new Date().toISOString() }),
     };
+  }
+
+  /** Lean widgets at a position, reduced to content that needs no JavaScript. */
+  public async getLeanWidgets(
+    sessionId: string,
+    relativePath: string,
+    version: number,
+    position: DocumentPosition,
+    signal?: AbortSignal,
+  ): Promise<LeanWidgetsResponse> {
+    const { rec, doc } = this.requireCurrentDocument(sessionId, relativePath, version);
+    // Widgets belong to a line, but at its very start Lean still answers for the
+    // command before it: ask from inside the first word.
+    const text = doc.content.split(/\r?\n/)[position.line] ?? '';
+    const inside = Math.min(text.length, text.length - text.trimStart().length + 1);
+    const asked = { line: position.line, character: Math.max(position.character, inside) };
+    const widgets = await this.withClosedFileRecovery(rec, relativePath, doc, async () => {
+      // Messages are given as they come: an early answer would miss some in silence.
+      const elaboration = await rec.client.waitForElaboration(doc.uri, doc.version, 1500, signal);
+      if (elaboration === 'in-progress') {
+        throw new BridgeSecurityError(
+          'Lean has not finished this document version.',
+          'ELABORATION_PENDING',
+          409,
+        );
+      }
+      return rec.client.getWidgets(doc.uri, asked, signal);
+    });
+    LocalLeanBridgeService.assertCurrentDocument(rec, relativePath, doc);
+    return { documentVersion: doc.version, widgets };
   }
 
   /** Map of the declarations of one open file, for exactly `version`. */

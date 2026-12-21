@@ -34,6 +34,15 @@ export type Shape =
       halo: boolean;
     };
 
+/** Text of the AI assistant about an element, exported apart from what Lean reported. */
+export interface MapExplanation {
+  nodeId: string;
+  text: string;
+  model: string | null;
+  /** The element, or the document, changed since it was written. */
+  forEarlierVersion: boolean;
+}
+
 export interface Scene {
   title: string;
   width: number;
@@ -56,6 +65,7 @@ const MUTED = '#475569';
 const LINE = '#94a3b8';
 const MARGIN = 32;
 const HEADER = 92;
+const LINE_HEIGHT = 17;
 /** Average widths, on the safe side: no font is measured. */
 const MONO_CHARACTERS = 25;
 const SANS_CHARACTERS = 34;
@@ -79,6 +89,21 @@ function wrap(text: string, length: number): string[] {
   return [characters.slice(0, end).join(''), cut(characters.slice(end).join(''), length)];
 }
 
+/** Lines of a long text, its own line breaks kept. */
+function paragraph(text: string, length: number): string[] {
+  return text.split(/\r?\n/).flatMap((line) => {
+    const lines: string[] = [];
+    let rest = [...line.trimEnd()];
+    while (rest.length > length) {
+      const space = rest.lastIndexOf(' ', length);
+      const end = space > 0 ? space : length;
+      lines.push(rest.slice(0, end).join(''));
+      rest = rest.slice(space > 0 ? end + 1 : end);
+    }
+    return [...lines, rest.join('')];
+  });
+}
+
 export const mapName = (flow: ValidationFlow | ProjectGraph, t: FlowDictionary): string =>
   'scope' in flow ? (flow.relativePath ?? t.levels.project) : flow.declaration.name;
 
@@ -87,6 +112,7 @@ export function buildScene(
   flow: ValidationFlow | ProjectGraph,
   layout: FlowLayout,
   t: FlowDictionary,
+  explanations: readonly MapExplanation[] = [],
 ): Scene {
   const shapes: Shape[] = [];
   const text = (
@@ -111,7 +137,29 @@ export function buildScene(
 
   const title = mapName(flow, t);
   const width = Math.max(560, layout.width) + 2 * MARGIN;
-  const height = layout.height + HEADER + 2 * MARGIN;
+  const mapHeight = layout.height + HEADER + 2 * MARGIN;
+  const blocks = explanations.flatMap((explanation) => {
+    const node = flow.nodes.find((candidate) => candidate.id === explanation.nodeId);
+    return node
+      ? [
+          {
+            title: `${kindLabel(node, t)} · ${node.kind === 'validation' ? node.label : nodeTitle(node, t)}`,
+            note: [
+              explanation.model ? fill(t.ai.writtenBy, { model: explanation.model }) : '',
+              explanation.forEarlierVersion ? t.export.aiEarlier : '',
+            ]
+              .filter(Boolean)
+              .join(' '),
+            lines: paragraph(explanation.text, Math.floor((width - 2 * MARGIN - 24) / 6.8)),
+          },
+        ]
+      : [];
+  });
+  const height =
+    mapHeight +
+    (blocks.length > 0
+      ? 48 + blocks.reduce((sum, block) => sum + 62 + block.lines.length * LINE_HEIGHT, 0)
+      : 0);
   shapes.push({
     type: 'rect',
     x: 0,
@@ -233,6 +281,34 @@ export function buildScene(
       });
     }
   }
+  if (blocks.length > 0) {
+    // Below the map, in its own frames: never mixed with what Lean reported.
+    let y = mapHeight;
+    text(MARGIN, y + 14, t.export.aiTitle, { size: 14, bold: true, fill: COLORS.ai });
+    y += 32;
+    for (const block of blocks) {
+      const blockHeight = 48 + block.lines.length * LINE_HEIGHT;
+      shapes.push({
+        type: 'rect',
+        x: MARGIN,
+        y,
+        width: width - 2 * MARGIN,
+        height: blockHeight,
+        radius: 8,
+        fill: '#fdf4ff',
+        stroke: COLORS.ai,
+        dashed: true,
+      });
+      text(MARGIN + 12, y + 20, cut(block.title, Math.floor((width - 2 * MARGIN) / 8)), {
+        bold: true,
+      });
+      text(MARGIN + 12, y + 36, block.note, { size: 11, fill: MUTED });
+      block.lines.forEach((line, index) =>
+        text(MARGIN + 12, y + 56 + index * LINE_HEIGHT, line, {}),
+      );
+      y += blockHeight + 14;
+    }
+  }
   return { title, width, height, shapes };
 }
 
@@ -330,11 +406,30 @@ export async function sceneToPng(scene: Scene): Promise<Blob> {
  * Everything the map holds, folded branches included. Document addresses are left
  * out: they give away the folders of the reader. Messages of Lean are kept as they are.
  */
-export function mapToJson(flow: ValidationFlow | ProjectGraph, exportedAt: string): string {
+export function mapToJson(
+  flow: ValidationFlow | ProjectGraph,
+  exportedAt: string,
+  explanations: readonly MapExplanation[] = [],
+): string {
   const withoutAddress = (key: string, value: unknown) =>
     key === 'documentUri' ? undefined : value;
   return `${JSON.stringify(
-    { format: 'lean-visual-lab/validation-map', formatVersion: 1, exportedAt, map: flow },
+    {
+      format: 'lean-visual-lab/validation-map',
+      formatVersion: 1,
+      exportedAt,
+      map: flow,
+      // Outside the map, which only holds what comes from Lean.
+      ...(explanations.length > 0
+        ? {
+            aiExplanations: explanations.map((explanation) => ({
+              ...explanation,
+              origin: 'ai-proposal',
+              verifiedByLean: false,
+            })),
+          }
+        : {}),
+    },
     withoutAddress,
     2,
   )}\n`;

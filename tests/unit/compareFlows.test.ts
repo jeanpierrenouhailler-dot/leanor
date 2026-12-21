@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { compareFlows, earlierVersions, markFlowStale, recordVersion } from '@lvl/proof-model';
+import {
+  clearVersions,
+  loadVersions,
+  mergeVersions,
+  saveVersions,
+} from '../../apps/web/src/versionHistory';
 import { flowOf } from '../fixtures/flows';
 
 describe('versions of a declaration', () => {
@@ -84,5 +90,26 @@ describe('compareFlows', () => {
   it('matches goals by what they say, never by the identifiers of Lean', () => {
     const renamed = flowOf(['constructor', 'exact hP', 'exact hQ'], { version: 7 });
     expect(compareFlows(before, renamed).goals).toMatchObject({ changes: [] });
+  });
+});
+
+describe('history kept after closing', () => {
+  const at = (flow: ReturnType<typeof flowOf>, capturedAt: string) => ({ ...flow, capturedAt });
+  const old = at(flowOf(['exact hP']), '2026-01-01T00:00:00.000Z');
+  const now = at(flowOf(['exact hQ']), '2026-01-02T00:00:00.000Z');
+
+  it('continues with the versions of this session, without doubling any', () => {
+    expect(mergeVersions([old], [now])).toEqual([old, now]);
+    expect(mergeVersions([old, now], [now])).toEqual([old, now]);
+    expect(mergeVersions([], [now])).toEqual([now]);
+    const reopened = at(old, '2026-01-03T00:00:00.000Z');
+    expect(mergeVersions([old], [reopened])).toEqual([reopened]);
+  });
+
+  it('works without any storage, and says that nothing is kept', async () => {
+    // Node has no IndexedDB, like a browser that refuses it.
+    expect(await loadVersions('x')).toEqual([]);
+    expect(await saveVersions('x', [old])).toBe(false);
+    expect(await clearVersions(null)).toBe(false);
   });
 });

@@ -73,6 +73,43 @@ describe('exports of a map', () => {
     });
   });
 
+  it('attaches the explanations of the AI apart from the map', () => {
+    const flow = flowOf(['constructor', 'exact hP', 'exact hQ']);
+    const node = flow.nodes.find((n) => n.label === 'exact hP')!;
+    const explanations = [
+      {
+        nodeId: node.id,
+        text: `First <b>line</b>\n${'word '.repeat(200)}`,
+        model: 'vendor/model',
+        forEarlierVersion: true,
+      },
+      { nodeId: 'gone', text: 'NOT EXPORTED', model: null, forEarlierVersion: false },
+    ];
+    const layout = layoutFlow(flow, new Set());
+    const plain = buildScene(flow, layout, t);
+    const scene = buildScene(flow, layout, t, explanations);
+    // The map itself is drawn exactly as without them.
+    expect(scene.shapes.slice(0, plain.shapes.length)).toEqual(
+      plain.shapes.map((shape) =>
+        shape === plain.shapes[0] ? { ...shape, height: scene.height } : shape,
+      ),
+    );
+    const svg = sceneToSvg(scene);
+    expect(svg).toContain(t.export.aiTitle);
+    expect(svg).toContain(t.export.aiEarlier);
+    expect(svg).toContain('First &lt;b&gt;line&lt;/b&gt;');
+    expect(svg).not.toContain('NOT EXPORTED');
+    for (const shape of scene.shapes) {
+      expect('y' in shape ? shape.y : 0).toBeLessThanOrEqual(scene.height);
+    }
+    const json = JSON.parse(mapToJson(flow, 'now', explanations.slice(0, 1)));
+    expect(JSON.stringify(json.map)).not.toContain('First');
+    expect(json.aiExplanations).toEqual([
+      { ...explanations[0], origin: 'ai-proposal', verifiedByLean: false },
+    ]);
+    expect(mapToJson(flow, 'now')).not.toContain('aiExplanations');
+  });
+
   it('names files safely and bounds the size of a PNG', () => {
     const now = new Date(2026, 0, 2, 3, 4, 5);
     expect(exportFileName('Phase0Demo.and_intro', 'png', now)).toBe(
@@ -130,6 +167,40 @@ describe('export menu and comparison panel', () => {
     click.mockRestore();
   });
 
+  it('leaves the explanations of the AI out when asked to', async () => {
+    const { fireEvent, render, within } = await import('@testing-library/react');
+    const { FlowExport } =
+      await import('../../packages/visualizations/src/ValidationFlowMap/FlowExport');
+    const { vi } = await import('vitest');
+    const created: Blob[] = [];
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: (blob: Blob) => (created.push(blob), 'blob:x'),
+      revokeObjectURL: () => {},
+    });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const flow = flowOf(['trivial']);
+    const { container } = render(
+      <FlowExport
+        flow={flow}
+        layout={layoutFlow(flow, new Set())}
+        explanations={[
+          { nodeId: flow.nodes[0]!.id, text: 'AI TEXT', model: null, forEarlierVersion: false },
+        ]}
+        t={t}
+      />,
+    );
+    const screen = within(container);
+    fireEvent.click(screen.getByRole('button', { name: t.export.title }));
+    fireEvent.click(screen.getByRole('button', { name: /^json/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /explications de l’IA \(1\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^json/i }));
+    expect(await created[0]!.text()).toContain('AI TEXT');
+    expect(await created[1]!.text()).not.toContain('AI TEXT');
+    vi.unstubAllGlobals();
+    click.mockRestore();
+  });
+
   it('compares with an earlier version, and leads to the changed element', async () => {
     const { fireEvent, render, screen, within } = await import('@testing-library/react');
     const { VersionComparison } = await import('@lvl/visualizations');
@@ -137,8 +208,15 @@ describe('export menu and comparison panel', () => {
     const before = flowOf(['constructor', 'exact hP', 'exact hQ']);
     const after = flowOf(['constructor', 'exact hQ', 'exact hQ'], { version: 2, error: true });
     const select = vi.fn();
+    const kept = { isKept: true, onForget: vi.fn() };
     const { rerender } = render(
-      <VersionComparison versions={[before]} current={after} onSelectNode={select} t={t} />,
+      <VersionComparison
+        versions={[before]}
+        current={after}
+        onSelectNode={select}
+        {...kept}
+        t={t}
+      />,
     );
     const toggle = screen.getByRole('button', { name: new RegExp(t.compare.title) });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -150,9 +228,23 @@ describe('export menu and comparison panel', () => {
     expect(panel.getAllByText(t.compare.notAnalysed)).toHaveLength(2);
     fireEvent.click(panel.getAllByRole('button', { name: /Ajouté : exact hQ/ })[0]!);
     expect(after.nodes.find((n) => n.id === select.mock.calls[0]![0])!.label).toBe('exact hQ');
-    rerender(<VersionComparison versions={[before]} current={null} onSelectNode={select} t={t} />);
+    expect(panel.getByText(t.compare.kept)).toBeInTheDocument();
+    fireEvent.click(panel.getByRole('button', { name: t.compare.forgetAll }));
+    fireEvent.click(panel.getByRole('button', { name: t.compare.forget }));
+    expect(kept.onForget.mock.calls).toEqual([[true], [false]]);
+    rerender(
+      <VersionComparison
+        versions={[before]}
+        current={null}
+        onSelectNode={select}
+        {...kept}
+        t={t}
+      />,
+    );
     expect(screen.getByText(t.compare.waiting)).toBeInTheDocument();
-    rerender(<VersionComparison versions={[]} current={after} onSelectNode={select} t={t} />);
+    rerender(
+      <VersionComparison versions={[]} current={after} onSelectNode={select} {...kept} t={t} />,
+    );
     expect(screen.queryByRole('region', { name: t.compare.title })).toBeNull();
   });
 });

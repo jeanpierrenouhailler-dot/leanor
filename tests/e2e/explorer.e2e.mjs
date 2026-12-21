@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openApp, pause, step } from './browser.mjs';
+import { BASE_URL, openApp, pause, step } from './browser.mjs';
 
 async function main() {
   const {
@@ -437,6 +437,49 @@ async function main() {
     await editSource('constructor\n  exact hQ', 'constructor\n  exact hP');
     await until('repaired again', `${READY} && ${hasNode('and_intro_demo. Validé')}`);
     step('an edit can be compared with the version before it');
+
+    // Reopened: the versions come back, only to be compared.
+    await pause(500);
+    await clickButton('Déconnecter');
+    await pause(500);
+    await evaluate('window.isOldPage = true');
+    await send('Page.navigate', { url: BASE_URL });
+    await until(
+      'app reopened',
+      `!window.isOldPage && [...document.querySelectorAll('nav button')].length > 0`,
+    );
+    await clickButton('Explorateur');
+    await until('no project', `document.body.innerText.includes('Aucun projet ouvert')`);
+    await clickButton('Ouvrir le projet de démonstration');
+    await until(
+      'Lean available',
+      `[...document.querySelectorAll('main button')].some((b) => b.textContent.trim() === 'Connecter Lean' && !b.disabled)`,
+    );
+    assert.equal((await nodes()).length, 0, 'The history must not stand for Lean');
+    await clickButton('Connecter Lean');
+    await until(
+      'map reopened',
+      `${READY} && document.querySelectorAll('[data-flow-node]').length > 3`,
+    );
+    await choose(1, 'and_intro_demo');
+    await until('same theorem', `${READY} && ${hasNode('and_intro_demo. Validé')}`);
+    const COMPARE = `document.querySelector('section[aria-label="Comparer avec une version précédente"]')`;
+    await until('kept versions', `!!${COMPARE}?.querySelector('button')`);
+    await evaluate(`${COMPARE}.querySelector('button').click()`);
+    // The version in error, left before closing.
+    await evaluate(`(() => {
+      const select = ${COMPARE}.querySelector('select');
+      const option = [...select.options].find((o) => o.textContent.includes('Erreur'));
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, option.value);
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await until('kept comparison', `${COMPARE}.innerText.includes('Retiré : exact hQ')`);
+    await evaluate(`${COMPARE}.scrollIntoView()`);
+    await pause(200);
+    await shot('21-history');
+    await clickButton('Oublier tous les éléments');
+    await until('forgotten', `!${COMPARE}`);
+    step('earlier versions survive a restart, and can be forgotten');
 
     // The other pages still work on the same session.
     await clickButton('Espace de travail');

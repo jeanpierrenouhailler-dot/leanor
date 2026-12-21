@@ -51,6 +51,7 @@ export interface PublishDiagnosticsParams {
 }
 
 export interface InitializeParams {
+  initializationOptions?: { hasWidgets?: boolean };
   processId: number | null;
   clientInfo?: {
     name: string;

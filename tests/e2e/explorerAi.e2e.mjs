@@ -1,20 +1,8 @@
 /**
  * AI explanations in the validation explorer, with the real Lean server and a
  * local stand-in for OpenRouter (fakeOpenRouter.cjs): no network, no key. Starts
- * and stops the built app itself: run 
-> lean-visual-lab@0.1.3 build
-> vite build
-
-vite v8.4.2 building client environment for production...
-transforming...
-✓ 1728 modules transformed.
-rendering chunks...
-computing gzip size...
-dist/index.html                   1.36 kB │ gzip:   0.67 kB
-dist/assets/index-Djd_-2uK.css   64.42 kB │ gzip:  11.01 kB
-dist/assets/index-CPq6FAoF.js   653.17 kB │ gzip: 186.70 kB
-
-✓ built in 223ms first, and leave port 3000 free.
+ * and stops the built app itself: run `npm run build` first,
+ * and leave port 3000 free.
  *
  *   node tests/e2e/explorerAi.e2e.mjs
  */
@@ -137,6 +125,43 @@ try {
     `${SECTION}.innerText.includes('FAKE EXPLANATION about the verdict of Lean')`,
   );
   assert.equal(await evaluate(`document.querySelectorAll('[data-flow-node]').length`), before);
+  // Attached to an export, outside the map; or not, as the reader chooses.
+  await evaluate(`(() => {
+    window.exported = [];
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => (window.exported.push(blob), create(blob));
+  })()`);
+  const exportJson = async (count) => {
+    await evaluate(
+      `[...document.querySelectorAll('[role=group] button')].find((b) => b.textContent.startsWith('json')).click()`,
+    );
+    await until('exported', `window.exported.length === ${count}`);
+    return JSON.parse(await evaluate(`window.exported[${count - 1}].text()`));
+  };
+  await clickButton('Exporter');
+  await shot('31-ai-export');
+  const withAi = await exportJson(1);
+  assert.equal(withAi.aiExplanations.length, 2);
+  assert.ok(withAi.aiExplanations.every((e) => e.origin === 'ai-proposal' && !e.verifiedByLean));
+  assert.ok(!JSON.stringify(withAi.map).includes('FAKE EXPLANATION'));
+  await evaluate(
+    `[...document.querySelectorAll('[role=group] button')].find((b) => b.textContent.startsWith('png')).click()`,
+  );
+  await until('image', `window.exported.at(-1).type === 'image/png'`);
+  if (process.env.E2E_SCREENSHOTS) {
+    const image = await evaluate(
+      `new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(window.exported.at(-1)); })`,
+    );
+    fs.writeFileSync(
+      path.join(process.env.E2E_SCREENSHOTS, '32-ai-export-file.png'),
+      Buffer.from(image.split(',')[1], 'base64'),
+    );
+  }
+  const count = await evaluate('window.exported.length');
+  await evaluate(`document.querySelector('[role=group] input[type=checkbox]').click()`);
+  assert.equal((await exportJson(count + 1)).aiExplanations, undefined);
+  await clickButton('Exporter');
+  step('the explanations are attached to an export only when wanted, apart from the map');
   // Edited code: the panel waits for Lean.
   await app.editSource('constructor\n  exact hP', 'constructor\n  exact hQ');
   await until(

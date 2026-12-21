@@ -608,6 +608,22 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
     }),
   );
 
+  router.post(
+    '/widgets',
+    cancellable(async ({ sessionId, relativePath, version, line, character }, signal) => {
+      if (
+        !isText(sessionId) ||
+        !isText(relativePath) ||
+        !isIntegerFrom(1, version) ||
+        !isIntegerFrom(0, line) ||
+        !isIntegerFrom(0, character)
+      ) {
+        throw invalidInput('sessionId, relativePath, version, line and character are required.');
+      }
+      return service.getLeanWidgets(sessionId, relativePath, version, { line, character }, signal);
+    }),
+  );
+
   router.get('/logs', (_req: Request, res: Response) => {
     res.json({ logs: service.getLogs(100) });
   });

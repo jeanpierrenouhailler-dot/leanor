@@ -44,6 +44,7 @@ import {
 import { MathlibLibraryView } from './components/MathlibLibraryView';
 import { type MathlibCatalogEntry } from './mathlibCatalog';
 import { useFlowDependencies } from './useFlowDependencies';
+import { useLeanWidgets } from './useLeanWidgets';
 import { useProjectGraph } from './useProjectGraph';
 import { useValidationFlow, type FlowTarget, type LeanSyncPoint } from './useValidationFlow';
 import { TopHeader, type ActivePage } from './components/TopHeader';
@@ -1178,6 +1179,21 @@ export function App() {
       : null;
   const isInSync = currentSync !== null && currentSync.content === editorContent;
 
+  const leanWidgets = useLeanWidgets(
+    activePage === 'workbench' && isInSync && !isFileProcessing ? currentSync : null,
+    cursorPos,
+    async (subject, position, signal) =>
+      (
+        await bridge.getLeanWidgets(
+          subject.sessionId,
+          subject.relativePath,
+          subject.version,
+          position,
+          signal,
+        )
+      ).widgets,
+  );
+
   /** Opens the edited text in a session that does not hold the document yet. */
   const openEditorContentInLean = useCallback(
     async (activeSession: LeanSession, relativePath: string, content: string) => {
@@ -1856,6 +1872,7 @@ export function App() {
             declarations={declarations}
             selectedDeclarationId={selectedDeclarationId}
             proofSnapshot={proofSnapshot}
+            leanWidgets={leanWidgets}
             proofTimeline={proofTimeline}
             inspectedSubexpr={inspectedSubexpr}
             isInspectingSubexpr={isInspectingSubexpr}

@@ -313,6 +313,9 @@ export interface FlowDictionary {
     failed: string;
     stale: string;
     notAProof: string;
+    withAi: string;
+    aiTitle: string;
+    aiEarlier: string;
   };
   ai: {
     title: string;
@@ -339,6 +342,10 @@ export interface FlowDictionary {
     title: string;
     available: string;
     intro: string;
+    kept: string;
+    notKept: string;
+    forget: string;
+    forgetAll: string;
     choose: string;
     option: string;
     waiting: string;
@@ -900,6 +907,9 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       stale: 'Code modifié depuis la vérification : aucun statut n’est confirmé.',
       notAProof:
         'Statuts rapportés par Lean au moment de la capture. Seul Lean 4 établit la validité d’une preuve.',
+      withAi: 'Joindre les explications de l’IA ({count})',
+      aiTitle: 'Explications de l’IA : propositions, non vérifiées par Lean',
+      aiEarlier: 'Écrite pour une version précédente de cet élément.',
     },
     ai: {
       title: 'Explication par l’IA',
@@ -929,9 +939,13 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
     },
     compare: {
       title: 'Comparer avec une version précédente',
-      available: '{count} version(s) de cette session',
+      available: '{count} version(s) conservée(s)',
       intro:
         'Chaque version a été vérifiée par Lean séparément. La comparaison, calculée par l’application, montre ce qui a changé ; elle ne dit pas laquelle est juste.',
+      kept: 'Les 8 dernières versions sont conservées sur cet ordinateur, même après la fermeture. Les verdicts anciens sont ceux de leur date.',
+      notKept: 'Le navigateur refuse le stockage : les versions seront perdues à la fermeture.',
+      forget: 'Oublier cet élément',
+      forgetAll: 'Oublier tous les éléments',
       choose: 'Version précédente',
       option: '{time} · {status}',
       waiting: 'En attente de Lean pour la version affichée.',
@@ -1523,6 +1537,9 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       stale: 'Code changed since the check: no status is confirmed.',
       notAProof:
         'Statuses reported by Lean at the time of capture. Only Lean 4 establishes that a proof is valid.',
+      withAi: 'Attach the AI explanations ({count})',
+      aiTitle: 'AI explanations: proposals, not checked by Lean',
+      aiEarlier: 'Written for an earlier version of this element.',
     },
     ai: {
       title: 'Explanation by the AI',
@@ -1551,9 +1568,13 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
     },
     compare: {
       title: 'Compare with an earlier version',
-      available: '{count} version(s) in this session',
+      available: '{count} version(s) kept',
       intro:
         'Each version was checked by Lean on its own. The comparison, computed by the app, shows what changed; it does not tell which one is right.',
+      kept: 'The last 8 versions are kept on this computer, even after closing. Old verdicts are those of their date.',
+      notKept: 'The browser refuses storage: the versions will be lost on closing.',
+      forget: 'Forget this element',
+      forgetAll: 'Forget all elements',
       choose: 'Earlier version',
       option: '{time} · {status}',
       waiting: 'Waiting for Lean on the displayed version.',

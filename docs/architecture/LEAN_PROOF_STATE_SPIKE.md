@@ -47,6 +47,8 @@ L'InfoView de `vscode-lean4` (`@leanprover/infoview`) couple une partie de son i
 - **Ce qui est réutilisable** : le format de découverte `Lean.Widget.getWidgets` et les données JSON sérialisées par les `@[widget_module]` côté Lean 4.
 - **Ce qui pose contrainte** : les widgets `ProofWidgets4` embarquent du JavaScript compilé destiné à être évalué dynamiquement dans l'InfoView via un runtime React/ESModule injecté. Pour des raisons de sécurité (sandbox, CSP stricte, absence d'exécution de code tiers non contrôlé dans le shell Desktop/Web), Lean Visual Lab **n'exécutera pas** de bundles arbitraires en Phase 0 et se limitera en Phase 1 à des adaptateurs typés pour des schémas de widgets explicitement approuvés.
 
+> **Suite (décembre 2026)** : le sous-ensemble déclaratif est affiché, toujours sans exécuter de JavaScript. Voir [LEAN_WIDGETS.md](../specifications/LEAN_WIDGETS.md).
+
 ## 7. Solution recommandée
 
 1. **Source primaire structurée** : `$/lean/rpc/connect` + `$/lean/rpc/call` (`Lean.Widget.getInteractiveGoals`) + `$/lean/rpc/keepAlive` pour obtenir des objets `Goal` et `Hypothesis` fidèles à Lean sans parsing heuristique.

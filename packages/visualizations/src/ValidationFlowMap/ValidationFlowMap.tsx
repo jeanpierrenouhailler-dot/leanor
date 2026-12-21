@@ -3,6 +3,7 @@ import type { FlowDictionary } from '@lvl/i18n';
 import type { DocumentRange, FlowNode, ProjectGraph, ValidationFlow } from '@lvl/proof-model';
 import type { DisclosureLevel } from '../ProofStateView';
 import { FlowCanvas, type FlowCanvasHandle } from './FlowCanvas';
+import type { MapExplanation } from './exportMap';
 import { FlowExport } from './FlowExport';
 import { FlowInspector } from './FlowInspector';
 import { FlowSearch } from './FlowSearch';
@@ -28,6 +29,8 @@ export interface ValidationFlowMapProps {
   level?: DisclosureLevel;
   /** Content the app adds to the details of a node, such as an AI explanation. */
   nodeExtra?: (node: FlowNode) => React.ReactNode;
+  /** Explanations of the AI that an export may attach. */
+  explanations?: readonly MapExplanation[];
   t: FlowDictionary;
 }
 
@@ -48,6 +51,7 @@ export const ValidationFlowMap: React.FC<ValidationFlowMapProps> = ({
   onOpenNode,
   level = 'intermediate',
   nodeExtra,
+  explanations,
   t,
 }) => {
   const canvas = useRef<FlowCanvasHandle>(null);
@@ -140,7 +144,7 @@ export const ValidationFlowMap: React.FC<ValidationFlowMapProps> = ({
           onToggleMiniMap={() => setMiniMap(!miniMap)}
           t={t}
         >
-          <FlowExport flow={flow} layout={layout} t={t} />
+          <FlowExport flow={flow} layout={layout} explanations={explanations} t={t} />
           <FlowSearch
             nodes={flow.nodes}
             filters={filters}

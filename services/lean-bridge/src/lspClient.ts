@@ -42,6 +42,7 @@ import type {
   DocumentRange,
   Goal,
   Hypothesis,
+  LeanWidgetView,
   ProofSnapshot,
   ProofTimeline,
   ProofTimelineStep,
@@ -55,8 +56,10 @@ import {
   createUnresolvedDependency,
   deriveProofGraphFromTimeline,
 } from '@lvl/proof-model';
+import { readLeanWidgets } from './leanWidgets';
 import { isProcessTreeRunning, killProcessTree, OWN_PROCESS_GROUP } from './processTree';
 import { assertSafeProcessArgs } from './security';
+import { TRACE_PLACEHOLDER, writeTraces } from './traceMessages';
 
 export interface LspTransport {
   stdin: Writable;
@@ -244,6 +247,8 @@ export class LeanLspClient extends EventEmitter {
           leanRpc: true,
         },
       },
+      // Without it, Lean replaces the widgets of messages by their text.
+      initializationOptions: { hasWidgets: true },
     };
 
     const initResult = (await this.sendRequest('initialize', initParams)) as InitializeResult;
@@ -433,6 +438,124 @@ export class LeanLspClient extends EventEmitter {
     return this.getDiagnostics(uri);
   }
 
+  private async connectRpc(uri: string, signal?: AbortSignal): Promise<string> {
+    const existing = this.rpcSessionByUri.get(uri);
+    if (existing) {
+      return existing;
+    }
+    const conn = (await this.sendRequest(
+      '$/lean/rpc/connect',
+      { uri },
+      signal,
+    )) as LeanRpcConnectResult;
+    if (!conn?.sessionId) {
+      throw new Error('Lean RPC session is unavailable.');
+    }
+    this.rpcSessionByUri.set(uri, conn.sessionId);
+    this.startRpcKeepAlive(uri, conn.sessionId);
+    return conn.sessionId;
+  }
+
+  /** Drops an RPC session Lean no longer accepts and retries once. */
+  private async withRpcRetry<T>(
+    uri: string,
+    signal: AbortSignal | undefined,
+    query: () => Promise<T>,
+  ): Promise<T> {
+    const sessionId = this.rpcSessionByUri.get(uri);
+    try {
+      return await query();
+    } catch (err) {
+      if (signal?.aborted || this.closed || isClosedFileLspError(err)) {
+        throw err;
+      }
+      // Parallel queries may already have replaced the expired session.
+      if (sessionId && this.rpcSessionByUri.get(uri) === sessionId) {
+        this.stopRpcKeepAlive(uri);
+        this.rpcSessionByUri.delete(uri);
+      }
+      return query();
+    }
+  }
+
+  /** Publishes the diagnostics again with the text of their traces. */
+  private async restoreTraces(uri: string, published: Diagnostic[]): Promise<void> {
+    const isLatest = () => !this.closed && this.diagnosticsByUri.get(uri) === published;
+    try {
+      const texts = await this.withRpcRetry(uri, undefined, async () => {
+        const sessionId = await this.connectRpc(uri);
+        const call = (method: string, params: unknown) =>
+          this.sendRequest('$/lean/rpc/call', {
+            sessionId,
+            method,
+            params,
+            textDocument: { uri },
+            position: { line: 0, character: 0 },
+          });
+        const answer = await call('Lean.Widget.getInteractiveDiagnostics', {});
+        const structured = (Array.isArray(answer) ? answer : []) as {
+          range?: DocumentRange;
+          message?: unknown;
+        }[];
+        const written: (string | null)[] = [];
+        for (const { message, range } of published) {
+          let text: string | null = null;
+          for (let at = 0; text === null && at < structured.length; at += 1) {
+            if (!message.includes(TRACE_PLACEHOLDER) || !isLatest()) {
+              break;
+            }
+            if (JSON.stringify(structured[at]!.range) !== JSON.stringify(range)) {
+              continue;
+            }
+            text = await writeTraces(message, structured[at]!.message, (reference) =>
+              call('Lean.Widget.lazyTraceChildrenToInteractive', reference),
+            );
+            if (text !== null) {
+              // Two messages may share a place: each is used once, in order.
+              structured.splice(at, 1);
+            }
+          }
+          written.push(text);
+        }
+        return written;
+      });
+      if (isLatest() && texts.some((text) => text !== null)) {
+        const restored = published.map((diagnostic, index) => ({
+          ...diagnostic,
+          message: texts[index] ?? diagnostic.message,
+        }));
+        this.diagnosticsByUri.set(uri, restored);
+        this.emit('diagnostics', uri, restored);
+      }
+    } catch {
+      // The placeholder of Lean stays: the message is incomplete, not wrong.
+    }
+  }
+
+  /** Widgets Lean shows at a position: panels, and those of the messages on its line. */
+  public async getWidgets(
+    uri: string,
+    position: DocumentPosition,
+    signal?: AbortSignal,
+  ): Promise<LeanWidgetView[]> {
+    return this.withRpcRetry(uri, signal, async () => {
+      const sessionId = await this.connectRpc(uri, signal);
+      const call = (method: string, params: unknown) =>
+        this.sendRequest(
+          '$/lean/rpc/call',
+          { sessionId, method, params, textDocument: { uri }, position },
+          signal,
+        );
+      const [panels, messages] = await Promise.all([
+        call('Lean.Widget.getWidgets', position),
+        call('Lean.Widget.getInteractiveDiagnostics', {
+          lineRange: { start: position.line, end: position.line + 1 },
+        }),
+      ]);
+      return readLeanWidgets(panels, messages);
+    });
+  }
+
   /**
    * Structured tactic goals at a position (`Lean.Widget.getInteractiveGoals`).
    * Null means Lean has no tactic state there, which differs from "no goals".
@@ -444,22 +567,7 @@ export class LeanLspClient extends EventEmitter {
     signal?: AbortSignal,
   ): Promise<Goal[] | null> {
     const position = { line, character };
-    let rpcSessionId = this.rpcSessionByUri.get(uri);
-    if (!rpcSessionId) {
-      const conn = (await this.sendRequest(
-        '$/lean/rpc/connect',
-        { uri },
-        signal,
-      )) as LeanRpcConnectResult;
-      if (conn?.sessionId) {
-        rpcSessionId = conn.sessionId;
-        this.rpcSessionByUri.set(uri, rpcSessionId);
-        this.startRpcKeepAlive(uri, rpcSessionId);
-      }
-    }
-    if (!rpcSessionId) {
-      throw new Error('Lean RPC session is unavailable.');
-    }
+    const rpcSessionId = await this.connectRpc(uri, signal);
     const interactive = (await this.sendRequest(
       '$/lean/rpc/call',
       {
@@ -501,27 +609,15 @@ export class LeanLspClient extends EventEmitter {
     });
   }
 
-  /** Drops an RPC session Lean no longer accepts and retries once. */
   public async getInteractiveGoals(
     uri: string,
     line: number,
     character: number,
     signal?: AbortSignal,
   ): Promise<Goal[] | null> {
-    const sessionId = this.rpcSessionByUri.get(uri);
-    try {
-      return await this.queryInteractiveGoals(uri, line, character, signal);
-    } catch (err) {
-      if (signal?.aborted || this.closed || isClosedFileLspError(err)) {
-        throw err;
-      }
-      // Parallel queries may already have replaced the expired session.
-      if (sessionId && this.rpcSessionByUri.get(uri) === sessionId) {
-        this.stopRpcKeepAlive(uri);
-        this.rpcSessionByUri.delete(uri);
-      }
-      return this.queryInteractiveGoals(uri, line, character, signal);
-    }
+    return this.withRpcRetry(uri, signal, () =>
+      this.queryInteractiveGoals(uri, line, character, signal),
+    );
   }
 
   /** Lean's own tokenization of the document; null when the server has none. */
@@ -1323,6 +1419,9 @@ export class LeanLspClient extends EventEmitter {
         this.scheduleSettled(params.uri);
       }
       this.emit('diagnostics', params.uri, mapped);
+      if (mapped.some((diagnostic) => diagnostic.message.includes(TRACE_PLACEHOLDER))) {
+        void this.restoreTraces(params.uri, mapped);
+      }
       return;
     }
 

@@ -2,9 +2,11 @@ import type {
   Diagnostic,
   Document,
   DocumentDeclaration,
+  DocumentPosition,
   Explanation,
   LeanEnvironment,
   LeanSession,
+  LeanWidgetsResponse,
   Project,
   ProofSnapshot,
   ProofTimeline,
@@ -356,6 +358,20 @@ export class LeanBridgeClient {
     return this.request<ProofStateResponse>('/proof-state', {
       method: 'POST',
       body: JSON.stringify({ sessionId, relativePath, line, character }),
+    });
+  }
+
+  public async getLeanWidgets(
+    sessionId: string,
+    relativePath: string,
+    version: number,
+    position: DocumentPosition,
+    signal?: AbortSignal,
+  ): Promise<LeanWidgetsResponse> {
+    return this.request<LeanWidgetsResponse>('/widgets', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, relativePath, version, ...position }),
+      signal,
     });
   }
 

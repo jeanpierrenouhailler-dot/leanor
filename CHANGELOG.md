@@ -13,8 +13,11 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le proj
 - **Carte du projet et des fichiers** (`POST /api/bridge/proof-flow/project` et `/file`) : navigation Projet › Fichier › Élément, avec les imports lus par Lean, les modules introuvables et les liens entre déclarations.
 - **Étapes de la validation** : une bande au-dessus de la carte d'un théorème indique ce que Lean a confirmé, de la lecture des imports au noyau, avec ses messages. L'analyse des dépendances distingue une erreur de syntaxe des autres et fait revérifier la preuve par le noyau : une preuve qui l'avait contourné passe en « Erreur ». Un import introuvable est expliqué dans la page.
 - **Se repérer dans une carte** : recherche et filtres qui estompent le reste sans le retirer, mini-carte, et niveaux Découverte, Intermédiaire et Expert partagés avec l'espace de travail.
-- **Exporter et comparer** : export d'une carte en SVG, PNG ou JSON, préparé sur l'ordinateur, sans le chemin du dossier ; comparaison d'une déclaration avec ses versions précédentes de la session (verdict, énoncé, code, étapes, buts, dépendances), chaque version gardant le verdict de Lean.
+- **Exporter et comparer** : export d'une carte en SVG, PNG ou JSON, préparé sur l'ordinateur, sans le chemin du dossier ; comparaison d'une déclaration avec ses versions précédentes (verdict, énoncé, code, étapes, buts, dépendances), chaque version gardant le verdict de Lean.
 - **Explication d'un élément par l'IA** : dans l'Explorateur, l'assistant pédagogique explique une déclaration, un but, une étape, le verdict ou une constante utilisée, à partir des seules données de Lean de cet élément ; l'explication est marquée « Proposition d'IA » et ne change aucun statut.
+- **Historique conservé** : les versions d'une déclaration restent comparables après la fermeture de l'application (8 par élément, sur cet ordinateur), avec deux boutons pour les oublier.
+- **Explications de l'IA dans les exports** : jointes au choix en SVG, PNG et JSON, toujours séparées de ce que Lean rapporte.
+- **Widgets Lean** (`POST /api/bridge/widgets`) : l'espace de travail affiche le contenu HTML et SVG de `ProofWidgets4` (`#html`, `HtmlDisplay`) à la ligne du curseur, sans exécuter de JavaScript ; les autres widgets sont nommés. Voir `docs/specifications/LEAN_WIDGETS.md`.
 - **Reconnexion au bridge** : la perte de connexion est signalée et la reprise automatique ; le texte non enregistré est conservé et Lean n'est jamais relancé sans l'utilisateur.
 
 ### Corrigé

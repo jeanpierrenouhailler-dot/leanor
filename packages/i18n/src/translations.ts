@@ -219,6 +219,19 @@ export interface TranslationDictionary {
     recommendationTitle: string;
     recommendationBody: string;
   };
+  widgets: {
+    title: string;
+    intro: string;
+    component: string;
+    needsCode: string;
+    omissions: {
+      component: string;
+      'external-resource': string;
+      interaction: string;
+      'unknown-content': string;
+      'too-large': string;
+    };
+  };
   ai: {
     panelTitle: string;
     panelDescription: string;
@@ -644,6 +657,22 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       recommendationTitle: 'Recommandation retenue pour la phase 1',
       recommendationBody:
         'Utiliser $/lean/rpc/call (Lean.Widget.getInteractiveGoals) comme source structurée principale avec repli explicite sur $/lean/plainGoal, sans jamais parser le code Lean côté client pour deviner l’état des tactiques.',
+    },
+    widgets: {
+      title: 'Widgets Lean',
+      intro:
+        'Contenu produit par du code Lean à la position du curseur. L’application dessine ses données sans exécuter le JavaScript des bibliothèques. Ce n’est pas un verdict sur la preuve.',
+      component: 'Composant interactif non affiché',
+      needsCode:
+        'Ce widget a besoin de son propre JavaScript, que l’application n’exécute pas. Il s’affiche dans VS Code.',
+      omissions: {
+        component: 'Un composant interactif n’est pas affiché : il a besoin de son JavaScript.',
+        'external-resource': 'Une image ou un média n’est pas chargé.',
+        interaction: 'Les liens, boutons et actions sont inactifs.',
+        'unknown-content':
+          'Une partie du contenu ou de la mise en forme n’est pas prise en charge.',
+        'too-large': 'Widget trop grand : la fin n’est pas affichée.',
+      },
     },
     ai: {
       panelTitle: 'Assistant pédagogique (IA)',
@@ -1445,6 +1474,21 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       recommendationTitle: 'Phase 1 Recommendation',
       recommendationBody:
         'Adopt $/lean/rpc/call (Lean.Widget.getInteractiveGoals) as the primary structured source with explicit fallback to $/lean/plainGoal, never parsing Lean source code on the client to guess tactic states.',
+    },
+    widgets: {
+      title: 'Lean widgets',
+      intro:
+        'Content produced by Lean code at the cursor. The app draws its data without running the JavaScript of the libraries. It is not a verdict on the proof.',
+      component: 'Interactive component not shown',
+      needsCode:
+        'This widget needs its own JavaScript, which the app does not run. It is shown in VS Code.',
+      omissions: {
+        component: 'An interactive component is not shown: it needs its JavaScript.',
+        'external-resource': 'A picture or a media is not loaded.',
+        interaction: 'Links, buttons and actions are inactive.',
+        'unknown-content': 'A part of the content or of its styling is not supported.',
+        'too-large': 'Widget too large: its end is not shown.',
+      },
     },
     ai: {
       panelTitle: 'Pedagogical assistant (AI)',

@@ -7,3 +7,4 @@ export * from './attachDependencies';
 export * from './projectGraph';
 export * from './compareFlows';
 export * from './flowAiContext';
+export * from './leanWidgets';

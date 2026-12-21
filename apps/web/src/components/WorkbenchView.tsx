@@ -29,6 +29,7 @@ import {
   type DocumentRange,
   type EngineConnectionState,
   type Explanation,
+  type LeanWidgetView,
   type Project,
   type ProofSnapshot,
   type ProofTimeline,
@@ -46,6 +47,7 @@ import {
 } from '@lvl/ui';
 import { ProofFlowVisualizer, ProofStateView } from '@lvl/visualizations';
 import { AiAssistantCard } from './AiAssistantCard';
+import { LeanWidgetsCard } from './LeanWidgetsCard';
 import { DisclosureLevelSwitch } from './DisclosureLevelSwitch';
 import { ProjectDeleteModal, ProjectRenameModal } from './ProjectActionModal';
 import { VerificationBadge } from './VerificationBadge';
@@ -84,6 +86,8 @@ export interface WorkbenchViewProps {
   declarations?: DocumentDeclaration[];
   selectedDeclarationId?: string | null;
   proofSnapshot: ProofSnapshot | null;
+  /** Widgets of Lean at the cursor. */
+  leanWidgets?: LeanWidgetView[];
   proofTimeline: ProofTimeline | null;
   inspectedSubexpr?: SubexprPopupInfo | null;
   isInspectingSubexpr?: boolean;
@@ -139,6 +143,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   declarations = [],
   selectedDeclarationId = null,
   proofSnapshot,
+  leanWidgets = [],
   proofTimeline,
   inspectedSubexpr = null,
   isInspectingSubexpr = false,
@@ -991,6 +996,8 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                   t={t}
                 />
               )}
+
+              <LeanWidgetsCard widgets={leanWidgets} t={t} />
             </div>
           </section>
         </div>

@@ -432,7 +432,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <li>· $/lean/plainGoal (goals[], rendered)</li>
                     <li>· $/lean/plainTermGoal (goal, range)</li>
                     <li>· $/lean/rpc/connect + Lean.Widget.getInteractiveGoals</li>
-                    <li>· Lean.Widget.getWidgets (UserWidgets / ProofWidgets4)</li>
+                    <li>· Lean.Widget.getWidgets (HTML / SVG of ProofWidgets4)</li>
                   </ul>
                 </div>
                 <div className="space-y-1">
@@ -447,7 +447,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       · Interactive subexpression hover/popups require resolving Lean RPC InfoTree
                       references.
                     </li>
-                    <li>· ProofWidgets4 components rely on VS Code / InfoView React RPC shims.</li>
+                    <li>· ProofWidgets4 components that need their own JavaScript are not run.</li>
                     <li>
                       · Complete proof-step dependency DAGs require Phase 1 InfoTree / MetaM
                       inspection.

@@ -10,6 +10,7 @@ import {
   pngScale,
   sceneToPng,
   sceneToSvg,
+  type MapExplanation,
 } from './exportMap';
 import type { FlowLayout } from './layout';
 import { fill } from './presentation';
@@ -32,14 +33,18 @@ function download(blob: Blob, name: string) {
 export interface FlowExportProps {
   flow: ValidationFlow | ProjectGraph;
   layout: FlowLayout;
+  /** Explanations of the AI the reader may attach. */
+  explanations?: readonly MapExplanation[];
   t: FlowDictionary;
 }
 
 /** Saves the map as a file, on the reader's computer only. */
-export const FlowExport: React.FC<FlowExportProps> = ({ flow, layout, t }) => {
+export const FlowExport: React.FC<FlowExportProps> = ({ flow, layout, explanations = [], t }) => {
   const e = t.export;
   const [isOpen, setIsOpen] = useState(false);
   const [message, setMessage] = useState('');
+  const [withAi, setWithAi] = useState(true);
+  const attached = withAi ? explanations : [];
   const button = useRef<HTMLButtonElement>(null);
 
   const run = async (format: ExportFormat) => {
@@ -48,13 +53,13 @@ export const FlowExport: React.FC<FlowExportProps> = ({ flow, layout, t }) => {
     try {
       if (format === 'json') {
         download(
-          new Blob([mapToJson(flow, now.toISOString())], { type: 'application/json' }),
+          new Blob([mapToJson(flow, now.toISOString(), attached)], { type: 'application/json' }),
           name,
         );
         setMessage(fill(e.done, { name }));
         return;
       }
-      const scene = buildScene(flow, layout, t);
+      const scene = buildScene(flow, layout, t, attached);
       if (format === 'svg') {
         download(new Blob([sceneToSvg(scene)], { type: 'image/svg+xml' }), name);
         setMessage(fill(e.done, { name }));
@@ -97,6 +102,16 @@ export const FlowExport: React.FC<FlowExportProps> = ({ flow, layout, t }) => {
           aria-label={e.title}
           className="absolute left-0 top-full z-20 mt-1 w-72 max-w-[80vw] rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-2 shadow-lg"
         >
+          {explanations.length > 0 ? (
+            <label className="mb-1 flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 px-2 pb-2 pt-1 text-xs text-slate-800 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={withAi}
+                onChange={(event) => setWithAi(event.target.checked)}
+              />
+              {fill(e.withAi, { count: explanations.length })}
+            </label>
+          ) : null}
           {FORMATS.map((format) => (
             <button
               key={format}

@@ -36,9 +36,10 @@ import type { DependencyPhase } from '../useFlowDependencies';
 import type { ProjectGraphState } from '../useProjectGraph';
 import type { FlowTarget } from '../useValidationFlow';
 import { useDisclosureLevel } from '../useDisclosureLevel';
+import { clearVersions, loadVersions, mergeVersions, saveVersions } from '../versionHistory';
 import { DependencyBar } from './DependencyBar';
 import { DisclosureLevelSwitch } from './DisclosureLevelSwitch';
-import { FlowAiExplanation, type StoredFlowExplanation } from './FlowAiExplanation';
+import { FlowAiExplanation, isOutdated, type StoredFlowExplanation } from './FlowAiExplanation';
 import { GraphBar } from './GraphBar';
 import { SourcePanel } from './SourcePanel';
 
@@ -55,7 +56,7 @@ export interface ExplorerMapView {
   selection: FlowSelection | null;
   /** The dependency groups were folded once; the reader decides from then on. */
   groupsFolded?: boolean;
-  /** Versions of the declaration Lean finished with in this session. */
+  /** Versions of the declaration Lean finished with, kept ones included. */
   versions?: readonly ValidationFlow[];
   /** AI explanations of its elements, by node id. */
   explanations?: Readonly<Record<string, StoredFlowExplanation>>;
@@ -226,6 +227,46 @@ const TargetMap: React.FC<
   }
   const [saveViewport] = useState(() => (viewport: FlowViewport) => save({ viewport }));
   const [versions, setVersions] = useState(initial.versions ?? []);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [isKept, setIsKept] = useState(true);
+  useEffect(() => {
+    let isActive = true;
+    void loadVersions(viewKey).then((kept) => {
+      if (isActive) {
+        setVersions((session) => mergeVersions(kept, session));
+        setHistoryLoaded(true);
+      }
+    });
+    return () => {
+      isActive = false;
+    };
+  }, [viewKey]);
+  useEffect(() => {
+    // Not before reading what is kept, which this would replace.
+    if (historyLoaded && versions.length > 0) {
+      void saveVersions(viewKey, versions).then((saved) => {
+        if (mounted.current) {
+          setIsKept(saved);
+        }
+      });
+    }
+  }, [historyLoaded, versions, viewKey]);
+  const forget = (all: boolean) => {
+    void clearVersions(all ? null : viewKey).then((cleared) => {
+      if (!cleared && isKept) {
+        // Still stored: they stay on screen rather than seem forgotten.
+        return;
+      }
+      if (all) {
+        mapViews.forEach((view, key) => mapViews.set(key, { ...view, versions: undefined }));
+      }
+      save({ versions: [] });
+      if (mounted.current) {
+        // The displayed version is recorded again: it is the current one.
+        setVersions([]);
+      }
+    });
+  };
   const nextVersions = recordVersion(versions, flow);
   if (nextVersions !== versions) {
     setVersions(nextVersions);
@@ -338,12 +379,27 @@ const TargetMap: React.FC<
             />
           ) : null
         }
+        explanations={flow.nodes.flatMap((node) => {
+          const stored = explanations[node.id];
+          return stored
+            ? [
+                {
+                  nodeId: node.id,
+                  text: stored.explanation.body,
+                  model: stored.model,
+                  forEarlierVersion: isOutdated(stored, node),
+                },
+              ]
+            : [];
+        })}
         t={t.flow}
       />
       <VersionComparison
         versions={earlierVersions(versions, flow)}
         current={isCurrent && flow.elaboration === 'complete' ? flow : null}
         onSelectNode={(id) => select({ type: 'node', id })}
+        isKept={isKept}
+        onForget={forget}
         t={t.flow}
       />
       <SourcePanel

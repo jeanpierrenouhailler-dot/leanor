@@ -16,6 +16,10 @@ export interface VersionComparisonProps {
   current: ValidationFlow | null;
   /** Shows an element of the displayed version on the map. */
   onSelectNode: (id: string) => void;
+  /** False when the versions will not outlive the page. */
+  isKept: boolean;
+  /** Forgets the versions of this element, or of all of them. */
+  onForget: (all: boolean) => void;
   t: FlowDictionary;
 }
 
@@ -30,6 +34,8 @@ export const VersionComparison: React.FC<VersionComparisonProps> = ({
   versions,
   current,
   onSelectNode,
+  isKept,
+  onForget,
   t,
 }) => {
   const c = t.compare;
@@ -45,7 +51,12 @@ export const VersionComparison: React.FC<VersionComparisonProps> = ({
     return null;
   }
 
-  const time = (flow: ValidationFlow) => new Date(flow.capturedAt).toLocaleTimeString();
+  const time = (flow: ValidationFlow) => {
+    const date = new Date(flow.capturedAt);
+    return date.toDateString() === new Date().toDateString()
+      ? date.toLocaleTimeString()
+      : date.toLocaleString();
+  };
   const statusWord = (status: FlowStatus | null) => (status ? t.statuses[status] : '—');
   const list = (title: string, changes: FlowChanges | null) => (
     <div>
@@ -121,6 +132,19 @@ export const VersionComparison: React.FC<VersionComparisonProps> = ({
           className="space-y-3 border-t border-slate-200 dark:border-slate-800 px-4 py-3 text-xs leading-relaxed text-slate-700 dark:text-slate-300"
         >
           <p>{c.intro}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{isKept ? c.kept : c.notKept}</span>
+            {[false, true].map((all) => (
+              <button
+                key={String(all)}
+                type="button"
+                onClick={() => onForget(all)}
+                className="underline underline-offset-2 cursor-pointer hover:text-red-700 dark:hover:text-red-300 focus-visible:outline-2 focus-visible:outline-blue-600"
+              >
+                {all ? c.forgetAll : c.forget}
+              </button>
+            ))}
+          </div>
           <label className="block font-medium">
             {c.choose}
             <select
