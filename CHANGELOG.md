@@ -1,7 +1,13 @@
 # Changelog
 
 Toutes les évolutions notables de Lean Visual Lab sont documentées ici.
-Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le projet n'a pas encore de versionnement sémantique publié ni de fichier `LICENSE` (décision du mainteneur requise avant publication, voir `docs/RELEASE_READINESS.md`).
+Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les versions suivent le versionnement sémantique depuis la 0.1.0, publiées comme releases GitHub avec leur paquet Debian. Licence : MIT (`LICENSE`).
+
+## [Non publié]
+
+### Documentation
+
+- README et CONTEXT mis à jour pour la version 0.2.0 : installation du paquet Debian, construction du `.deb` sans réseau, et liste de ce qui reste à faire.
 
 ## [0.2.0] — 2026-12-21 — Explorateur de validation
 

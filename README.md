@@ -1,4 +1,4 @@
-# Lean Visual Lab — Phase 3 terminée
+# Lean Visual Lab — version 0.2.0
 
 Application publique d'exploration et de visualisation pédagogique des preuves formelles produites par **Lean 4**.
 
@@ -10,7 +10,10 @@ Application publique d'exploration et de visualisation pédagogique des preuves 
 - **Phase 1 — Visualisation interactive & Workspace Trust** ✅ : `ProofFlowVisualizer` (chronologie de tactiques jouable), cycle RPC complet (`connect`/`keepAlive`/`release`), suivi `fileProgress`, workspace trust (lecture seule par défaut, approbation explicite des projets externes).
 - **Phase 2 — Arbres de preuve & inspection de sous-expressions** ✅ : symboles de document via `textDocument/documentSymbol`, inspection de sous-expressions via Lean RPC (`infoToInteractive`) avec repli `hover`, diffs de contexte par étape, graphe d'arbre de preuve ramifié (`ProofTreeGraph`), onboarding intégré avec mode démo automatique.
 - **Phase 3 — Dépendances réelles & arbre de buts `mvarId`** ✅ : résolution réelle des dépendances Lean (`textDocument/definition` + `hover`, classées `lean-lsp` sans invention, signatures dépliables, étapes référençantes), théorème ramifié réel dans le projet démo (`and_intro_demo`), arbre de buts par `mvarId`/case (`ProofGoalBranch`), sélection d'une branche synchronisée avec la chronologie et l'éditeur, bannière « but fermé », état « non résolu » explicite en cas d'échec LSP.
-- **Phase 4 / Post-Phase 3 livrés** : assistant pédagogique IA OpenRouter (`:free` uniquement, facultatif), bibliothèque Mathlib à la demande, parcours guidé (`GuidedWorkflow`), exemples progressifs (`ProgressiveExamples.lean`), niveaux d'affichage progressif, et durcissement complet de l'audit (sécurité, versionnage LSP, accessibilité). Le contenu HTML et SVG des widgets `ProofWidgets4` est affiché ; ceux qui ont besoin de leur JavaScript ne le sont pas.
+- **Après la phase 3** : assistant pédagogique IA OpenRouter (`:free` uniquement, facultatif), bibliothèque Mathlib à la demande, parcours guidé (`GuidedWorkflow`), exemples progressifs (`ProgressiveExamples.lean`), niveaux d'affichage progressif, et durcissement complet de l'audit (sécurité, versionnage LSP, accessibilité).
+- **Explorateur de validation (version 0.2.0, 21 décembre 2026)** ✅ : carte de ce que Lean a observé pour un théorème, un fichier ou le projet, avec dépendances, axiomes, étapes de la validation, exports, comparaison de versions conservées après la fermeture, explications de l'IA et widgets `ProofWidgets4` (HTML et SVG seulement).
+
+Dernière version : [v0.2.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), paquet Debian/Ubuntu (amd64). Ce qui reste à faire est listé dans `CONTEXT.md`.
 
 Voir `docs/specifications/PHASE_{0..3}.md` pour les spécifications détaillées, `docs/reports/` pour les comptes rendus d'audit et de validation locale, ainsi que `CONTRIBUTING.md`, `SECURITY.md` et `docs/RELEASE_READINESS.md`.
 
@@ -22,12 +25,13 @@ Voir `docs/specifications/PHASE_{0..3}.md` pour les spécifications détaillées
 - **Inspection de sous-expressions** : type, forme explicite et documentation renvoyés par Lean RPC / hover au survol d'un terme.
 - **Contour de document autoritatif** : théorèmes et définitions listés via `documentSymbol`, jamais devinés côté client.
 - **Explorateur de validation** : carte interactive d'un théorème (buts, tactiques, branches, verdict), construite uniquement à partir des réponses de Lean, avec la provenance de chaque relation, analyse à la demande de ses dépendances et axiomes, étapes de sa validation jusqu'au noyau, cartes du projet et de ses fichiers, recherche, filtres et mini-carte, exports SVG, PNG et JSON, comparaison avec les versions précédentes, explication d'un élément par l'IA, toujours marquée comme proposition ([spécification](docs/specifications/VALIDATION_FLOW_MAP.md)).
+- **Widgets Lean** : dans l'espace de travail, le contenu HTML et SVG de `ProofWidgets4` (`#html`, `HtmlDisplay`, panneaux de preuve) s'affiche à la ligne du curseur, sans exécuter de JavaScript ([spécification](docs/specifications/LEAN_WIDGETS.md)).
 - **Parcours guidé & verdict visuel** : panneau d'aide contextuelle en 6 étapes (déplaçable, surbrillance en direct, retour en arrière), badge de verdict vert/rouge dans la barre d'éditeur, distinction claire des fichiers de configuration (`lakefile.toml`, `lean-toolchain`…) non exécutables et garde-fou de 3 min sur l'attente LSP.
 - **Bibliothèque Mathlib** : catalogue curaté de théorèmes réels par domaine, création à la demande d'un projet isolé `mathlib-demo` dans `LEAN_WORKSPACE_ROOT` et rapatriement vérifié par Lean + Mathlib dans l'éditeur.
 - **Documentation & infobulles bilingues** : page Documentation intégrée (Glossaire de 24 termes + Encyclopédie Lean en 6 chapitres) et infobulles pédagogiques sur chaque contrôle, ainsi qu'une visite guidée avec mode démo automatique (réouvrable via le bouton boussole).
 - **Gestion dynamique des projets** : liste filtrable de tous les projets de `LEAN_WORKSPACE_ROOT`, enregistrement du fichier courant (projets utilisateur approuvés), renommage et suppression avec confirmations, et repli de détection directe sur `~/.elan/toolchains/*/bin`.
 - **Ouverture non destructive** : le projet de démonstration est protégé (`trusted-demo`) et les projets Lean externes sont ouverts en lecture seule avec approbation de confiance explicite (modale) avant toute session ou écriture.
-- **Application Desktop Tauri 2** : installateurs Linux (DEB, RPM, AppImage, pacman) embarquant le bridge bundle et le projet de démonstration.
+- **Application Desktop Tauri 2** : paquet Debian/Ubuntu publié avec chaque version, embarquant le bridge bundle et le projet de démonstration ; Tauri sait aussi produire RPM, AppImage et pacman.
 
 ## Prérequis
 
@@ -81,6 +85,16 @@ npm run build
 npm run build:bridge   # bundle autonome du bridge : dist-bridge/lean-bridge.cjs
 ```
 
+## Installer l'application de bureau (Debian/Ubuntu)
+
+Téléchargez `Lean.Visual.Lab_0.2.0_amd64.deb` depuis la [page de la version](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), puis :
+
+```bash
+sudo apt install ./Lean.Visual.Lab_0.2.0_amd64.deb
+```
+
+Le paquet remplace une version 0.1.x. L'application se lance depuis le menu ou avec `lean-visual-lab-desktop`. Elle a besoin de Node.js pour son service et de Lean 4 (elan) pour vérifier les preuves. Les projets Mathlib sont créés dans `~/.local/share/LeanVisualLab/workspace`.
+
 ## Lancement Desktop (Tauri 2)
 
 Depuis un environnement disposant de Rust (`rustc`, `cargo`) et des bibliothèques WebView du système (voir `apps/desktop/README.md`) :
@@ -90,7 +104,13 @@ npm --workspace=@lvl/desktop run dev     # développement
 npm --prefix apps/desktop run build      # installateurs (bundle Tauri activé)
 ```
 
-En mode packagé, le shell Tauri lance `node <resource_dir>/lean-bridge.cjs` (bridge bundle embarqué + ressources `phase0-demo`) ; en mode dépôt, il utilise `node --import tsx`.
+En mode packagé, le shell Tauri lance `node <resource_dir>/lean-bridge.cjs` (bridge bundle embarqué + ressources `phase0-demo`), même sur un ordinateur qui contient aussi le dépôt ; `LEAN_VISUAL_LAB_ROOT` permet de lui faire utiliser les sources. Une compilation de développement utilise les sources du dépôt avec `node --import tsx`.
+
+Pour ne produire que le paquet Debian, sans réseau :
+
+```bash
+cd apps/desktop && node ../../node_modules/.bun/@tauri-apps+cli@2.13.1/node_modules/@tauri-apps/cli/tauri.js build --bundles deb -- --offline --locked
+```
 
 ## Configurer et tester le projet Lean de démonstration
 
@@ -125,9 +145,11 @@ Note : `tests/integration` exécute des tests contre un vrai serveur LSP `lean -
 
 - L'assistant pédagogique OpenRouter (modèles gratuits `:free`) explique uniquement le contexte réel Lean 4 sans jamais vérifier de preuve.
 - Le scan récursif de `LEAN_WORKSPACE_ROOT` explore jusqu'à 4 niveaux de sous-dossiers (en ignorant `.lake`, `.git`, `node_modules`, `build` et `target`).
-- Widgets `ProofWidgets4` : le contenu HTML et SVG (`#html`, `HtmlDisplay`) est affiché dans l'espace de travail ; les widgets qui ont besoin de leur JavaScript sont seulement nommés (`docs/specifications/LEAN_WIDGETS.md`).
+- Widgets `ProofWidgets4` : le contenu HTML et SVG (`#html`, `HtmlDisplay`) est affiché dans l'espace de travail ; les widgets qui ont besoin de leur JavaScript (`InteractiveExpr`, `PenroseDiagram`…) sont seulement nommés, et le Markdown reste brut (`docs/specifications/LEAN_WIDGETS.md`).
+- L'historique des versions est lié au chemin du projet ; les explications de l'IA ne durent que le temps de la session.
+- Pas de paquet Windows ni macOS pour la version 0.2.0 (la 0.1.3 Windows est expérimentale).
 - La compilation Desktop Tauri requiert un environnement équipé de Rust et des SDK natifs Linux/Windows/macOS.
-- Aucun fichier `LICENSE` n'est encore présent à la racine : le choix de licence reste une décision bloquante du mainteneur avant publication publique (`docs/RELEASE_READINESS.md`).
+- Licence : MIT (`LICENSE`).
 
 ## Dépannage
 
