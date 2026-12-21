@@ -3,7 +3,7 @@
 Toutes les évolutions notables de Lean Visual Lab sont documentées ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le projet n'a pas encore de versionnement sémantique publié ni de fichier `LICENSE` (décision du mainteneur requise avant publication, voir `docs/RELEASE_READINESS.md`).
 
-## [Non publié] — Explorateur de validation
+## [0.2.0] — 2026-12-21 — Explorateur de validation
 
 ### Ajouté
 
@@ -23,6 +23,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le proj
 ### Corrigé
 
 - **Version de Lean affichée** : la barre du haut montre la version que la session utilise vraiment, ou celle que le projet demande avant la connexion, au lieu de la version par défaut de l'ordinateur.
+- **Service de l'application installée** (`apps/desktop/src-tauri/src/lib.rs`) : elle utilise toujours celui de son paquet, même sur un ordinateur qui contient aussi le dépôt. `LEAN_VISUAL_LAB_ROOT` permet encore de choisir les sources.
 - **Encadré « Exemple statique »** : il ne demande plus de connecter Lean quand Lean est déjà connecté.
 - **Exports dans l'application de bureau** : la fenêtre déclare un gestionnaire de téléchargement, sans lequel macOS annule l'enregistrement ; seuls les fichiers fabriqués par la page sont acceptés.
 - **Réglages de l'IA bloqués par un catalogue lent** : les délais d'OpenRouter couvrent maintenant toute la réponse, et pas seulement ses en-têtes.

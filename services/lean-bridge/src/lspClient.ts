@@ -218,7 +218,7 @@ export class LeanLspClient extends EventEmitter {
       processId: process.pid,
       clientInfo: {
         name: 'Lean Visual Lab',
-        version: '0.1.3',
+        version: '0.2.0',
       },
       rootUri,
       workspaceFolders: [{ uri: rootUri, name: 'workspace' }],
