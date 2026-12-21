@@ -58,14 +58,16 @@ fn find_project_root_from(start: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-fn resolve_project_root() -> Option<PathBuf> {
-    if let Some(explicit) = std::env::var_os("LEAN_VISUAL_LAB_ROOT") {
-        let candidate = PathBuf::from(explicit);
-        if candidate.join(BRIDGE_RELATIVE_ENTRY).is_file() {
-            return Some(candidate);
-        }
-    }
+/// Repository chosen by the user, for the installed application as well.
+fn explicit_project_root() -> Option<PathBuf> {
+    let candidate = PathBuf::from(std::env::var_os("LEAN_VISUAL_LAB_ROOT")?);
+    candidate
+        .join(BRIDGE_RELATIVE_ENTRY)
+        .is_file()
+        .then_some(candidate)
+}
 
+fn find_project_root() -> Option<PathBuf> {
     if let Ok(cwd) = std::env::current_dir() {
         if let Some(root) = find_project_root_from(&cwd) {
             return Some(root);
@@ -200,15 +202,23 @@ fn spawn_local_bridge(port: u16, resource_dir: Option<&Path>) -> Option<Child> {
     if let Some(dir) = &user_workspace {
         let _ = std::fs::create_dir_all(dir);
     }
-    let mut cmd = match resolve_project_root() {
-        Some(root) => repository_bridge_command(port, &root, user_workspace.as_deref()),
-        None => packaged_bridge_command(
-            port,
-            &without_verbatim_prefix(resource_dir?),
-            user_workspace.as_deref(),
-        )?,
+    let user_workspace = user_workspace.as_deref();
+    let repository = |root: PathBuf| repository_bridge_command(port, &root, user_workspace);
+    let packaged = || {
+        let resource_dir = without_verbatim_prefix(resource_dir?);
+        packaged_bridge_command(port, &resource_dir, user_workspace)
     };
-    cmd.spawn().ok()
+    let cmd = explicit_project_root().map(repository);
+    // An installed application runs the bridge it was released with, even on a
+    // machine that also holds the repository. Development builds run the sources.
+    let cmd = if cfg!(debug_assertions) {
+        cmd.or_else(|| find_project_root().map(repository))
+            .or_else(packaged)
+    } else {
+        cmd.or_else(packaged)
+            .or_else(|| find_project_root().map(repository))
+    };
+    cmd?.spawn().ok()
 }
 
 /// Close the bridge's standard input, which asks it to end its Lean processes and
