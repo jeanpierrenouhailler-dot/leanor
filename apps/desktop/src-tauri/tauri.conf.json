@@ -12,6 +12,8 @@
   "app": {
     "windows": [
       {
+        "label": "main",
+        "create": false,
         "title": "Lean Visual Lab",
         "width": 1360,
         "height": 860,

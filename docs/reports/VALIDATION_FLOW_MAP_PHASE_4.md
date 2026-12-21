@@ -58,10 +58,11 @@ Date : 20 décembre 2026. Phase livrée en trois lots, validés un par un ; **ph
 - La recherche et les filtres sont remis à zéro en changeant de carte ou de page.
 - La mini-carte n'est pas accessible au clavier, qui atteint déjà chaque élément par les flèches ; elle est masquée sous 480 px.
 - Fluidité non mesurée sur une carte de plusieurs centaines d'éléments.
-- **Téléchargement dans l'application de bureau non vérifié** : l'export utilise un lien de téléchargement du navigateur. L'application Tauri ne déclare aucun traitement des téléchargements ; selon le moteur web du système (WebKitGTK, WKWebView, WebView2), le fichier peut ne pas être enregistré. À essayer sur chaque système ; sinon, passer par la boîte « Enregistrer sous » de Tauri.
+- **Téléchargement dans l'application de bureau** (vérifié le 21 décembre 2026) : sous Linux, SVG, PNG et JSON sont enregistrés dans le dossier Téléchargements depuis la vraie fenêtre. Sous macOS, le code du moteur (`wry` 0.58.2) montre qu'un téléchargement est annulé si la fenêtre ne déclare pas de gestionnaire, alors que l'Explorateur affichait « Fichier préparé ». La fenêtre en déclare désormais un, limité aux fichiers fabriqués par la page (`blob:`). **Le correctif n'a pas été essayé sur macOS ni Windows.**
 - L'historique des versions est perdu en fermant l'application ; il n'est pas écrit sur le disque.
 - Les dates de l'image suivent la langue du système, pas celle de l'application (comme ailleurs dans l'application).
 - **Aucune explication réelle n'a été demandée à OpenRouter pendant ces tests** : le parcours utilise un remplaçant local, sans clé. La qualité des explications des modèles gratuits n'est donc pas évaluée ici ; l'envoi réel suit le même chemin que l'assistant de l'espace de travail.
 - Les explications ne sont gardées que pour la session ; elles ne sont pas exportées avec la carte.
 - Pas d'explication pour une relation, un fichier, un module ou la carte du projet : ces éléments n'ont pas de données de Lean à expliquer au-delà de ce que la carte affiche.
-- Windows, macOS et la fenêtre desktop n'ont pas été essayés.
+- Windows et macOS n'ont pas été essayés. Dans la fenêtre desktop (Linux), seuls l'ouverture du projet, la connexion à Lean, la carte du projet et ses exports l'ont été.
+- **CI GitHub** : les jobs ne démarrent pas (paiement du compte refusé ou limite de dépenses atteinte). Les commits n'ont donc été vérifiés que localement, sous Linux.

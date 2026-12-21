@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{Manager, RunEvent};
+use tauri::webview::{DownloadEvent, WebviewWindowBuilder};
+use tauri::{Manager, RunEvent, Url};
 
 struct BridgeProcessState {
     child: Mutex<Option<Child>>,
@@ -225,6 +226,36 @@ fn stop_bridge(mut child: Child, timeout: Duration) {
     let _ = child.wait();
 }
 
+/// Only files the page made itself, such as an exported map, may be saved.
+fn is_page_export(url: &Url) -> bool {
+    url.scheme() == "blob"
+}
+
+/// Open the window described in `tauri.conf.json`. It is created here rather than
+/// by Tauri because macOS cancels every download of a window without this handler.
+fn open_main_window(app: &tauri::App) -> tauri::Result<()> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .first()
+        .ok_or(tauri::Error::WindowNotFound)?;
+    WebviewWindowBuilder::from_config(app, config)?
+        .on_download(|_webview, event| match event {
+            // The destination is already a free name in the downloads folder.
+            DownloadEvent::Requested { url, .. } => is_page_export(&url),
+            DownloadEvent::Finished { success, .. } => {
+                if !success {
+                    eprintln!("An export could not be saved.");
+                }
+                true
+            }
+            _ => true,
+        })
+        .build()?;
+    Ok(())
+}
+
 pub fn run() {
     let bridge_port: u16 = 43120;
 
@@ -239,6 +270,7 @@ pub fn run() {
             if let Ok(mut guard) = state.child.lock() {
                 *guard = spawn_local_bridge(bridge_port, resource_dir.as_deref());
             }
+            open_main_window(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![get_bridge_status])
@@ -260,6 +292,16 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saves_only_files_made_by_the_page() {
+        let allowed = |url: &str| is_page_export(&Url::parse(url).unwrap());
+        assert!(allowed("blob:tauri://localhost/0b0c1a5e"));
+        assert!(allowed("blob:http://tauri.localhost/0b0c1a5e"));
+        assert!(!allowed("https://example.org/setup.exe"));
+        assert!(!allowed("data:text/plain,x"));
+        assert!(!allowed("file:///etc/passwd"));
+    }
 
     #[test]
     fn strips_verbatim_prefix_only_from_drive_paths() {

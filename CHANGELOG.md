@@ -19,6 +19,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; le proj
 
 ### Corrigé
 
+- **Exports dans l'application de bureau** : la fenêtre déclare un gestionnaire de téléchargement, sans lequel macOS annule l'enregistrement ; seuls les fichiers fabriqués par la page sont acceptés.
 - **Réglages de l'IA bloqués par un catalogue lent** : les délais d'OpenRouter couvrent maintenant toute la réponse, et pas seulement ses en-têtes.
 - **Nature des déclarations** : les fonctions et définitions ne sont plus présentées comme des théorèmes ; leur nature vient des jetons sémantiques de Lean.
 - **Récupération `-32801`** : un texte dépassé n'est plus renvoyé à Lean quand le document a changé pendant une requête.
