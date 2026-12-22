@@ -99,6 +99,8 @@ describe('AI assistant UI (OpenRouter free models)', () => {
         onChangeLocale={() => {}}
         theme="light"
         onChangeTheme={() => {}}
+        guidedWorkflowVisible={false}
+        onChangeGuidedWorkflowVisible={() => {}}
         bridgeEndpoint="/api/bridge"
         aiStatus={aiStatus}
         onSaveAiConfig={onSave}
@@ -150,6 +152,8 @@ describe('AI assistant UI (OpenRouter free models)', () => {
         onChangeLocale={() => {}}
         theme="light"
         onChangeTheme={() => {}}
+        guidedWorkflowVisible={false}
+        onChangeGuidedWorkflowVisible={() => {}}
         bridgeEndpoint="/api/bridge"
         aiStatus={null}
         onSaveAiConfig={async () => {}}

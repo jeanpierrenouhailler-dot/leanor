@@ -227,3 +227,54 @@ export const mathlibCatalog: MathlibCatalogDomain[] = [
     ],
   },
 ];
+
+/** Path, inside the mathlib-demo project, of the ready-to-use catalog file. */
+export const MATHLIB_CATALOG_FILE = 'MathlibDemo/Catalogue.lean';
+
+/** Lean name of the theorem that illustrates a catalog entry. */
+export function catalogTheoremName(entry: MathlibCatalogEntry): string {
+  return `exemple_${entry.id.replace(/\./g, '_')}`;
+}
+
+/**
+ * Builds the Lean file that gathers every catalog entry. Each `example` of the
+ * catalog becomes a named theorem so that the workbench, the proof timeline and
+ * the validation explorer can select it; Lean 4 alone decides whether it holds.
+ */
+export function buildMathlibCatalogFile(catalog: MathlibCatalogDomain[] = mathlibCatalog): string {
+  const out: string[] = [
+    'import Mathlib',
+    '',
+    '/-!',
+    '# Catalogue Mathlib — exemples prêts à l’emploi / ready-to-use examples',
+    '',
+    'FR : les théorèmes de la page « Bibliothèque », rassemblés dans un seul fichier.',
+    'Chaque `#check` affiche l’énoncé exact donné par Mathlib ; chaque théorème',
+    '`exemple_…` est une utilisation concrète, vérifiée par Lean 4.',
+    'Ce fichier vous appartient : modifiez-le librement.',
+    '',
+    'EN: the theorems of the "Library" page, gathered in one file.',
+    'Each `#check` shows the exact statement given by Mathlib;',
+    'each `exemple_…` theorem is a concrete use, checked by Lean 4.',
+    'This file is yours: edit it freely.',
+    '-/',
+    '',
+    'namespace MathlibDemo.Catalogue',
+  ];
+  for (const domain of catalog) {
+    out.push('', `/-! ## ${domain.label.fr} / ${domain.label.en} -/`);
+    for (const entry of domain.entries) {
+      const theorem = entry.example.replace(/^example\b/, `theorem ${catalogTheoremName(entry)}`);
+      out.push(
+        '',
+        `-- ${entry.id}`,
+        `-- FR : ${entry.description.fr}`,
+        `-- EN: ${entry.description.en}`,
+        `#check @${entry.id}`,
+        theorem,
+      );
+    }
+  }
+  out.push('', 'end MathlibDemo.Catalogue', '');
+  return out.join('\n');
+}

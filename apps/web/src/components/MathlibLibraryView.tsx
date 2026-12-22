@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { BookMarked, ChevronDown, Download, Library, Loader2, X } from 'lucide-react';
+import { BookMarked, ChevronDown, Download, FileCode2, Library, Loader2, X } from 'lucide-react';
 import type { TranslationDictionary } from '@lvl/i18n';
 import { Button, InfoTip, StatusLabel } from '@lvl/ui';
 import type { MathlibStatusResponse } from '../bridgeClient';
-import { mathlibCatalog, type MathlibCatalogEntry } from '../mathlibCatalog';
+import { mathlibCatalog, type MathlibCatalogEntry } from '@lvl/proof-model';
 
 export interface MathlibLibraryViewProps {
   status: MathlibStatusResponse | null;
@@ -11,6 +11,8 @@ export interface MathlibLibraryViewProps {
   onInstall: () => void;
   onCancel?: () => void;
   onImport: (entry: MathlibCatalogEntry) => void;
+  /** Opens the ready-to-use catalog file of the mathlib-demo project. */
+  onOpenCatalog?: () => void;
   t: TranslationDictionary;
   locale: 'fr' | 'en';
 }
@@ -26,6 +28,7 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
   onInstall,
   onCancel,
   onImport,
+  onOpenCatalog,
   t,
   locale,
 }) => {
@@ -158,6 +161,22 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
           {t.library.catalogProvenanceNote}
         </p>
       </div>
+
+      {ready && status?.catalogFile && onOpenCatalog ? (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/60 dark:bg-blue-950/40 px-4 py-3">
+          <p className="text-sm text-slate-700 dark:text-slate-200">
+            {t.library.catalogFileNote}{' '}
+            <code className="font-mono text-xs">{status.catalogFile}</code>
+          </p>
+          <span className="inline-flex items-center gap-1">
+            <Button variant="primary" size="sm" onClick={onOpenCatalog}>
+              <FileCode2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t.library.openCatalogButton}</span>
+            </Button>
+            <InfoTip text={t.tooltips.libOpenCatalog} />
+          </span>
+        </section>
+      ) : null}
 
       <section className="space-y-2.5">
         {mathlibCatalog.map((domain) => {

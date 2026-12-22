@@ -2,6 +2,7 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { MATHLIB_CATALOG_FILE, buildMathlibCatalogFile } from '@lvl/proof-model';
 
 export type MathlibSetupState = 'not_created' | 'ready' | 'incompatible_toolchain' | 'error';
 
@@ -20,6 +21,8 @@ export interface MathlibStatus {
   /** Current step label of the running job, null when idle. */
   step: string | null;
   lastError: string | null;
+  /** Project-relative path of the ready-to-use catalog file, null when absent. */
+  catalogFile: string | null;
 }
 
 export interface MathlibManagerOptions {
@@ -181,6 +184,14 @@ export class MathlibProjectManager {
     } else if (this.lastError !== null) {
       state = /toolchain|elan/i.test(this.lastError) ? 'incompatible_toolchain' : 'error';
     }
+    // A project prepared before the catalog file existed gets it once, here.
+    if (state === 'ready' && !this.busy && projectPath !== null) {
+      this.ensureCatalogFile(projectPath);
+    }
+    const catalogFile =
+      projectPath !== null && fs.existsSync(path.join(projectPath, MATHLIB_CATALOG_FILE))
+        ? MATHLIB_CATALOG_FILE
+        : null;
     return {
       workspaceRoot: this.workspaceRoot,
       projectPath,
@@ -192,7 +203,27 @@ export class MathlibProjectManager {
       busy: this.busy,
       step: this.step,
       lastError: this.lastError,
+      catalogFile,
     };
+  }
+
+  /**
+   * Writes the catalog file of ready-to-use Mathlib examples when it is
+   * missing. An existing file is never overwritten: it belongs to the user.
+   */
+  private ensureCatalogFile(projectPath: string): void {
+    const target = path.join(projectPath, MATHLIB_CATALOG_FILE);
+    if (fs.existsSync(target)) {
+      return;
+    }
+    try {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, buildMathlibCatalogFile(), { encoding: 'utf8', flag: 'wx' });
+      this.log('info', `Mathlib catalog examples written to ${target}`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.log('warn', `Could not write the Mathlib catalog examples: ${message}`);
+    }
   }
 
   async startSetup(): Promise<void> {
@@ -274,6 +305,7 @@ export class MathlibProjectManager {
     fs.mkdirSync(projectPath, { recursive: true });
     fs.writeFileSync(path.join(projectPath, 'lakefile.toml'), LAKEFILE_TEMPLATE, 'utf8');
     fs.writeFileSync(path.join(projectPath, 'MathlibDemo.lean'), DEMO_FILE_TEMPLATE, 'utf8');
+    this.ensureCatalogFile(projectPath);
 
     this.step = 'Récupération de la toolchain Mathlib / Fetching Mathlib toolchain';
     const toolchain = await fetchMathlibToolchain();

@@ -5,6 +5,14 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ## [Non publié]
 
+### Ajouté
+
+- **Exemples Mathlib prêts à l'emploi** : le projet `mathlib-demo` contient désormais `MathlibDemo/Catalogue.lean`, qui rassemble les 18 théorèmes de la Bibliothèque. Pour chacun : le `#check` de l'énoncé Mathlib et un théorème nommé `exemple_…` qui l'utilise (visible dans les déclarations, la chronologie et l'Explorateur). Le fichier est écrit à la préparation de Mathlib, ou une seule fois pour un projet déjà prêt s'il manque ; un fichier existant n'est jamais écrasé. La page Bibliothèque propose un bouton « Ouvrir les exemples ». Les 18 théorèmes ont été vérifiés par Lean 4.37.0-rc2 avec Mathlib, sans erreur ni avertissement.
+
+### Modifié
+
+- **Parcours guidé masqué par défaut** : le panneau « Parcours guidé » n'apparaît plus au lancement. Un nouveau réglage « Parcours guidé : Affiché / Masqué » dans Paramètres (sous « Apparence ») permet de l'afficher ou de le masquer ; le choix est mémorisé dans le navigateur (`lvl.guidedWorkflow.visible`). La visite guidée (boussole) n'est pas concernée.
+
 ### Documentation
 
 - README et CONTEXT mis à jour pour la version 0.2.0 : installation du paquet Debian, construction du `.deb` sans réseau, et liste de ce qui reste à faire.

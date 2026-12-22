@@ -42,7 +42,7 @@ import {
   type ExplorerSyncState,
 } from './components/ExplorerView';
 import { MathlibLibraryView } from './components/MathlibLibraryView';
-import { type MathlibCatalogEntry } from './mathlibCatalog';
+import { type MathlibCatalogEntry } from '@lvl/proof-model';
 import { useFlowDependencies } from './useFlowDependencies';
 import { useLeanWidgets } from './useLeanWidgets';
 import { useProjectGraph } from './useProjectGraph';
@@ -55,6 +55,8 @@ import { WorkspaceTrustModal } from './components/WorkspaceTrustModal';
 
 const STORAGE_LOCALE_KEY = 'lvl.locale';
 const STORAGE_THEME_KEY = 'lvl.theme';
+/** Stores '1' when the user chose to show the guided workflow panel. */
+export const STORAGE_GUIDED_WORKFLOW_KEY = 'lvl.guidedWorkflow.visible';
 export const VERIFICATION_INACTIVITY_MS = 3 * 60 * 1000;
 export const VERIFICATION_MAX_TOTAL_MS = 10 * 60 * 1000;
 /** Typing pause before the explorer sends an edit to Lean. */
@@ -196,6 +198,23 @@ export function App() {
     }
   });
 
+  // The guided workflow panel is hidden unless the user turned it on in the settings.
+  const [guidedWorkflowVisible, setGuidedWorkflowVisible] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(STORAGE_GUIDED_WORKFLOW_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_GUIDED_WORKFLOW_KEY, guidedWorkflowVisible ? '1' : '0');
+    } catch {
+      // Ignore storage error
+    }
+  }, [guidedWorkflowVisible]);
+
   const [activePage, setActivePage] = useState<ActivePage>('welcome');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(() => {
@@ -255,6 +274,8 @@ export function App() {
   const [pendingMathlibImport, setPendingMathlibImport] = useState<MathlibCatalogEntry | null>(
     null,
   );
+  // Project-relative file to open once the mathlib-demo project is inspected.
+  const [pendingMathlibFile, setPendingMathlibFile] = useState<string | null>(null);
   const [verification, setVerification] = useState<VerificationResult | null>(null);
   const [logs, setLogs] = useState<BridgeLogRecord[]>([]);
 
@@ -1497,6 +1518,34 @@ export function App() {
     ],
   );
 
+  const handleOpenMathlibCatalog = useCallback(async () => {
+    const file = mathlibStatus?.catalogFile;
+    if (mathlibStatus?.state !== 'ready' || !mathlibStatus.projectPath || !file) {
+      return;
+    }
+    setActivePage('workbench');
+    if (project?.rootPath !== mathlibStatus.projectPath) {
+      setPendingMathlibFile(file);
+      await handleInspectExternalProject(mathlibStatus.projectPath);
+    } else {
+      await selectFile(project, file, session);
+    }
+  }, [handleInspectExternalProject, mathlibStatus, project, selectFile, session]);
+
+  // Opens the catalog file once the mathlib-demo project has been inspected.
+  useEffect(() => {
+    if (!pendingMathlibFile || !activeDocument || !project || !mathlibStatus) {
+      return;
+    }
+    if (project.rootPath !== mathlibStatus.projectPath) {
+      return;
+    }
+    const file = pendingMathlibFile;
+    setPendingMathlibFile(null);
+    void selectFile(project, file, session);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingMathlibFile, activeDocument, project, mathlibStatus]);
+
   // Once the mathlib-demo project has been inspected (including the trust
   // flow) and a document is open, insert the pending theorem and verify it.
   useEffect(() => {
@@ -1987,6 +2036,7 @@ export function App() {
             onInstall={() => void handleInstallMathlib()}
             onCancel={() => void handleCancelMathlib()}
             onImport={(entry) => void handleImportMathlib(entry)}
+            onOpenCatalog={() => void handleOpenMathlibCatalog()}
             t={t}
             locale={locale}
           />
@@ -2000,6 +2050,8 @@ export function App() {
         onChangeLocale={setLocale}
         theme={theme}
         onChangeTheme={setTheme}
+        guidedWorkflowVisible={guidedWorkflowVisible}
+        onChangeGuidedWorkflowVisible={setGuidedWorkflowVisible}
         bridgeEndpoint={bridge.endpoint}
         environment={environment}
         project={project}
@@ -2021,26 +2073,28 @@ export function App() {
         t={t}
       />
 
-      <GuidedWorkflow
-        context={
-          {
-            connected: session !== null,
-            hasProject: project !== null,
-            hasDocument: activeDocument !== null,
-            synced: verification !== null && activeDocument?.isDirty === false,
-            hasProofState: proofSnapshot !== null,
-            verificationStatus:
-              verification?.status === 'verified_by_lean'
-                ? 'verified_by_lean'
-                : verification?.status === 'failed_in_lean'
-                  ? 'failed_in_lean'
-                  : 'pending',
-          } satisfies GuidedWorkflowContext
-        }
-        activePage={activePage}
-        onNavigate={setActivePage}
-        t={t}
-      />
+      {guidedWorkflowVisible ? (
+        <GuidedWorkflow
+          context={
+            {
+              connected: session !== null,
+              hasProject: project !== null,
+              hasDocument: activeDocument !== null,
+              synced: verification !== null && activeDocument?.isDirty === false,
+              hasProofState: proofSnapshot !== null,
+              verificationStatus:
+                verification?.status === 'verified_by_lean'
+                  ? 'verified_by_lean'
+                  : verification?.status === 'failed_in_lean'
+                    ? 'failed_in_lean'
+                    : 'pending',
+            } satisfies GuidedWorkflowContext
+          }
+          activePage={activePage}
+          onNavigate={setActivePage}
+          t={t}
+        />
+      ) : null}
     </div>
   );
 }

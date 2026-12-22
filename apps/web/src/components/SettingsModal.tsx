@@ -12,6 +12,8 @@ export interface SettingsModalProps {
   onChangeLocale: (locale: SupportedLocale) => void;
   theme: 'light' | 'dark';
   onChangeTheme: (theme: 'light' | 'dark') => void;
+  guidedWorkflowVisible: boolean;
+  onChangeGuidedWorkflowVisible: (visible: boolean) => void;
   bridgeEndpoint: string;
   environment?: LeanEnvironment | null;
   project?: Project | null;
@@ -29,6 +31,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeLocale,
   theme,
   onChangeTheme,
+  guidedWorkflowVisible,
+  onChangeGuidedWorkflowVisible,
   bridgeEndpoint,
   environment,
   project,
@@ -159,6 +163,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={() => onChangeTheme('dark')}
               >
                 {t.settings.themeDark}
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <span className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+              {t.settings.guidedWorkflowLabel}
+              <InfoTip text={t.tooltips.stGuidedWorkflow} />
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant={guidedWorkflowVisible ? 'primary' : 'secondary'}
+                size="sm"
+                aria-pressed={guidedWorkflowVisible}
+                onClick={() => onChangeGuidedWorkflowVisible(true)}
+              >
+                {t.settings.guidedWorkflowShown}
+              </Button>
+              <Button
+                variant={guidedWorkflowVisible ? 'secondary' : 'primary'}
+                size="sm"
+                aria-pressed={!guidedWorkflowVisible}
+                onClick={() => onChangeGuidedWorkflowVisible(false)}
+              >
+                {t.settings.guidedWorkflowHidden}
               </Button>
             </div>
           </div>

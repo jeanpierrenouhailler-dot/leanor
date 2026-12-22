@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MathlibLibraryView } from '../../apps/web/src/components/MathlibLibraryView';
-import { mathlibCatalog } from '../../apps/web/src/mathlibCatalog';
+import { mathlibCatalog } from '@lvl/proof-model';
 import type { MathlibStatusResponse } from '../../apps/web/src/bridgeClient';
 import { getDictionary } from '@lvl/i18n';
 
@@ -174,5 +174,36 @@ describe('MathlibLibraryView', () => {
     );
     expect(screen.getByRole('alert')).toHaveTextContent(t.library.errorPrefix);
     expect(screen.getByRole('alert')).toHaveTextContent('lake build failed');
+  });
+
+  it('offers to open the ready-to-use examples only when the file exists', () => {
+    const onOpenCatalog = vi.fn();
+    const { rerender } = render(
+      <MathlibLibraryView
+        status={readyStatus}
+        importingId={null}
+        onInstall={() => {}}
+        onImport={() => {}}
+        onOpenCatalog={onOpenCatalog}
+        t={t}
+        locale="fr"
+      />,
+    );
+    expect(screen.queryByRole('button', { name: t.library.openCatalogButton })).toBeNull();
+
+    rerender(
+      <MathlibLibraryView
+        status={{ ...readyStatus, catalogFile: 'MathlibDemo/Catalogue.lean' }}
+        importingId={null}
+        onInstall={() => {}}
+        onImport={() => {}}
+        onOpenCatalog={onOpenCatalog}
+        t={t}
+        locale="fr"
+      />,
+    );
+    expect(screen.getByText('MathlibDemo/Catalogue.lean')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: t.library.openCatalogButton }));
+    expect(onOpenCatalog).toHaveBeenCalledTimes(1);
   });
 });

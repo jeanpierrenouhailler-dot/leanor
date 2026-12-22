@@ -190,6 +190,9 @@ export interface TranslationDictionary {
     themeLabel: string;
     themeLight: string;
     themeDark: string;
+    guidedWorkflowLabel: string;
+    guidedWorkflowShown: string;
+    guidedWorkflowHidden: string;
     bridgeUrlLabel: string;
     securityNote: string;
     systemSectionTitle: string;
@@ -388,6 +391,8 @@ export interface TranslationDictionary {
     domainsLabel: string;
     theoremsLabel: string;
     importButton: string;
+    catalogFileNote: string;
+    openCatalogButton: string;
   };
   workflow: {
     title: string;
@@ -623,6 +628,9 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       themeLabel: 'Apparence',
       themeLight: 'Mode clair',
       themeDark: 'Mode sombre',
+      guidedWorkflowLabel: 'Parcours guidé',
+      guidedWorkflowShown: 'Affiché',
+      guidedWorkflowHidden: 'Masqué',
       bridgeUrlLabel: 'Point d’accès local Lean Bridge',
       securityNote:
         'Le service Lean Bridge n’accepte que les requêtes locales authentifiées par jeton éphémère en mémoire et rejette toute origine externe.',
@@ -1056,6 +1064,9 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       domainsLabel: 'domaines',
       theoremsLabel: 'théorèmes',
       importButton: "Rapatrier dans l'éditeur",
+      catalogFileNote:
+        'Les théorèmes ci-dessous sont déjà rassemblés, prêts à l’emploi, dans le projet mathlib-demo :',
+      openCatalogButton: 'Ouvrir les exemples',
     },
     workflow: {
       title: 'Parcours guidé',
@@ -1115,6 +1126,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       libImport:
         "Insère l'énoncé et un exemple d'utilisation du théorème dans l'éditeur du projet mathlib-demo, puis lance la synchronisation : Lean vérifie réellement le code.",
       libAccordion: 'Ouvre ou referme ce domaine du catalogue.',
+      libOpenCatalog:
+        'Ouvre dans l’atelier le fichier qui contient tous ces théorèmes, avec un exemple d’utilisation pour chacun. Connectez Lean pour qu’il les vérifie. Ce fichier vous appartient : vos modifications ne sont enregistrées que si vous cliquez sur « Enregistrer ».',
       welcomeEnv:
         'Outils détectés sur votre machine par le vrai bridge : elan (versions de Lean), lean (le compilateur), lake (le gestionnaire de projet).',
       welcomeRefresh:
@@ -1211,6 +1224,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Statut de vérification global : « vérifié par Lean » uniquement si le compilateur a validé le document.',
       stLanguage: "Langue de l'interface (français ou anglais).",
       stTheme: "Thème clair ou sombre de l'interface.",
+      stGuidedWorkflow:
+        'Affiche ou masque le panneau « Parcours guidé » en bas à droite. Il est masqué par défaut ; votre choix est mémorisé.',
       stEndpoint:
         "Adresse du bridge local (127.0.0.1 uniquement). Le bridge relaie l'interface vers le serveur Lean.",
       stSecurity:
@@ -1441,6 +1456,9 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       themeLabel: 'Appearance',
       themeLight: 'Light mode',
       themeDark: 'Dark mode',
+      guidedWorkflowLabel: 'Guided workflow',
+      guidedWorkflowShown: 'Shown',
+      guidedWorkflowHidden: 'Hidden',
       bridgeUrlLabel: 'Local Lean Bridge endpoint',
       securityNote:
         'The Lean Bridge service accepts only authenticated local requests using an in-memory ephemeral session token and rejects external origins.',
@@ -1873,6 +1891,9 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       domainsLabel: 'domains',
       theoremsLabel: 'theorems',
       importButton: 'Import into the editor',
+      catalogFileNote:
+        'The theorems below are already gathered, ready to use, in the mathlib-demo project:',
+      openCatalogButton: 'Open the examples',
     },
     workflow: {
       title: 'Guided workflow',
@@ -1930,6 +1951,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       libImport:
         'Inserts the theorem statement and a usage example into the mathlib-demo editor, then syncs: Lean actually verifies the code.',
       libAccordion: 'Opens or closes this catalog domain.',
+      libOpenCatalog:
+        'Opens in the workbench the file that holds all these theorems, with a usage example for each. Connect Lean so that it checks them. This file is yours: your changes are only written when you click “Save”.',
       welcomeEnv:
         'Tools detected on your machine by the real bridge: elan (Lean versions), lean (the compiler), lake (the project manager).',
       welcomeRefresh: 'Re-runs real binary detection and shows installed versions.',
@@ -2019,6 +2042,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Global verification status: "verified by Lean" only if the compiler validated the document.',
       stLanguage: 'Interface language (French or English).',
       stTheme: 'Light or dark interface theme.',
+      stGuidedWorkflow:
+        'Shows or hides the “Guided workflow” panel at the bottom right. It is hidden by default; your choice is remembered.',
       stEndpoint:
         'Local bridge address (127.0.0.1 only). The bridge relays the UI to the Lean server.',
       stSecurity:

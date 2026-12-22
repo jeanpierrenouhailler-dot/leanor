@@ -97,6 +97,8 @@ describe('Settings modal system status section', () => {
         onChangeLocale={() => {}}
         theme="light"
         onChangeTheme={() => {}}
+        guidedWorkflowVisible={false}
+        onChangeGuidedWorkflowVisible={() => {}}
         bridgeEndpoint="/api/bridge"
         environment={healthyEnvironment}
         checkingEnvironment={false}
@@ -125,6 +127,8 @@ describe('Settings modal system status section', () => {
         onChangeLocale={() => {}}
         theme="light"
         onChangeTheme={() => {}}
+        guidedWorkflowVisible={false}
+        onChangeGuidedWorkflowVisible={() => {}}
         bridgeEndpoint="/api/bridge"
         environment={null}
         aiStatus={null}

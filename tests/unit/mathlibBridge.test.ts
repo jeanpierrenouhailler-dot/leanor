@@ -11,6 +11,7 @@ import {
   SessionTokenManager,
   type BridgeConfig,
 } from '@lvl/lean-bridge';
+import { MATHLIB_CATALOG_FILE, buildMathlibCatalogFile, mathlibCatalog } from '@lvl/proof-model';
 
 /**
  * Mathlib library endpoints: status reporting and the on-demand setup job
@@ -246,5 +247,55 @@ describe('Mathlib library bridge endpoints', () => {
     expect(elanManager.cancel()).toBe(true);
     expect(elanManager.getStatus().busy).toBe(false);
     expect(elanManager.getStatus().lastError).toContain('cancelled');
+  });
+
+  it('writes the ready-to-use catalog file once in a ready project and never overwrites it', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lvl-mathlib-catalog-'));
+    try {
+      const projectPath = path.join(root, 'mathlib-demo');
+      const options = { hostLeanVersion: null, elanInstalled: true, skipHostProbe: true };
+      const manager = new MathlibProjectManager(root, [root], () => undefined, options);
+
+      // Not created yet: nothing is written.
+      expect(manager.getStatus().catalogFile).toBeNull();
+      expect(fs.existsSync(path.join(projectPath, MATHLIB_CATALOG_FILE))).toBe(false);
+
+      fs.mkdirSync(projectPath, { recursive: true });
+      fs.writeFileSync(path.join(projectPath, 'lean-toolchain'), 'leanprover/lean4:v4.37.0-rc2\n');
+      fs.writeFileSync(
+        path.join(projectPath, 'lakefile.toml'),
+        'name = "mathlib-demo"\n\n[[require]]\nname = "mathlib"\n',
+      );
+      fs.writeFileSync(path.join(projectPath, 'lake-manifest.json'), '{}');
+
+      const status = manager.getStatus();
+      expect(status.state).toBe('ready');
+      expect(status.catalogFile).toBe(MATHLIB_CATALOG_FILE);
+      const target = path.join(projectPath, MATHLIB_CATALOG_FILE);
+      expect(fs.readFileSync(target, 'utf8')).toBe(buildMathlibCatalogFile());
+
+      // The file belongs to the user: their edits survive later status reads.
+      fs.writeFileSync(target, '-- my own notes\n');
+      expect(manager.getStatus().catalogFile).toBe(MATHLIB_CATALOG_FILE);
+      expect(fs.readFileSync(target, 'utf8')).toBe('-- my own notes\n');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('builds a catalog file with every catalog theorem as a named Lean theorem', () => {
+    const content = buildMathlibCatalogFile();
+    const entries = mathlibCatalog.flatMap((domain) => domain.entries);
+    expect(content.startsWith('import Mathlib\n')).toBe(true);
+    expect(content).toContain('namespace MathlibDemo.Catalogue');
+    expect(content.trimEnd().endsWith('end MathlibDemo.Catalogue')).toBe(true);
+    expect(content).not.toMatch(/^example\b/m);
+    const names = [...content.matchAll(/^theorem (\S+)/gm)].map((m) => m[1]);
+    expect(names).toHaveLength(entries.length);
+    expect(new Set(names).size).toBe(entries.length);
+    for (const entry of entries) {
+      expect(content).toContain(`#check @${entry.id}\n`);
+      expect(content).toContain(entry.description.fr);
+    }
   });
 });

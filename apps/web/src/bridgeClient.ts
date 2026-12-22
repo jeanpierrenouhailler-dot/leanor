@@ -46,6 +46,8 @@ export interface MathlibStatusResponse {
   busy: boolean;
   step: string | null;
   lastError: string | null;
+  /** Project-relative path of the ready-to-use catalog file, null when absent. */
+  catalogFile?: string | null;
 }
 
 export interface AiExplainRequest {

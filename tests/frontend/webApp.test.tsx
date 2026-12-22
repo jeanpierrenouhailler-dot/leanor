@@ -140,6 +140,35 @@ describe('Lean Visual Lab Web Frontend', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
 
+  it('hides the guided workflow by default and lets the settings show or hide it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ status: 'unavailable' }), { status: 503 })),
+    );
+    const t = getDictionary('fr');
+
+    const { unmount } = render(<App />);
+    await waitFor(() => {
+      expect(screen.getAllByText('Service indisponible').length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByRole('complementary', { name: t.workflow.title })).toBeNull();
+
+    fireEvent.click(screen.getAllByRole('button', { name: t.nav.settings })[0]);
+    fireEvent.click(screen.getByRole('button', { name: t.settings.guidedWorkflowShown }));
+    expect(screen.getByRole('complementary', { name: t.workflow.title })).toBeInTheDocument();
+    expect(window.localStorage.getItem('lvl.guidedWorkflow.visible')).toBe('1');
+
+    // The choice survives a reload of the interface.
+    unmount();
+    render(<App />);
+    expect(screen.getByRole('complementary', { name: t.workflow.title })).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: t.nav.settings })[0]);
+    fireEvent.click(screen.getByRole('button', { name: t.settings.guidedWorkflowHidden }));
+    expect(screen.queryByRole('complementary', { name: t.workflow.title })).toBeNull();
+    expect(window.localStorage.getItem('lvl.guidedWorkflow.visible')).toBe('0');
+  });
+
   it('renders ProofStateView with Unknown/Unavailable offline and structured goals when Lean connected', () => {
     const t = getDictionary('fr');
     const { rerender } = render(
