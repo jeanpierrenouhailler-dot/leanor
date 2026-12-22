@@ -16,6 +16,13 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 ### Documentation
 
 - README et CONTEXT mis à jour pour la version 0.2.0 : installation du paquet Debian, construction du `.deb` sans réseau, et liste de ce qui reste à faire.
+- **README réécrit** : sommaire, icônes, badges, tableaux (état du projet, prérequis, variables, dépannage, documents), nouvelle section « Exemples Mathlib » et démarrage rapide qui rappelle « Connecter Lean » puis « Synchroniser avec Lean ».
+- **CONTEXT complété** : chronologie détaillée de tout ce qui a été fait depuis le 13 décembre 2026, environnement local du mainteneur, et liste complète de ce qui reste à faire (prochaine version, points non vérifiés, limites connues, contraintes de travail).
+
+### Vérifié
+
+- Les 18 théorèmes de `Catalogue.lean` compilent avec Lean 4.37.0-rc2 et Mathlib, sans erreur ni avertissement.
+- Un paquet local `0.2.0+095eabe` (non publié) a été installé et essayé par le mainteneur le 22 décembre 2026 : l'application installée crée `Catalogue.lean` dans `mathlib-demo` et l'ouvre depuis la Bibliothèque.
 
 ## [0.2.0] — 2026-12-21 — Explorateur de validation
 

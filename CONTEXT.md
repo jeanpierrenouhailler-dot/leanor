@@ -1,82 +1,153 @@
 # CONTEXT — Lean Visual Lab
 
-Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : 2026-12-21, état **version 0.2.0 publiée : Explorateur de validation terminé, avec ses compléments**. Ce qui reste à faire est en section 4.
+Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : **2026-12-22**.
+
+**État** : version **0.2.0 publiée** le 21 décembre 2026 (Explorateur de validation et ses compléments). Depuis, `main` contient deux nouveautés **non publiées** : le parcours guidé masqué par défaut et les exemples Mathlib prêts à l'emploi (commit `095eabe`). Un paquet local `0.2.0+095eabe` a été construit, installé et essayé par le mainteneur le 22 décembre 2026 : « Ça marche ». La suite du travail est en section 5.
 
 ## 1. Qu'est-ce que ce projet ?
 
-« Lean Visual Lab » est une application d'exploration et de visualisation pédagogique des preuves formelles **Lean 4** : chronologie de tactiques jouable, graphe d'arbre de preuve ramifié, inspection de sous-expressions et contour de document — toutes les données formelles proviennent d'un vrai moteur Lean 4 via LSP et RPC.
+« Lean Visual Lab » est une application d'exploration et de visualisation pédagogique des preuves formelles **Lean 4** : chronologie de tactiques jouable, graphe d'arbre de preuve ramifié, inspection de sous-expressions, contour du document et Explorateur de validation. Toutes les données formelles proviennent d'un vrai moteur Lean 4 via LSP et RPC.
 
 ### Règles non négociables
 
-1. **Autorité formelle** : Lean 4 est le seul moteur autorisé à confirmer une preuve. Les données sont tracées par origine (`lean-lsp`, `lean-rpc`, `lean-cli`) ; les exemples pédagogiques statiques sont explicitement marqués `origin: 'static-example'` et `isFormalProof: false`. On n'invente jamais d'entrée quand Lean ne répond rien.
-2. **Ouverture non destructive** : aucun fichier source utilisateur n'est modifié automatiquement. Les projets externes sont en lecture seule, avec approbation de confiance explicite (workspace trust) avant toute session Lean.
-3. **Honnêteté des états** : l'absence de binaires (`lean`, `cargo`…) est signalée, jamais simulée. Les exemples statiques ne constituent pas une confirmation formelle.
+1. **Autorité formelle** : Lean 4 est le seul moteur autorisé à confirmer une preuve. Les données sont tracées par origine (`lean-lsp`, `lean-rpc`, `lean-cli`) ; les exemples pédagogiques statiques sont marqués `origin: 'static-example'` et `isFormalProof: false` ; l'IA est marquée `origin: 'ai-proposal'`. On n'invente jamais d'entrée, de dépendance, de relation ni d'étape quand Lean ne répond rien : on affiche « non observable » ou « non résolu ».
+2. **Ouverture non destructive** : aucun fichier source utilisateur n'est modifié automatiquement. Les projets externes sont en lecture seule, avec approbation de confiance explicite (workspace trust) avant toute session Lean. Seule exception documentée : `MathlibDemo/Catalogue.lean` est **créé** dans `mathlib-demo` s'il manque, jamais écrasé.
+3. **Honnêteté des états** : l'absence de binaires (`lean`, `cargo`…) est signalée, jamais simulée. Un test non exécuté n'est jamais déclaré réussi.
+4. **Sécurité** : on n'affaiblit aucune protection (CSP du bureau `default-src 'self'`, authentification Bearer, contrôle d'origine, confinement des chemins). Aucune clé d'API réelle n'est saisie par un agent : le mainteneur entre lui-même sa clé OpenRouter.
+5. **Bilinguisme** : toute chaîne visible existe en FR et en EN (parité vérifiée par les tests).
 
 ## 2. Architecture
 
 Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 
-- `apps/web` — frontend React/TypeScript (Vite) : accueil épuré, atelier de preuve, `GuidedWorkflow` (6 étapes déplaçables), `VerificationBadge`, `MathlibLibraryView`, `DocsView` (Glossaire + Encyclopédie), `AiAssistantCard`, `SettingsModal` (avec « État du système » et réglage OpenRouter) et visite guidée auto-démo.
-- `apps/desktop` — shell Tauri 2 ; lance le bridge en arrière-plan (`node <resource_dir>/lean-bridge.cjs` pour une version publiée, même si le dépôt est présent ; `node --import tsx` pour une compilation de développement ou avec `LEAN_VISUAL_LAB_ROOT`) ; paquet DEB publié à chaque version.
-- `services/lean-bridge` — bridge Node (Express + WebSocket, port `43120`) : sessions LSP (`lean --server`), RPC Lean (`$/lean/rpc/*`), API REST `/api/bridge/*` avec authentification Bearer, contrôle d'origine, confinement de chemins, gestion `mathlib-demo` (`mathlib.ts`), client OpenRouter `:free` (`openRouter.ts`), scan/CRUD projets (`/projects/rename`, `/projects/delete`, `/projects/save-file`) et repli de détection directe sur `~/.elan/toolchains/*/bin` (`detector.ts`).
-- `packages/proof-model` — types partagés (`ProofTimeline`, `ProofStep`, `Goal`, `ProofGraph`, `ProofGoalBranch`…).
-- `packages/i18n` — traductions bilingues **FR/EN** (parité et longueur des infobulles vérifiées par `tests/frontend/docsAndTooltips.test.tsx`).
-- `packages/ui`, `packages/visualizations`, `packages/math-renderer`, `packages/lean-protocol` — composants (`InfoTip`), visualiseurs (`ProofFlowVisualizer`, `ProofTreeGraph`), rendu mathématique, protocole LSP/RPC.
-- `lean/examples/phase0-demo` — projet Lean de démonstration isolé (`trusted-demo`) ; les théorèmes pédagogiques sont dans `Phase0Demo/Basic.lean` (ne pas décaler ses lignes) et `Phase0Demo/ProgressiveExamples.lean` (arithmétique, branchement, quantificateurs, récurrence) ; l'entrée `Phase0Demo.lean` importe les deux sans porter de symbole propre.
-- `docs/` — spécifications par phase (`specifications/PHASE_{0..3}.md`), ADR, modèle de menace (`security/THREAT_MODEL.md`), gouvernance (`CONTRIBUTING.md`, `SECURITY.md`, `docs/RELEASE_READINESS.md`), rapports d'audit et de validation (`reports/`).
+- `apps/web` — frontend React/TypeScript (Vite, Tailwind 4) : accueil, atelier de preuve, `GuidedWorkflow` (6 étapes déplaçables, masqué par défaut), `VerificationBadge`, `MathlibLibraryView` (avec « Ouvrir les exemples »), `ExplorerView`, `DocsView` (glossaire + encyclopédie), `AiAssistantCard`, `SettingsModal` (apparence, parcours guidé, OpenRouter, « État du système ») et visite guidée avec démo automatique.
+- `apps/desktop` — shell Tauri 2 (`src-tauri/src/lib.rs`) ; lance le bridge en arrière-plan : `node <resource_dir>/lean-bridge.cjs` pour une version installée (même si le dépôt est présent), `node --import tsx` pour une compilation de développement ou avec `LEAN_VISUAL_LAB_ROOT`. Fermer la fenêtre arrête le bridge, Lean et libère le port `43120`.
+- `services/lean-bridge` — bridge Node (Express + WebSocket, port `43120` en autonome) : sessions LSP (`lean --server`, 2 sessions simultanées au maximum), RPC Lean (`$/lean/rpc/*`), API REST `/api/bridge/*` (Bearer), contrôle d'origine et d'hôte, confinement des chemins, Mathlib (`mathlib.ts` : statut, préparation, annulation, écriture de `Catalogue.lean`), OpenRouter `:free` (`openRouter.ts`), projets (scan, enregistrement, renommage, suppression), Explorateur (`proofFlow.ts`, `dependencyProbe.ts`, `projectGraph.ts`, `validationStages.ts`), widgets (`leanWidgets.ts`), détection d'outils avec repli sur `~/.elan/toolchains/*/bin` (`detector.ts`).
+- `packages/proof-model` — types partagés (`ProofTimeline`, `ProofStep`, `Goal`, `ProofGraph`, `ProofGoalBranch`, carte de validation…), `buildValidationFlow.ts`, `compareFlows.ts`, et **le catalogue Mathlib** (`mathlibCatalog.ts` : 18 entrées, `MATHLIB_CATALOG_FILE`, `catalogTheoremName`, `buildMathlibCatalogFile`), partagé par l'interface et le bridge.
+- `packages/i18n` — traductions **FR/EN** (`translations.ts`).
+- `packages/ui`, `packages/visualizations`, `packages/math-renderer`, `packages/lean-protocol` — composants (`InfoTip`, `Button`), visualiseurs (`ProofFlowVisualizer`, `ProofTreeGraph`, `ValidationFlowMap`), rendu mathématique, protocole LSP/RPC.
+- `lean/examples/phase0-demo` — projet de démonstration isolé (`trusted-demo`, Lean `v4.14.0`) : `Phase0Demo/Basic.lean` (**ne jamais décaler ses lignes**, des tests en dépendent), `Phase0Demo/ProgressiveExamples.lean` ; l'entrée `Phase0Demo.lean` importe les deux sans symbole propre.
+- `server.ts` — serveur web de développement (Express + Vite + bridge), port **`3000` codé en dur**.
+- `docs/` — spécifications (`specifications/PHASE_{0..3}.md`, `VALIDATION_FLOW_MAP.md`, `LEAN_WIDGETS.md`), ADR, architecture, modèle de menace, rapports (`reports/`), `RELEASE_READINESS.md`.
+- `tests/` — `unit`, `frontend`, `security`, `integration` (vrai Lean), `e2e` (Chromium + vrai Lean, aide `browser.mjs`), `fixtures`.
 
-## 3. État d'avancement
+## 3. Ce qui a été fait (chronologie complète)
 
-| Phase | Périmètre                                                                                                 | État        |
-| ----- | --------------------------------------------------------------------------------------------------------- | ----------- |
-| 0     | Fondation technique, Lean Bridge, validation LSP                                                          | ✅ Terminée |
-| 1     | Visualisation interactive, cycle RPC, workspace trust, WebSocket temps réel                               | ✅ Terminée |
-| 2     | Symboles de document, inspection de sous-expressions, diffs d'étapes, arbre de preuve ramifié, onboarding | ✅ Terminée |
-| 3     | Résolution réelle des dépendances Lean, arbre de buts par `mvarId`/case, branches interactives            | ✅ Terminée |
+| Phase | Périmètre                                                                                                 | État                      |
+| ----- | --------------------------------------------------------------------------------------------------------- | ------------------------- |
+| 0     | Fondation technique, Lean Bridge, validation LSP                                                          | ✅ Terminée               |
+| 1     | Visualisation interactive, cycle RPC, workspace trust, WebSocket temps réel                               | ✅ Terminée               |
+| 2     | Symboles de document, inspection de sous-expressions, diffs d'étapes, arbre de preuve ramifié, onboarding | ✅ Terminée               |
+| 3     | Résolution réelle des dépendances Lean, arbre de buts par `mvarId`/case, branches interactives            | ✅ Terminée               |
+| —     | Explorateur de validation, phases 1 à 4, et compléments                                                   | ✅ Terminé                |
+| —     | Version 0.2.0 publiée                                                                                     | ✅ Publiée                |
+| —     | Parcours guidé masqué par défaut, exemples Mathlib prêts à l'emploi                                       | ✅ Sur `main`, non publié |
 
-Au-delà (livrés sur `main`, voir `CHANGELOG.md` et `docs/reports/IMPROVEMENT_IMPLEMENTATION.md`) :
+### 13 décembre 2026 — Fondation (phase 0)
 
-- **Assistant pédagogique IA (OpenRouter, modèles gratuits `:free` uniquement)** : intégré (bridge `/ai/*`, réglages, panneau atelier) sous la règle d'autorité (`origin: 'ai-proposal'`, `isFormalProof: false`, clé API en mémoire du bridge uniquement, délimitation XML `<lean_context>` / `<learner_question>`, réponses bornées).
-- **Bibliothèque Mathlib** : page « Bibliothèque » avec catalogue curaté en accordéon, projet isolé `mathlib-demo` créé à la demande dans `LEAN_WORKSPACE_ROOT` (`~/.local/share/LeanVisualLab/workspace`, hors dépôt) via `/mathlib/status` + `/mathlib/setup` + `/mathlib/cancel`, détection `incompatible_toolchain`, rapatriement vérifié dans l'éditeur. Le catalogue vit dans `packages/proof-model/src/mathlibCatalog.ts` ; le bridge en tire `MathlibDemo/Catalogue.lean` (un théorème nommé `exemple_…` par entrée), écrit à la préparation ou, pour un projet déjà prêt, une seule fois s'il manque — jamais écrasé.
-- **Parcours guidé & ergonomie débutants** : panneau déplaçable en 6 étapes (`GuidedWorkflow`, masqué par défaut, réglage « Parcours guidé » dans Paramètres, clé `lvl.guidedWorkflow.visible`), `VerificationBadge`, distinction des fichiers non-`.lean`, page « Documentation », sélecteur d'affichage progressif à 3 niveaux (`discovery` / `intermediate` / `expert`), navigation clavier dans `ProofFlowVisualizer`, zoom (`75%`–`150%`) + pliage/dépliage + mode compact dans `ProofTreeGraph`, bannière de sous-expression obsolète, modales `ProjectRenameModal`/`ProjectDeleteModal`, et garde-fou d'inactivité `$/lean/fileProgress`.
-- **Récupération LSP worker & durcissement sécurité** : récupération `-32801` (« closed file ») généralisée (`getProofInformation`, `getSubexprInfo`, `getDocumentSymbols`, `getProofTimeline`), vérification stricte des versions de diagnostics (`documentDirty`, `diagnosticVersion`), défense DNS rebinding (`HOST_NOT_ALLOWED`), `trustProxy` explicite, protection `WORKSPACE_ROOT_PROTECTED` et durcissement `saveProjectFile` (1 MiB, anti-symlinks, anti-dossiers cachés).
-- **Explorateur de validation (phases 1 à 3)** : page « Explorateur », carte d'un théorème construite par `proofFlow.ts` (bridge) et `buildValidationFlow.ts` (modèle), affichée par `ValidationFlowMap`. Les statuts sont calculés côté bridge ; l'interface ne peut que les retirer. Spécification : `docs/specifications/VALIDATION_FLOW_MAP.md` ; rapport : `docs/reports/VALIDATION_FLOW_MAP_IMPLEMENTATION.md`. MVP validé par le mainteneur le 19 décembre 2026 ; la phase 2 (dépendances et axiomes, `dependencyProbe.ts`, `dependencyAnalysis.ts`, `attachDependencies.ts`) a été validée par le mainteneur le 20 décembre 2026 pour un théorème à la fois ; la carte du projet et des fichiers (`projectGraph.ts`, `useProjectGraph.ts`, navigation à trois niveaux) a été validée le même jour ; la phase 3 (étapes de la validation et seconde vérification par le noyau, `validationStages.ts`, `StageBand.tsx`) a été validée par le mainteneur le 20 décembre 2026 (`docs/reports/VALIDATION_FLOW_MAP_PHASE_3.md`) ; la phase 4 est livrée en trois lots : le lot 1 (recherche, filtres, mini-carte, niveaux d'affichage) a été validé par le mainteneur le 20 décembre 2026 ; le lot 2 (exports SVG, PNG et JSON, `exportMap.ts` ; comparaison de versions, `compareFlows.ts`, `VersionComparison.tsx`) a été validé le même jour ; le lot 3 (explications IA d'un élément, `flowAiContext.ts`, `FlowAiExplanation.tsx`, champ `focus` de `/ai/explain`) a été validé le même jour : la phase 4 est terminée (`docs/reports/VALIDATION_FLOW_MAP_PHASE_4.md`).
-- **Compléments à l'Explorateur (21 décembre 2026, validés par le mainteneur)** : historique des versions conservé après la fermeture (`versionHistory.ts`, IndexedDB), explications IA jointes aux exports, widgets Lean déclaratifs dans l'espace de travail sans exécuter de JavaScript (`leanWidgets.ts`, `docs/specifications/LEAN_WIDGETS.md`). Rapport : `docs/reports/VALIDATION_FLOW_MAP_COMPLEMENTS.md`. La CI GitHub ne tourne pas : le mainteneur ne souhaite pas activer la facturation, les vérifications sont locales.
-- **Version 0.2.0 (21 décembre 2026)** : release GitHub `v0.2.0` (dépôt privé) avec `Lean.Visual.Lab_0.2.0_amd64.deb`. Le binaire extrait du paquet a été essayé sous Debian 13 (Lean, widget réel, Explorateur, dépendances, export PNG). Correction de dernière minute : l'application installée utilisait le bridge du dépôt quand celui-ci était présent sur la machine. Licence : MIT.
+- Monorepo, bridge Lean (`lean --server` piloté en LSP), serveur Express + WebSocket, démonstrateur web, projet `phase0-demo`.
 
-## 4. Ce qui reste à faire
+### 14 décembre 2026 — Phases 1 à 3 et premières aides
 
-Prochaine étape : le mainteneur installe le `.deb` 0.2.0 (la 0.1.0 est encore installée sur sa machine) et fait ses retours.
+- **Phase 1** : `ProofFlowVisualizer`, cycle RPC (`connect` / `keepAlive` / `release`), suivi `$/lean/fileProgress`, workspace trust, attente stabilisée des diagnostics (`waitForDiagnostics`).
+- **Phase 2** : `documentSymbol`, inspection de sous-expressions (`infoToInteractive`, repli `hover`), diffs de contexte, `ProofTreeGraph`, visite guidée intégrée avec démo automatique et curseur agrandi.
+- **Phase 3** : dépendances réelles (`textDocument/definition` + `hover`, classées `lean-lsp`), théorème ramifié `and_intro_demo`, arbre de buts par `mvarId`, bannière « but fermé », état « non résolu ».
+- **Application de bureau** : première compilation Tauri sous Linux, connexion réelle de la WebView au bridge.
+- **Assistant IA OpenRouter** (`:free` seulement, clé en mémoire du bridge, contexte délimité `<lean_context>` / `<learner_question>`), étapes IA dans la visite guidée.
+- **Infobulles, glossaire et encyclopédie Lean** bilingues.
+- **Bibliothèque Mathlib** : catalogue par domaine, projet `mathlib-demo` créé à la demande, rapatriement vérifié par Lean.
+- **Parcours guidé** (`GuidedWorkflow`) : 6 étapes cliquables, déplaçable ; badge de verdict près de l'éditeur ; fichiers de configuration distingués ; garde-fou de 3 minutes sur l'attente LSP.
+- **Panneau de projets dynamique**, « État du système » déplacé dans Paramètres, détails techniques retirés de l'interface quotidienne. « Connecter Lean » démarre seulement le moteur.
 
-**Non vérifié**
+### 15 décembre 2026 — Audit et durcissement
 
-- Windows et macOS : aucun paquet 0.2.0 ; la 0.1.3 Windows n'a été essayée que sous Wine.
-- Réponse réelle d'OpenRouter (explication d'un élément, explications jointes aux exports) : il faut la clé du mainteneur, qu'il saisit lui-même.
-- Fluidité de l'Explorateur sur de très grandes cartes (projet Mathlib entier).
-- Paquets RPM, AppImage et pacman : non reconstruits depuis la 0.1.x.
+- Récupération quand le worker Lean ferme un document (`-32801`) dans toutes les requêtes, vérification stricte des versions de diagnostics, défense contre le DNS rebinding (`HOST_NOT_ALLOWED`), `trustProxy` explicite, `WORKSPACE_ROOT_PROTECTED`, durcissement de `saveProjectFile` (1 Mio, sans liens symboliques ni dossiers cachés).
+- Modales de renommage et de suppression de projet, niveaux d'affichage (`discovery` / `intermediate` / `expert`), navigation clavier, zoom et pliage de l'arbre, bannière de sous-expression obsolète.
+- **Licence MIT** choisie par le mainteneur. Rapports : `docs/reports/IMPROVEMENT_AUDIT.md`, `IMPROVEMENT_IMPLEMENTATION.md`, `REMAINING_ISSUES.md`, `TEST_RESULTS.md`.
 
-**Limites connues, à traiter si le mainteneur le souhaite**
+### 19 décembre 2026 — Versions 0.1.1 à 0.1.3
 
-- Widgets qui ont besoin de leur JavaScript (`InteractiveExpr`, `PenroseDiagram`, graphiques) : seulement nommés. Le Markdown de `MarkdownDisplay` est affiché brut.
-- Historique des versions lié au chemin du projet : un projet renommé ou déplacé repart à zéro. Les explications de l'IA ne durent que la session.
-- Application de bureau : « Fichier préparé » s'affiche même si l'enregistrement d'un export échoue.
-- Dans l'Explorateur du projet de démonstration, le premier fichier proposé (`Phase0Demo.lean`) ne contient aucune déclaration ; il faut choisir `Phase0Demo/Basic.lean`.
+- 0.1.1 (Linux), 0.1.2 (démarrage du bridge sous Windows, icône `.ico`), 0.1.3 (Node.js trouvé quand l'application est ouverte depuis le Finder sur macOS).
 
-**Contraintes de travail**
+### 19 – 21 décembre 2026 — Explorateur de validation
 
-- La CI GitHub ne tourne pas (pas de facturation) : toutes les vérifications sont locales (section 6).
-- Rien n'est poussé ni publié sans l'accord explicite du mainteneur.
-- Le raccourci `npx tauri` ne répond pas dans ce dépôt : appeler `tauri.js` directement (commande en section 6).
+- **Phase 1 (MVP, validé le 19 décembre)** : carte d'un théorème (`proofFlow.ts`, `buildValidationFlow.ts`, `ValidationFlowMap`), statuts calculés côté bridge, provenance de chaque relation.
+- **Phase 2 (validée le 20 décembre)** : dépendances et axiomes (`dependencyProbe.ts`, `dependencyAnalysis.ts`, `attachDependencies.ts`), cartes du projet et des fichiers (`projectGraph.ts`, navigation Projet › Fichier › Élément).
+- **Phase 3 (validée le 20 décembre)** : étapes de la validation jusqu'au noyau, seconde vérification par le noyau (`validationStages.ts`, `StageBand.tsx`).
+- **Phase 4 (validée le 20 décembre, trois lots)** : recherche, filtres, mini-carte, niveaux ; exports SVG/PNG/JSON (`exportMap.ts`) et comparaison de versions (`compareFlows.ts`) ; explications IA d'un élément (`flowAiContext.ts`, `FlowAiExplanation.tsx`).
+- **Compléments (21 décembre)** : historique des versions conservé (IndexedDB, `versionHistory.ts`), explications IA jointes aux exports, widgets `ProofWidgets4` déclaratifs (HTML et SVG, sans JavaScript, `leanWidgets.ts`). Un vrai widget `ProofWidgets4` a été essayé dans l'application.
+- Corrections : sessions Lean orphelines arrêtées, lots vides plus lus comme des verdicts, téléchargements acceptés par l'application de bureau, version de Lean réellement utilisée affichée, encadré « Exemple statique » corrigé.
+- Rapports : `docs/reports/VALIDATION_FLOW_MAP_*.md`.
 
-## 5. Workflow de développement (agent cloud + machine locale)
+### 21 décembre 2026 — Version 0.2.0
 
-- L'**agent cloud** (conteneur Web, sans Lean ni Rust) développe, teste (unitaires/sécurité/frontend) et pousse sur `main`.
-- La **machine locale** (Lean 4.14.0 et 4.37.x via elan, Rust/Tauri installés) tire, valide contre le vrai moteur (`npm run test:integration`, build desktop), exécute l'application, diagnostique les retours utilisateur et documente les résultats dans `docs/reports/` à destination de l'agent cloud.
-- Les messages et commits sont en anglais ; la documentation utilisateur et les rapports sont en français.
+- Release GitHub `v0.2.0` (dépôt privé) avec `Lean.Visual.Lab_0.2.0_amd64.deb`, essayée sous Debian 13 (Lean, widget réel, Explorateur, dépendances, export PNG).
+- Correction de dernière minute : l'application installée utilisait le bridge du dépôt quand celui-ci était présent ; elle utilise maintenant toujours celui de son paquet.
 
-## 6. Commandes de référence
+### 22 décembre 2026 — Non publié (commit `095eabe`, poussé sur `main`)
+
+- **Parcours guidé masqué par défaut** : réglage « Parcours guidé : Affiché / Masqué » dans Paramètres (sous « Apparence »), mémorisé dans `localStorage` (`lvl.guidedWorkflow.visible`, `'1'` ou `'0'`). La visite guidée (boussole) n'est pas concernée.
+- **Exemples Mathlib prêts à l'emploi** : le catalogue a été déplacé de `apps/web` vers `packages/proof-model/src/mathlibCatalog.ts`. Le bridge en génère `MathlibDemo/Catalogue.lean` : `import Mathlib`, puis pour chacun des 18 théorèmes le `#check` de l'énoncé Mathlib et un `theorem exemple_<id>` qui l'utilise, dans `namespace MathlibDemo.Catalogue`. Le fichier est écrit à la préparation, ou une seule fois pour un projet déjà prêt s'il manque (`flag: 'wx'`), jamais écrasé ; `/mathlib/status` renvoie `catalogFile`. La page Bibliothèque affiche « Ouvrir les exemples », qui ouvre le projet puis le fichier.
+- **Vérifications réelles** : Lean 4.37.0-rc2 + Mathlib compile le fichier généré sans erreur ni avertissement (18 `#check` affichés) ; lint, format, build et build du bridge OK ; 303 tests unitaires/frontend/sécurité et les groupes d'intégration (8, 32 et 12) passent ; dans Chromium, « Ouvrir les exemples » → Connecter → Synchroniser donne 18 déclarations et « Vérifié par Lean 4 (0 erreur) » (sur une copie de `mathlib-demo`, l'original n'a pas été modifié).
+- **Paquet local** `Lean.Visual.Lab_0.2.0+095eabe_amd64.deb` (non publié) construit, installé par le mainteneur ; l'application installée a créé `Catalogue.lean` dans le vrai `mathlib-demo`. Le mainteneur a validé : « Ça marche ».
+- README réécrit (icônes, tableaux, sommaire), CONTEXT et CHANGELOG mis à jour.
+
+## 4. Environnement local du mainteneur
+
+- Debian 13, Node.js ≥ 22, elan avec Lean **4.14.0** (démo) et **4.37.0-rc2** (`mathlib-demo`), Rust/Cargo pour Tauri. `rustfmt` n'est pas installé.
+- `mathlib-demo` : `~/.local/share/LeanVisualLab/workspace/mathlib-demo` (9 paquets dans `.lake/packages`). **Ne jamais modifier ses fichiers dans les tests** : travailler sur une copie et comparer une empreinte avant/après (`find … -printf '%p %T@ %s\n' | sort | sha256sum`).
+- Le port `3000` peut être pris par un autre projet du mainteneur : ne pas l'arrêter. Les serveurs de test d'un agent tournent sur `3100` (en patchant `listen`, puisque `server.ts` code le port en dur).
+- Application installée : `/usr/bin/lean-visual-lab-desktop`, bridge dans `/usr/lib/Lean Visual Lab/lean-bridge.cjs`.
+
+## 5. Ce qui reste à faire
+
+### 5.1 Prochaine étape immédiate
+
+1. **Publier une nouvelle version** (0.2.1 ou 0.3.0, au choix du mainteneur) avec les deux nouveautés non publiées : changer la version dans `package.json`, `apps/desktop/package.json`, `apps/desktop/src-tauri/tauri.conf.json` et `Cargo.toml` ; déplacer `[Non publié]` du CHANGELOG vers la nouvelle version ; reconstruire le `.deb` ; créer la release GitHub. **Uniquement avec l'accord explicite du mainteneur.**
+2. Recueillir les retours du mainteneur sur l'application installée.
+
+### 5.2 Non vérifié
+
+- **Windows et macOS** : aucun paquet 0.2.0 ; la 0.1.3 Windows n'a été essayée que sous Wine ; le correctif macOS 0.1.3 (Node.js depuis le Finder) n'a pas été essayé sur un vrai Mac.
+- **Réponse réelle d'OpenRouter** (explication d'un élément, explications jointes aux exports) : il faut la clé du mainteneur, qu'il saisit lui-même. Les tests utilisent un faux serveur (`tests/e2e/fakeOpenRouter.cjs`).
+- **Fluidité de l'Explorateur sur de très grandes cartes** (projet Mathlib entier).
+- **Paquets RPM, AppImage et pacman** : non reconstruits depuis la 0.1.x.
+- **Préparation complète de Mathlib depuis zéro** avec la version non publiée (téléchargement de Mathlib) : seul le cas « projet déjà prêt, fichier manquant » a été essayé de bout en bout ; l'écriture pendant `runSetup` est couverte par les tests unitaires.
+
+### 5.3 Limites connues, à traiter si le mainteneur le souhaite
+
+- **Widgets** qui ont besoin de leur JavaScript (`InteractiveExpr`, `PenroseDiagram`, graphiques) : seulement nommés. Le Markdown de `MarkdownDisplay` est affiché brut.
+- **Historique des versions** lié au chemin du projet : un projet renommé ou déplacé repart à zéro. Les explications de l'IA ne durent que la session.
+- **Application de bureau** : « Fichier préparé » s'affiche même si l'enregistrement d'un export échoue.
+- **Explorateur du projet de démonstration** : le premier fichier proposé (`Phase0Demo.lean`) ne contient aucune déclaration ; il faut choisir `Phase0Demo/Basic.lean`.
+- **`Catalogue.lean` jamais mis à jour** : si le catalogue change dans une version future, l'ancien fichier reste ; il faut le supprimer pour obtenir le nouveau. Une idée : un en-tête de version dans le fichier, et proposer (sans l'imposer) une mise à jour.
+- **Deux clics pour voir les exemples** : après « Ouvrir les exemples », il faut encore « Connecter Lean » puis « Synchroniser avec Lean » (c'est le fonctionnement voulu de l'atelier). Un enchaînement proposé, après accord du mainteneur, rendrait la découverte plus directe.
+- **Parcours guidé masqué** : un débutant peut ne pas le trouver ; la visite guidée (boussole) reste visible. À réévaluer selon les retours.
+- **Port `3000` codé en dur** dans `server.ts` : conflit possible avec d'autres projets ; une variable d'environnement (`PORT`) serait plus souple.
+- Pistes héritées de `docs/reports/REMAINING_ISSUES.md` :
+  - parenté des branches sans `mvarId` encore positionnelle (badge « Parenté inférée ») ;
+  - jeton du bureau transmis par `/api/bridge/bootstrap` (limité aux origines Tauri) : un passage par IPC Tauri éviterait la boucle locale ;
+  - scénarios de navigateur automatisés et réguliers (les `tests/e2e/*.mjs` se lancent à la main) ;
+  - suivi plus fin d'un long premier `lake build` / `import Mathlib` (le garde-fou client reste à 3 minutes) ;
+  - Prettier limité à `apps`, `packages`, `services`, `tests` et `server.ts`.
+
+### 5.4 Contraintes de travail
+
+- **La CI GitHub ne tourne pas** : le mainteneur ne souhaite pas activer la facturation. Toutes les vérifications sont locales (section 7).
+- **Rien n'est poussé ni publié sans l'accord explicite du mainteneur**, à redemander pour chaque nouveau travail.
+- Le raccourci `npx tauri` ne répond pas dans ce dépôt : appeler `tauri.js` directement (section 7).
+- Ne pas installer d'autre toolchain Lean ni télécharger quoi que ce soit sans demander.
+
+## 6. Workflow de développement
+
+- Le travail se fait aujourd'hui en local avec des sessions Claude Code, sur `main` : développement, vérifications réelles contre Lean, construction du `.deb`.
+- Historiquement, un **agent cloud** (sans Lean ni Rust) développait et testait la partie TypeScript, et la **machine locale** validait contre le vrai moteur et consignait les résultats dans `docs/reports/`.
+- Messages de commit et commentaires de code en anglais ; documentation utilisateur et rapports en français. Les commits se terminent par la ligne `Co-Authored-By` de l'agent.
+
+## 7. Commandes de référence
 
 ```bash
+export PATH=$HOME/.elan/bin:$HOME/.cargo/bin:$PATH
 npm install
 npm run dev                 # Web : Express + Vite sur :3000
 npm run lint                # typecheck TypeScript
@@ -86,11 +157,25 @@ npm run test:integration    # vrai serveur LSP Lean 4 (ignoré si lean absent)
 npm run build && npm run build:bridge
 node tests/e2e/explorer.e2e.mjs            # Explorateur, Chromium + vrai Lean (serveur lancé)
 node tests/e2e/explorerResilience.e2e.mjs  # pannes (après npm run build, port 3000 libre)
+node tests/e2e/widgets.e2e.mjs             # widgets ProofWidgets4
 cd apps/desktop && node ../../node_modules/.bun/@tauri-apps+cli@2.13.1/node_modules/@tauri-apps/cli/tauri.js build --bundles deb -- --offline --locked   # paquet .deb
 ```
 
-Pièges connus côté local : lancer le binaire desktop avec `env -u LD_LIBRARY_PATH -u LD_PRELOAD WAYLAND_DISPLAY=wayland-0 DISPLAY=:0` ; limite de `maxConcurrentSessions: 2` côté bridge (libérée quand la page se ferme ; via `POST /sessions/stop` pour un script) ; les timelines `plainGoal` ne rapportent des buts que sur les lignes de tactique (jamais sur les signatures ni les en-têtes `:= by` seuls) ; les symboles de document ne sont disponibles qu'après indexation LSP (réessais ~9 s) ; le premier `import Mathlib.Tactic` peut élaborer plusieurs minutes avant la fin du traitement.
+Pour aller plus vite, lancer en parallèle les vérifications indépendantes : lint, format, build + build du bridge, et les groupes vitest `tests/unit tests/frontend tests/security`, `tests/integration/{leanLsp,leanWidgets,lspTransport}`, `validationFlow`, `{processLifecycle,clientSessions}`.
 
-## 7. Sécurité
+Vérifier un fichier Mathlib en lecture seule : `LEAN_PATH=<chaque .lake/packages/*/.lake/build/lib/lean, séparés par :> lean fichier.lean` avec la toolchain du projet.
 
-Authentification Bearer sur toutes les routes `/api/bridge/*` (hors `/bootstrap`), contrôle d'origine (`LEAN_BRIDGE_ALLOWED_ORIGINS`), confinement des chemins (`LEAN_WORKSPACE_ROOT`), workspace trust pour les projets externes. Voir `docs/security/THREAT_MODEL.md`.
+Pièges connus côté local :
+
+- lancer le binaire de bureau avec `env -u LD_LIBRARY_PATH -u LD_PRELOAD WAYLAND_DISPLAY=wayland-0 DISPLAY=:0` ;
+- `maxConcurrentSessions: 2` côté bridge (libéré quand la page se ferme, ou par `POST /sessions/stop` depuis un script) ;
+- « Connecter Lean » démarre seulement le moteur : il faut « Synchroniser avec Lean » pour envoyer le fichier ;
+- les chronologies `plainGoal` ne rapportent des buts que sur les lignes de tactique ;
+- les symboles de document n'arrivent qu'après indexation LSP (réessais ~9 s) ;
+- le premier `import Mathlib` peut élaborer plusieurs minutes ;
+- tuer le wrapper `npx tsx` laisse tourner le serveur enfant : le retrouver avec `ss -ltnp` ;
+- le `.deb` est produit avec des espaces dans son nom (`Lean Visual Lab_…`) ; celui publié sur GitHub s'appelle `Lean.Visual.Lab_…`.
+
+## 8. Sécurité
+
+Authentification Bearer sur toutes les routes `/api/bridge/*` (hors `/bootstrap`), contrôle d'origine (`LEAN_BRIDGE_ALLOWED_ORIGINS`) et d'hôte, confinement des chemins (`LEAN_WORKSPACE_ROOT`), workspace trust pour les projets externes, CSP stricte dans l'application de bureau, widgets affichés sans exécuter de JavaScript, clé OpenRouter jamais persistée. Voir `docs/security/THREAT_MODEL.md` et `SECURITY.md`.

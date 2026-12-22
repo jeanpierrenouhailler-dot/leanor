@@ -1,78 +1,180 @@
-# Lean Visual Lab — version 0.2.0
+# 🧪 Lean Visual Lab
 
-Application publique d'exploration et de visualisation pédagogique des preuves formelles produites par **Lean 4**.
+![Version](https://img.shields.io/badge/version-0.2.0-blue)
+![Licence](https://img.shields.io/badge/licence-MIT-green)
+![Lean 4](https://img.shields.io/badge/Lean-4-purple)
+![Tauri 2](https://img.shields.io/badge/Tauri-2-orange)
+![React](https://img.shields.io/badge/React-TypeScript-61dafb)
+![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933)
 
-> **Règle d'autorité formelle** : Lean 4 est le seul moteur autorisé à confirmer la validité d'une preuve. L'application ne simule jamais une vérification formelle et distingue explicitement les réponses issues de Lean 4, les données dérivées, les exemples statiques et les futures propositions IA.
+Une application pour **explorer et comprendre** les preuves formelles écrites en **Lean 4**. Elle montre leur chronologie, leur arbre de buts, leurs dépendances et les étapes de leur validation.
 
-## État du projet
+> [!IMPORTANT]
+> 🛡️ **Lean 4 est le seul juge.** L'application ne simule jamais une vérification formelle. Elle sépare toujours ce que Lean 4 a répondu, ce qui en est déduit, les exemples statiques et les propositions de l'IA.
 
-- **Phase 0 — Fondation** ✅ : bridge Lean (`services/lean-bridge`), serveur Express + WebSocket, démonstrateur web.
-- **Phase 1 — Visualisation interactive & Workspace Trust** ✅ : `ProofFlowVisualizer` (chronologie de tactiques jouable), cycle RPC complet (`connect`/`keepAlive`/`release`), suivi `fileProgress`, workspace trust (lecture seule par défaut, approbation explicite des projets externes).
-- **Phase 2 — Arbres de preuve & inspection de sous-expressions** ✅ : symboles de document via `textDocument/documentSymbol`, inspection de sous-expressions via Lean RPC (`infoToInteractive`) avec repli `hover`, diffs de contexte par étape, graphe d'arbre de preuve ramifié (`ProofTreeGraph`), onboarding intégré avec mode démo automatique.
-- **Phase 3 — Dépendances réelles & arbre de buts `mvarId`** ✅ : résolution réelle des dépendances Lean (`textDocument/definition` + `hover`, classées `lean-lsp` sans invention, signatures dépliables, étapes référençantes), théorème ramifié réel dans le projet démo (`and_intro_demo`), arbre de buts par `mvarId`/case (`ProofGoalBranch`), sélection d'une branche synchronisée avec la chronologie et l'éditeur, bannière « but fermé », état « non résolu » explicite en cas d'échec LSP.
-- **Après la phase 3** : assistant pédagogique IA OpenRouter (`:free` uniquement, facultatif), bibliothèque Mathlib à la demande, parcours guidé (`GuidedWorkflow`), exemples progressifs (`ProgressiveExamples.lean`), niveaux d'affichage progressif, et durcissement complet de l'audit (sécurité, versionnage LSP, accessibilité).
-- **Explorateur de validation (version 0.2.0, 21 décembre 2026)** ✅ : carte de ce que Lean a observé pour un théorème, un fichier ou le projet, avec dépendances, axiomes, étapes de la validation, exports, comparaison de versions conservées après la fermeture, explications de l'IA et widgets `ProofWidgets4` (HTML et SVG seulement).
+---
 
-Dernière version : [v0.2.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), paquet Debian/Ubuntu (amd64). Ce qui reste à faire est listé dans `CONTEXT.md`.
+## 📑 Sommaire
 
-Voir `docs/specifications/PHASE_{0..3}.md` pour les spécifications détaillées, `docs/reports/` pour les comptes rendus d'audit et de validation locale, ainsi que `CONTRIBUTING.md`, `SECURITY.md` et `docs/RELEASE_READINESS.md`.
+- [📍 État du projet](#-état-du-projet)
+- [✨ Fonctionnalités](#-fonctionnalités)
+- [🚀 Démarrage rapide](#-démarrage-rapide)
+- [🧰 Prérequis](#-prérequis)
+- [⚙️ Installation et configuration](#️-installation-et-configuration)
+- [🤖 Assistant pédagogique IA](#-assistant-pédagogique-ia-openrouter-gratuit)
+- [🌐 Lancement Web](#-lancement-web)
+- [🖥️ Application de bureau](#️-application-de-bureau-debianubuntu)
+- [📐 Projet Lean de démonstration](#-projet-lean-de-démonstration)
+- [📚 Exemples Mathlib](#-exemples-mathlib)
+- [✅ Tests et vérifications](#-tests-et-vérifications)
+- [⚠️ Limitations connues](#️-limitations-connues)
+- [🛠️ Dépannage](#️-dépannage)
+- [📖 Documentation du projet](#-documentation-du-projet)
 
-## Fonctionnalités principales
+---
 
-- **Connexion à un vrai moteur Lean 4** : session LSP (`lean --server`) pilotée par le bridge Node, état de preuve interrogé en direct (`$/lean/plainGoal`, RPC `Lean.Widget`).
-- **Chronologie de preuve interactive** : étapes de tactiques avec lecture/pause, synchronisation du curseur, diffs d'hypothèses et de buts entre étapes.
-- **Graphe d'arbre de preuve** : vue linéaire ou ramifiée, branches identifiées par `mvarId`, clic sur une branche pour inspecter son but.
-- **Inspection de sous-expressions** : type, forme explicite et documentation renvoyés par Lean RPC / hover au survol d'un terme.
-- **Contour de document autoritatif** : théorèmes et définitions listés via `documentSymbol`, jamais devinés côté client.
-- **Explorateur de validation** : carte interactive d'un théorème (buts, tactiques, branches, verdict), construite uniquement à partir des réponses de Lean, avec la provenance de chaque relation, analyse à la demande de ses dépendances et axiomes, étapes de sa validation jusqu'au noyau, cartes du projet et de ses fichiers, recherche, filtres et mini-carte, exports SVG, PNG et JSON, comparaison avec les versions précédentes, explication d'un élément par l'IA, toujours marquée comme proposition ([spécification](docs/specifications/VALIDATION_FLOW_MAP.md)).
-- **Widgets Lean** : dans l'espace de travail, le contenu HTML et SVG de `ProofWidgets4` (`#html`, `HtmlDisplay`, panneaux de preuve) s'affiche à la ligne du curseur, sans exécuter de JavaScript ([spécification](docs/specifications/LEAN_WIDGETS.md)).
-- **Parcours guidé & verdict visuel** : panneau d'aide contextuelle en 6 étapes (masqué par défaut, à afficher dans Paramètres → « Parcours guidé » ; déplaçable, surbrillance en direct, retour en arrière), badge de verdict vert/rouge dans la barre d'éditeur, distinction claire des fichiers de configuration (`lakefile.toml`, `lean-toolchain`…) non exécutables et garde-fou de 3 min sur l'attente LSP.
-- **Bibliothèque Mathlib** : catalogue curaté de théorèmes réels par domaine, création à la demande d'un projet isolé `mathlib-demo` dans `LEAN_WORKSPACE_ROOT`, fichier `MathlibDemo/Catalogue.lean` livré avec les 18 théorèmes prêts à l'emploi (bouton « Ouvrir les exemples »), et rapatriement vérifié par Lean + Mathlib dans l'éditeur.
-- **Documentation & infobulles bilingues** : page Documentation intégrée (Glossaire de 24 termes + Encyclopédie Lean en 6 chapitres) et infobulles pédagogiques sur chaque contrôle, ainsi qu'une visite guidée avec mode démo automatique (réouvrable via le bouton boussole).
-- **Gestion dynamique des projets** : liste filtrable de tous les projets de `LEAN_WORKSPACE_ROOT`, enregistrement du fichier courant (projets utilisateur approuvés), renommage et suppression avec confirmations, et repli de détection directe sur `~/.elan/toolchains/*/bin`.
-- **Ouverture non destructive** : le projet de démonstration est protégé (`trusted-demo`) et les projets Lean externes sont ouverts en lecture seule avec approbation de confiance explicite (modale) avant toute session ou écriture.
-- **Application Desktop Tauri 2** : paquet Debian/Ubuntu publié avec chaque version, embarquant le bridge bundle et le projet de démonstration ; Tauri sait aussi produire RPM, AppImage et pacman.
+## 📍 État du projet
 
-## Prérequis
+| Étape                                      | Contenu                                                                                                                                                                             | État |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--: |
+| 🧱 **Phase 0** — Fondation                 | Bridge Lean (`services/lean-bridge`), serveur Express + WebSocket, démonstrateur web                                                                                                |  ✅  |
+| 🎞️ **Phase 1** — Visualisation & confiance | `ProofFlowVisualizer` (chronologie jouable), cycle RPC complet, suivi `fileProgress`, projets externes en lecture seule avec approbation explicite                                  |  ✅  |
+| 🌳 **Phase 2** — Arbres & sous-expressions | Symboles `documentSymbol`, inspection RPC `infoToInteractive` (repli `hover`), diffs de contexte, graphe ramifié `ProofTreeGraph`, visite guidée                                    |  ✅  |
+| 🔗 **Phase 3** — Dépendances & `mvarId`    | Dépendances réelles (`definition` + `hover`), arbre de buts par `mvarId`/case, branches interactives, état « non résolu » explicite                                                 |  ✅  |
+| 🎓 **Après la phase 3**                    | Assistant IA OpenRouter (`:free`), Bibliothèque Mathlib, parcours guidé, exemples progressifs, niveaux d'affichage, durcissement de sécurité                                        |  ✅  |
+| 🗺️ **Explorateur de validation** — v0.2.0  | Carte de ce que Lean a observé (théorème, fichier, projet), dépendances, axiomes, étapes jusqu'au noyau, exports, comparaison de versions, explications IA, widgets `ProofWidgets4` |  ✅  |
+| 🆕 **Non publié** (sur `main`)             | Parcours guidé masqué par défaut (réglage dans Paramètres) et fichier `MathlibDemo/Catalogue.lean` avec 18 théorèmes prêts à l'emploi                                               |  ✅  |
 
-- **Node.js** `>= 22` et **npm** `>= 10` (ou `pnpm` via `corepack`).
-- **Lean 4 / Elan / Lake** (optionnel pour démarrer l'interface, **indispensable** pour la vérification formelle réelle et les tests d'intégration Lean).
-- **Rust / Cargo + WebView système** (uniquement pour compiler l'application Desktop Tauri 2).
+📦 Dernière version publiée : [v0.2.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), paquet Debian/Ubuntu (amd64).
+🧭 La liste complète de ce qui a été fait et de ce qui reste à faire se trouve dans [`CONTEXT.md`](CONTEXT.md). L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md).
 
-## Installation de Lean 4 (Elan)
+---
 
-```bash
-curl https://elan.lean-lang.org/elan-init.sh -sSf | sh
-source "$HOME/.elan/env"
-elan --version
-lean --version
-lake --version
-```
+## ✨ Fonctionnalités
 
-## Installation et configuration
+### 🔌 Lean 4 en direct
+
+- **Vrai moteur Lean 4** : une session LSP (`lean --server`) pilotée par le bridge Node. L'état de preuve vient de Lean (`$/lean/plainGoal`, RPC `Lean.Widget`).
+- **Contour du document** : les théorèmes et définitions sont listés par `documentSymbol`. Ils ne sont jamais devinés par l'interface.
+- **Verdict visuel** : un badge vert ou rouge à côté de l'éditeur. Il n'annonce « Vérifié par Lean 4 » qu'une fois que Lean a traité la version exacte du document.
+
+### 🎞️ Comprendre une preuve
+
+- **Chronologie interactive** : les étapes de tactiques avec lecture/pause, le curseur synchronisé et les différences d'hypothèses et de buts entre étapes.
+- **Graphe d'arbre de preuve** : vue linéaire ou ramifiée, branches identifiées par `mvarId`. Un clic sur une branche montre son but.
+- **Inspection de sous-expressions** : le type, la forme explicite et la documentation d'un terme, renvoyés par Lean (RPC ou `hover`).
+
+### 🗺️ Explorateur de validation
+
+- 🧩 **Carte d'un théorème** : buts, tactiques, branches et verdict, avec la provenance de chaque relation. Ce que Lean ne rapporte pas est marqué « non observable ».
+- 🔗 **Dépendances et axiomes** : analyse à la demande, regroupée par fichier, bibliothèque et module.
+- 🏁 **Étapes de la validation** : de la lecture des imports jusqu'au noyau, avec les messages de Lean.
+- 🗂️ **Cartes du projet et de ses fichiers** : navigation Projet › Fichier › Élément.
+- 🔎 **Se repérer** : recherche, filtres, mini-carte, niveaux Découverte / Intermédiaire / Expert.
+- 💾 **Exporter et comparer** : exports SVG, PNG et JSON, et comparaison avec les versions précédentes, conservées après la fermeture.
+- 🤖 **Explication d'un élément par l'IA**, toujours marquée « Proposition d'IA ».
+- 📄 [Spécification complète](docs/specifications/VALIDATION_FLOW_MAP.md).
+
+### 🧩 Widgets Lean
+
+Le contenu HTML et SVG de `ProofWidgets4` (`#html`, `HtmlDisplay`, panneaux de preuve) s'affiche à la ligne du curseur, **sans exécuter de JavaScript** ([spécification](docs/specifications/LEAN_WIDGETS.md)).
+
+### 🎓 Apprendre
+
+- 🧭 **Parcours guidé** : un panneau d'aide en 6 étapes, déplaçable, avec surbrillance en direct et retour en arrière. Il est **masqué par défaut** ; on l'affiche dans **Paramètres → Parcours guidé**.
+- 🗺️ **Visite guidée** avec mode démo automatique (bouton boussole).
+- 📖 **Documentation intégrée** : glossaire de 24 termes et encyclopédie Lean en 6 chapitres.
+- 💬 **Infobulles bilingues** (FR/EN) sur chaque contrôle.
+- 🎚️ **Trois niveaux d'affichage** : Découverte, Intermédiaire, Expert.
+
+### 📚 Bibliothèque Mathlib
+
+- Un catalogue de 18 théorèmes réels de Mathlib, classés par domaine.
+- Le projet isolé `mathlib-demo` est créé à la demande dans `LEAN_WORKSPACE_ROOT`.
+- ✨ **Exemples prêts à l'emploi** : le projet contient `MathlibDemo/Catalogue.lean`, avec les 18 théorèmes. Le bouton **« Ouvrir les exemples »** l'ouvre directement ([détails](#-exemples-mathlib)).
+
+### 🗃️ Projets
+
+- 📋 Liste filtrable de tous les projets de `LEAN_WORKSPACE_ROOT`.
+- 💾 Enregistrement du fichier courant (projets utilisateur approuvés), renommage et suppression avec confirmation.
+- 🔒 **Ouverture non destructive** : le projet de démonstration est protégé (`trusted-demo`) ; les projets externes s'ouvrent en lecture seule, et une approbation explicite est demandée avant toute session ou écriture.
+
+### 🖥️ Application de bureau
+
+Une application **Tauri 2** publiée en paquet Debian/Ubuntu, avec son bridge et le projet de démonstration. Tauri sait aussi produire RPM, AppImage et pacman.
+
+---
+
+## 🚀 Démarrage rapide
 
 ```bash
 npm install
+cp .env.example .env
+npm run dev
+```
+
+Puis ouvrir <http://localhost:3000>. Dans l'atelier : **Connecter Lean** démarre le moteur, puis **Synchroniser avec Lean** lui envoie le fichier ouvert. Les déclarations et le verdict apparaissent ensuite.
+
+---
+
+## 🧰 Prérequis
+
+| Outil                         | Version           | Usage                                                        |
+| ----------------------------- | ----------------- | ------------------------------------------------------------ |
+| 🟢 **Node.js** / **npm**      | `>= 22` / `>= 10` | Interface et bridge (ou `pnpm` via `corepack`)               |
+| 🟣 **Lean 4 / Elan / Lake**   | via elan          | Facultatif pour l'interface, **indispensable** pour vérifier |
+| 🦀 **Rust / Cargo + WebView** | stable            | Seulement pour compiler l'application de bureau Tauri 2      |
+
+### 🟣 Installer Lean 4 (Elan)
+
+```bash
+curl https://elan.lean-lang.org/elan-init.sh -sSf | sh
+```
+
+```bash
+source "$HOME/.elan/env" && elan --version && lean --version && lake --version
+```
+
+---
+
+## ⚙️ Installation et configuration
+
+```bash
+npm install
+```
+
+```bash
 cp .env.example .env
 ```
 
 Variables disponibles dans `.env` :
 
-- `LEAN_BRIDGE_HOST` : adresse de boucle locale par défaut (`127.0.0.1`).
-- `LEAN_BRIDGE_PORT` : port du démon autonome (`43120`).
-- `LEAN_WORKSPACE_ROOT` : répertoire autorisé supplémentaire pour l'inspection non destructive de projets Lean (par défaut seul `lean/examples` est accessible).
-- `LEAN_BRIDGE_ALLOWED_ORIGINS` : origines HTTP supplémentaires autorisées.
-- `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` : clés du **l'assistant pédagogique IA** (facultatif, modèles gratuits OpenRouter uniquement) ; configurable aussi dans les Paramètres de l'application (mémoire du bridge, jamais persistée).
+| Variable                      | Rôle                                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `LEAN_BRIDGE_HOST`            | Adresse de boucle locale (par défaut `127.0.0.1`)                                                       |
+| `LEAN_BRIDGE_PORT`            | Port du bridge autonome (`43120`)                                                                       |
+| `LEAN_WORKSPACE_ROOT`         | Dossier supplémentaire autorisé pour vos projets Lean (par défaut, seul `lean/examples` est accessible) |
+| `LEAN_BRIDGE_ALLOWED_ORIGINS` | Origines HTTP supplémentaires autorisées                                                                |
+| `OPENROUTER_API_KEY`          | Clé de l'assistant pédagogique IA (facultatif)                                                          |
+| `OPENROUTER_MODEL`            | Modèle gratuit OpenRouter (`:free`) à utiliser                                                          |
 
-## Assistant pédagogique IA (OpenRouter, gratuit)
+---
 
-L'application intègre un assistant IA **pédagogique et honnête** : il explique les buts, hypothèses et tactiques à partir des données réellement renvoyées par Lean 4, mais **ne vérifie jamais rien** — toute sortie IA est tracée `origin: 'ai-proposal'`, `isFormalProof: false` et affichée avec un avertissement explicite. Seuls les modèles gratuits OpenRouter (ids `:free`) peuvent être utilisés ; la liste est récupérée dynamiquement (prix d'entrée et de sortie nuls) et aucune clé n'est jamais écrite sur disque ni renvoyée par l'API.
+## 🤖 Assistant pédagogique IA (OpenRouter, gratuit)
 
-Configuration : Paramètres → « Assistant pédagogique (IA OpenRouter) » (clé + modèle), ou `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` dans `.env`.
+L'assistant explique les buts, hypothèses et tactiques à partir des données **réellement renvoyées par Lean 4**, mais **ne vérifie jamais rien**.
 
-## Lancement Web
+- 🏷️ Chaque réponse est marquée `origin: 'ai-proposal'`, `isFormalProof: false`, et affichée avec un avertissement.
+- 💸 Seuls les modèles gratuits (ids `:free`, prix nuls) sont proposés ; la liste est récupérée en direct.
+- 🔑 La clé n'est jamais écrite sur disque ni renvoyée par l'API.
 
-Démarre le serveur Express (hébergeant `/api/bridge` + WebSocket) et Vite sur le port `3000` :
+⚙️ Configuration : **Paramètres → « Assistant pédagogique (IA OpenRouter) »** (clé + modèle), ou `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` dans `.env`.
+
+---
+
+## 🌐 Lancement Web
+
+Le serveur Express (avec `/api/bridge` et le WebSocket) et Vite écoutent sur le port `3000` :
 
 ```bash
 npm run dev
@@ -82,10 +184,17 @@ Build de production :
 
 ```bash
 npm run build
+```
+
+```bash
 npm run build:bridge   # bundle autonome du bridge : dist-bridge/lean-bridge.cjs
 ```
 
-## Installer l'application de bureau (Debian/Ubuntu)
+---
+
+## 🖥️ Application de bureau (Debian/Ubuntu)
+
+### 📦 Installer le paquet
 
 Téléchargez `Lean.Visual.Lab_0.2.0_amd64.deb` depuis la [page de la version](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), puis :
 
@@ -93,67 +202,121 @@ Téléchargez `Lean.Visual.Lab_0.2.0_amd64.deb` depuis la [page de la version](h
 sudo apt install ./Lean.Visual.Lab_0.2.0_amd64.deb
 ```
 
-Le paquet remplace une version 0.1.x. L'application se lance depuis le menu ou avec `lean-visual-lab-desktop`. Elle a besoin de Node.js pour son service et de Lean 4 (elan) pour vérifier les preuves. Les projets Mathlib sont créés dans `~/.local/share/LeanVisualLab/workspace`.
+- ▶️ L'application se lance depuis le menu ou avec `lean-visual-lab-desktop`.
+- 🔄 Le paquet remplace une version 0.1.x.
+- 🧩 Elle a besoin de **Node.js** pour son service et de **Lean 4** (elan) pour vérifier les preuves.
+- 📁 Les projets Mathlib sont créés dans `~/.local/share/LeanVisualLab/workspace`.
 
-## Lancement Desktop (Tauri 2)
+### 🏗️ Compiler l'application
 
-Depuis un environnement disposant de Rust (`rustc`, `cargo`) et des bibliothèques WebView du système (voir `apps/desktop/README.md`) :
+Il faut Rust (`rustc`, `cargo`) et les bibliothèques WebView du système (voir [`apps/desktop/README.md`](apps/desktop/README.md)) :
 
 ```bash
 npm --workspace=@lvl/desktop run dev     # développement
+```
+
+```bash
 npm --prefix apps/desktop run build      # installateurs (bundle Tauri activé)
 ```
 
-En mode packagé, le shell Tauri lance `node <resource_dir>/lean-bridge.cjs` (bridge bundle embarqué + ressources `phase0-demo`), même sur un ordinateur qui contient aussi le dépôt ; `LEAN_VISUAL_LAB_ROOT` permet de lui faire utiliser les sources. Une compilation de développement utilise les sources du dépôt avec `node --import tsx`.
-
-Pour ne produire que le paquet Debian, sans réseau :
+Pour ne produire que le paquet Debian, sans réseau (après `npm run build` et `npm run build:bridge`) :
 
 ```bash
 cd apps/desktop && node ../../node_modules/.bun/@tauri-apps+cli@2.13.1/node_modules/@tauri-apps/cli/tauri.js build --bundles deb -- --offline --locked
 ```
 
-## Configurer et tester le projet Lean de démonstration
+Le paquet est produit dans `apps/desktop/src-tauri/target/release/bundle/deb/`.
 
-Le projet isolé se trouve dans `lean/examples/phase0-demo` (statut `trusted-demo`, les théorèmes pédagogiques sont dans `Phase0Demo/Basic.lean` et les 4 exemples progressifs dans `Phase0Demo/ProgressiveExamples.lean`) :
+> [!NOTE]
+> Une fois installée, l'application lance `node <resource_dir>/lean-bridge.cjs` (bridge et projet `phase0-demo` embarqués), même sur un ordinateur qui contient aussi le dépôt. `LEAN_VISUAL_LAB_ROOT` lui fait utiliser les sources. Une compilation de développement utilise les sources du dépôt avec `node --import tsx`.
+
+---
+
+## 📐 Projet Lean de démonstration
+
+Le projet isolé `lean/examples/phase0-demo` (statut `trusted-demo`, Lean `v4.14.0`) contient :
+
+- 📘 `Phase0Demo/Basic.lean` : les théorèmes pédagogiques ;
+- 📗 `Phase0Demo/ProgressiveExamples.lean` : 4 exemples progressifs (arithmétique, branchement, quantificateurs, récurrence).
 
 ```bash
-cd lean/examples/phase0-demo
-lake build
+cd lean/examples/phase0-demo && lake build
 ```
 
-Pour tester le prototype de récupération d'état de preuve directement avec un moteur Lean installé :
+Pour essayer la récupération de l'état de preuve avec un moteur Lean installé :
 
 ```bash
 npm run spike:proof
 ```
 
-## Exécution des tests et vérifications
+---
+
+## 📚 Exemples Mathlib
+
+1. 📥 Dans **Bibliothèque**, préparez Mathlib : le projet `mathlib-demo` est créé dans `LEAN_WORKSPACE_ROOT` (`~/.local/share/LeanVisualLab/workspace` pour l'application de bureau).
+2. 📄 Le fichier `MathlibDemo/Catalogue.lean` y est écrit. Pour chacun des 18 théorèmes du catalogue, il contient le `#check` de l'énoncé Mathlib et un théorème nommé `exemple_…` qui l'utilise.
+3. 🖱️ Cliquez sur **« Ouvrir les exemples »**, puis **Connecter Lean** et **Synchroniser avec Lean**.
+4. ✅ Les 18 déclarations apparaissent avec « Vérifié par Lean 4 (0 erreur) ». On peut les suivre dans la chronologie et dans l'Explorateur.
+
+> [!TIP]
+> Le fichier est écrit une seule fois, et **jamais écrasé** : vous pouvez le modifier librement. Supprimez-le pour qu'il soit recréé à la prochaine ouverture de la Bibliothèque.
+
+---
+
+## ✅ Tests et vérifications
 
 ```bash
-npm run lint              # typecheck TypeScript
+npm run lint              # vérification des types TypeScript
 npm run format:check      # Prettier (périmètre officiel)
 npm test                  # suite complète (unitaires, sécurité, frontend, intégration)
 npm run test:unit
 npm run test:security
 npm run test:frontend
-npm run test:integration  # vrai serveur LSP Lean 4 (résolution de dépendances, timelines)
+npm run test:integration  # vrai serveur LSP Lean 4 (dépendances, chronologies, widgets)
 ```
 
-Note : `tests/integration` exécute des tests contre un vrai serveur LSP `lean --server` lorsqu'il est installé, et signale explicitement les tests ignorés lorsque `lean` est absent de l'environnement.
+🧪 `tests/integration` s'exécute contre un vrai `lean --server` lorsqu'il est installé, et signale les tests ignorés quand `lean` est absent. Des scénarios de navigateur (Chromium + vrai Lean) se trouvent dans `tests/e2e/`.
 
-## Limitations connues
+> [!NOTE]
+> La CI GitHub est désactivée : toutes les vérifications se font en local.
 
-- L'assistant pédagogique OpenRouter (modèles gratuits `:free`) explique uniquement le contexte réel Lean 4 sans jamais vérifier de preuve.
-- Le scan récursif de `LEAN_WORKSPACE_ROOT` explore jusqu'à 4 niveaux de sous-dossiers (en ignorant `.lake`, `.git`, `node_modules`, `build` et `target`).
-- Widgets `ProofWidgets4` : le contenu HTML et SVG (`#html`, `HtmlDisplay`) est affiché dans l'espace de travail ; les widgets qui ont besoin de leur JavaScript (`InteractiveExpr`, `PenroseDiagram`…) sont seulement nommés, et le Markdown reste brut (`docs/specifications/LEAN_WIDGETS.md`).
-- L'historique des versions est lié au chemin du projet ; les explications de l'IA ne durent que le temps de la session.
-- Pas de paquet Windows ni macOS pour la version 0.2.0 (la 0.1.3 Windows est expérimentale).
-- La compilation Desktop Tauri requiert un environnement équipé de Rust et des SDK natifs Linux/Windows/macOS.
-- Licence : MIT (`LICENSE`).
+---
 
-## Dépannage
+## ⚠️ Limitations connues
 
-- **« Service Lean non installé »** : installez `elan` puis exécutez `lake build` dans `lean/examples/phase0-demo` pour télécharger la toolchain `v4.14.0`.
-- **« Origine non autorisée » (`403`)** : vérifiez `LEAN_BRIDGE_ALLOWED_ORIGINS` et accédez via `http://localhost:3000`.
-- **« Chemin hors répertoire autorisé » (`403`)** : configurez `LEAN_WORKSPACE_ROOT` avec le chemin absolu du dossier contenant vos projets Lean.
-- **Desktop : échec de chargement `libstdc++.so.6`** : lancer le binaire avec `env -u LD_LIBRARY_PATH -u LD_PRELOAD` (pollution d'environnement par le bureau hôte).
+- 🤖 L'assistant OpenRouter (modèles `:free`) explique le contexte réel de Lean 4 sans jamais vérifier de preuve.
+- 📂 Le scan de `LEAN_WORKSPACE_ROOT` descend jusqu'à 4 niveaux (en ignorant `.lake`, `.git`, `node_modules`, `build` et `target`).
+- 🧩 Widgets `ProofWidgets4` : ceux qui ont besoin de leur JavaScript (`InteractiveExpr`, `PenroseDiagram`…) sont seulement nommés ; le Markdown reste brut ([détails](docs/specifications/LEAN_WIDGETS.md)).
+- 🕓 L'historique des versions est lié au chemin du projet ; les explications de l'IA ne durent que la session.
+- 📄 `Catalogue.lean` n'est jamais mis à jour automatiquement : si le catalogue change dans une future version, il faut supprimer l'ancien fichier pour obtenir le nouveau.
+- 🪟 Pas de paquet Windows ni macOS pour la version 0.2.0 (la 0.1.3 Windows est expérimentale).
+- 🦀 La compilation de bureau demande Rust et les SDK natifs Linux/Windows/macOS.
+- ⚖️ Licence : MIT ([`LICENSE`](LICENSE)).
+
+---
+
+## 🛠️ Dépannage
+
+| Symptôme                                         | Solution                                                                                                |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| ❌ « Service Lean non installé »                 | Installez `elan`, puis lancez `lake build` dans `lean/examples/phase0-demo` (toolchain `v4.14.0`)       |
+| 🚫 « Origine non autorisée » (`403`)             | Vérifiez `LEAN_BRIDGE_ALLOWED_ORIGINS` et passez par `http://localhost:3000`                            |
+| 📁 « Chemin hors répertoire autorisé » (`403`)   | Donnez à `LEAN_WORKSPACE_ROOT` le chemin absolu du dossier de vos projets Lean                          |
+| 📭 Aucune déclaration après « Connecter Lean »   | Cliquez sur **Synchroniser avec Lean** : la connexion démarre seulement le moteur                       |
+| 🐢 Premier `import Mathlib` très long            | Normal : Lean charge Mathlib, cela peut prendre plusieurs minutes la première fois                      |
+| 🖥️ Bureau : échec de chargement `libstdc++.so.6` | Lancez le binaire avec `env -u LD_LIBRARY_PATH -u LD_PRELOAD` (environnement pollué par le bureau hôte) |
+
+---
+
+## 📖 Documentation du projet
+
+| Document                                                    | Contenu                                               |
+| ----------------------------------------------------------- | ----------------------------------------------------- |
+| 🧭 [`CONTEXT.md`](CONTEXT.md)                               | État complet du projet, ce qui est fait, ce qui reste |
+| 📝 [`CHANGELOG.md`](CHANGELOG.md)                           | Historique des versions                               |
+| 📐 `docs/specifications/`                                   | Spécifications des phases 0 à 3, Explorateur, widgets |
+| 🏛️ `docs/architecture/`, `docs/adr/`                        | Architecture, modèle de données, décisions            |
+| 📊 `docs/reports/`                                          | Comptes rendus d'audit et de validation locale        |
+| 🔐 [`SECURITY.md`](SECURITY.md), `docs/security/`           | Politique de sécurité et modèle de menace             |
+| 🤝 [`CONTRIBUTING.md`](CONTRIBUTING.md)                     | Contribuer au projet                                  |
+| 🚢 [`docs/RELEASE_READINESS.md`](docs/RELEASE_READINESS.md) | Préparer une version                                  |
