@@ -230,13 +230,20 @@ npm --workspace=@lvl/desktop run dev     # développement
 npm --prefix apps/desktop run build      # installateurs (bundle Tauri activé)
 ```
 
-Pour ne produire que le paquet Debian, sans réseau (après `npm run build` et `npm run build:bridge`) :
+Pour ne produire que le paquet Debian, sans réseau (la commande lance elle-même `npm run build` et `npm run build:bridge`) :
 
 ```bash
 cd apps/desktop && node ../../node_modules/.bun/@tauri-apps+cli@2.13.1/node_modules/@tauri-apps/cli/tauri.js build --bundles deb -- --offline --locked
 ```
 
 Le paquet est produit dans `apps/desktop/src-tauri/target/release/bundle/deb/`.
+
+> [!TIP]
+> 🧪 Pour essayer un paquet local par-dessus une version déjà installée de même numéro :
+>
+> ```bash
+> sudo apt install --reinstall "./apps/desktop/src-tauri/target/release/bundle/deb/Lean.Visual.Lab_0.2.0+cbaf616_amd64.deb"
+> ```
 
 > [!NOTE]
 > Une fois installée, l'application lance `node <resource_dir>/lean-bridge.cjs` (bridge et projet `phase0-demo` embarqués), même sur un ordinateur qui contient aussi le dépôt. `LEAN_VISUAL_LAB_ROOT` lui fait utiliser les sources. Une compilation de développement utilise les sources du dépôt avec `node --import tsx`.

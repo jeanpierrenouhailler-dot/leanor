@@ -2,7 +2,7 @@
 
 Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : **2026-12-23**.
 
-**État** : version **0.2.0 publiée** le 21 décembre 2026 (Explorateur de validation et ses compléments). Depuis, `main` contient trois nouveautés **non publiées** : le parcours guidé masqué par défaut et les exemples Mathlib prêts à l’emploi (commit `095eabe`), puis le menu « Guides » (23 décembre 2026, poussé sur `main`). Un paquet local `0.2.0+095eabe` a été construit, installé et essayé par le mainteneur le 22 décembre 2026 : « Ça marche ». La suite du travail est en section 5.
+**État** : version **0.2.0 publiée** le 21 décembre 2026 (Explorateur de validation et ses compléments). Depuis, `main` contient trois nouveautés **non publiées** : le parcours guidé masqué par défaut et les exemples Mathlib prêts à l’emploi (commit `095eabe`), puis le menu « Guides » (commit `cbaf616`, 23 décembre 2026). Le dernier paquet local, `0.2.0+cbaf616`, contient tout cela ; le mainteneur l'a installé et essayé le 23 décembre 2026 : « Ça marche ». La suite du travail est en section 5.
 
 ## 1. Qu'est-ce que ce projet ?
 
@@ -42,6 +42,7 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 | —     | Explorateur de validation, phases 1 à 4, et compléments                                                   | ✅ Terminé                |
 | —     | Version 0.2.0 publiée                                                                                     | ✅ Publiée                |
 | —     | Parcours guidé masqué par défaut, exemples Mathlib prêts à l'emploi                                       | ✅ Sur `main`, non publié |
+| —     | Menu « Guides » (guide Fermat/Beal, documentation seule)                                                  | ✅ Sur `main`, non publié |
 
 ### 13 décembre 2026 — Fondation (phase 0)
 
@@ -92,12 +93,14 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 - **Paquet local** `Lean.Visual.Lab_0.2.0+095eabe_amd64.deb` (non publié) construit, installé par le mainteneur ; l'application installée a créé `Catalogue.lean` dans le vrai `mathlib-demo`. Le mainteneur a validé : « Ça marche ».
 - README réécrit (icônes, tableaux, sommaire), CONTEXT et CHANGELOG mis à jour.
 
-### 23 décembre 2026 — Menu « Guides » (non publié)
+### 23 décembre 2026 — Menu « Guides » (non publié, commit `cbaf616`, poussé sur `main`)
 
 - Le mainteneur a proposé un exemple réel : `FermatLastTheorem.lean` du dépôt public `mathcommunity/oai-math-revised` (Apache-2.0). Il déduit Fermat de la conjecture de Beal, prouvée dans 655 fichiers Lean, et demande Lean v4.34.1, Mathlib au commit `d13f23b`, et 35 `require` (60 paquets dans le manifeste). Le mainteneur **ne souhaite pas compiler** cet exemple : machine pas assez puissante, pas assez d'espace disque, pas le temps.
 - Nouveau menu **« Guides »** (`apps/web/src/components/GuidesView.tsx`, textes dans `packages/i18n/src/guideTranslations.ts`, tests dans `tests/frontend/guidesView.test.tsx`) : un guide de mise en œuvre en 9 étapes. Il décrit l'évaluation, le clone partiel, la toolchain, le choix entre projet officiel et projet minimal, le cache Mathlib, la compilation hors de l'application, `#print axioms`, `comparator` et l'exploration dans l'application. S'y ajoutent une grille de lecture du résultat et les limites de l'application.
 - **Rien n'a été exécuté** : la page l'annonce en tête. Les faits sur le dépôt ont été lus sur GitHub le 23 décembre 2026. Le lakefile minimal proposé n'a pas été essayé. L'adresse GitHub est affichée en texte, pas en lien, pour ne pas faire quitter la fenêtre de l'application de bureau.
-- Vérifications : lint, format et build OK ; 310 tests unitaires, frontend et sécurité passent (dont 7 nouveaux). Dans Chromium, les 9 étapes, le sommaire, le thème sombre et l'affichage mobile ont été contrôlés sans erreur de console.
+- Vérifications : lint, format et build OK ; 310 tests unitaires, frontend et sécurité passent (dont 7 nouveaux). Dans Chromium, les 9 étapes, le sommaire, le thème sombre et l'affichage mobile ont été contrôlés sans erreur de console. Les tests d'intégration avec Lean n'ont pas été relancés (le bridge n'a pas changé).
+- **Paquet local** `Lean.Visual.Lab_0.2.0+cbaf616_amd64.deb` (non publié, version 0.2.0 dans le paquet) construit puis installé par le mainteneur avec `sudo apt install --reinstall …`. Le mainteneur a validé : « Ça marche ».
+- README, CONTEXT et CHANGELOG mis à jour en fin de journée.
 
 ## 4. Environnement local du mainteneur
 
@@ -111,7 +114,8 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 ### 5.1 Prochaine étape immédiate
 
 1. **Publier une nouvelle version** (0.2.1 ou 0.3.0, au choix du mainteneur) avec les nouveautés non publiées (parcours guidé, exemples Mathlib, menu « Guides ») : changer la version dans `package.json`, `apps/desktop/package.json`, `apps/desktop/src-tauri/tauri.conf.json` et `Cargo.toml` ; déplacer `[Non publié]` du CHANGELOG vers la nouvelle version ; reconstruire le `.deb` ; créer la release GitHub. **Uniquement avec l'accord explicite du mainteneur.**
-2. Recueillir les retours du mainteneur sur l'application installée.
+2. Recueillir les retours du mainteneur sur l'application installée (paquet `0.2.0+cbaf616`), en particulier sur le menu « Guides ».
+3. Corriger, si le mainteneur le souhaite, le débordement horizontal dû à l'infobulle du bouton « Paramètres » (voir 5.3).
 
 ### 5.2 Non vérifié
 
@@ -184,7 +188,10 @@ Pièges connus côté local :
 - les symboles de document n'arrivent qu'après indexation LSP (réessais ~9 s) ;
 - le premier `import Mathlib` peut élaborer plusieurs minutes ;
 - tuer le wrapper `npx tsx` laisse tourner le serveur enfant : le retrouver avec `ss -ltnp` ;
-- le `.deb` est produit avec des espaces dans son nom (`Lean Visual Lab_…`) ; celui publié sur GitHub s'appelle `Lean.Visual.Lab_…`.
+- le `.deb` est produit avec des espaces dans son nom (`Lean Visual Lab_…`) ; celui publié sur GitHub s'appelle `Lean.Visual.Lab_…`. Pour un paquet local non publié, le copier sous `Lean.Visual.Lab_<version>+<commit>_amd64.deb` (ex. `0.2.0+cbaf616`) ;
+- la construction Tauri lance elle-même `npm run build` et `npm run build:bridge` (`beforeBuildCommand`) ; elle dure quelques minutes : la lancer en arrière-plan. L'interface est compressée dans le binaire : pour vérifier son contenu, chercher dans `dist/assets/*.js` ;
+- le dossier `bundle/deb/` garde les anciens paquets (0.1.1, 0.2.0, `+095eabe`, `+cbaf616`) : ne rien y supprimer sans l'accord du mainteneur ;
+- lancer l'application installée depuis un agent ouvre une vraie fenêtre chez le mainteneur : ne le faire qu'avec son accord.
 
 ## 8. Sécurité
 
