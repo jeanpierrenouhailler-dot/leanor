@@ -1,4 +1,5 @@
 import { flowTranslations, type FlowDictionary } from './flowTranslations';
+import { guideTranslations, type GuideDictionary } from './guideTranslations';
 
 export type SupportedLocale = 'fr' | 'en';
 
@@ -23,6 +24,7 @@ export interface TranslationDictionary {
     workbench: string;
     documentation: string;
     library: string;
+    guides: string;
     explorer: string;
     settings: string;
   };
@@ -430,6 +432,7 @@ export interface TranslationDictionary {
     dragTip: string;
   };
   flow: FlowDictionary;
+  guide: GuideDictionary;
   tooltips: { [key: string]: string };
 }
 
@@ -442,6 +445,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       workbench: 'Espace de travail',
       documentation: 'Documentation',
       library: 'Bibliothèque',
+      guides: 'Guides',
       explorer: 'Explorateur',
       settings: 'Paramètres',
     },
@@ -1115,6 +1119,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       dragTip: 'Glissez cet en-tête pour déplacer le panneau.',
     },
     flow: flowTranslations.fr,
+    guide: guideTranslations.fr,
     tooltips: {
       libOverview:
         'Catalogue curaté de théorèmes Mathlib réels, classés par domaine. Chaque théorème peut être rapatrié dans le projet mathlib-demo.',
@@ -1248,6 +1253,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       tbLocale: 'Bascule de langue FR/EN.',
       navExplorer:
         'Carte interactive d’un théorème : buts, tactiques et verdict observés par Lean.',
+      navGuides:
+        'Guides de mise en œuvre pour les cas qui demandent une préparation avant que Lean puisse vérifier, comme une preuve issue d’un grand projet externe.',
       navLibrary:
         'Bibliothèque Mathlib : catalogue de théorèmes réels à rapatrier et vérifier par Lean.',
       fileConfigLakefile:
@@ -1271,6 +1278,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       workbench: 'Workbench',
       documentation: 'Documentation',
       library: 'Library',
+      guides: 'Guides',
       explorer: 'Explorer',
       settings: 'Settings',
     },
@@ -1940,6 +1948,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       dragTip: 'Drag this header to move the panel.',
     },
     flow: flowTranslations.en,
+    guide: guideTranslations.en,
     tooltips: {
       libOverview:
         'Curated catalog of real Mathlib theorems, grouped by domain. Each theorem can be imported into the mathlib-demo project.',
@@ -2065,6 +2074,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       tbLocale: 'FR/EN language switch.',
       navExplorer: 'Interactive map of a theorem: goals, tactics and verdict observed by Lean.',
       navLibrary: 'Mathlib library: catalog of real theorems to import and verify with Lean.',
+      navGuides:
+        'Implementation guides for cases that need setup before Lean can check, such as a proof from a large external project.',
       fileConfigLakefile:
         'Build configuration file (TOML): declares compilation targets and dependencies such as Mathlib. This is not Lean code: Lean does not execute it.',
       fileConfigToolchain:

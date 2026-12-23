@@ -43,7 +43,7 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 | 🔗 **Phase 3** — Dépendances & `mvarId`    | Dépendances réelles (`definition` + `hover`), arbre de buts par `mvarId`/case, branches interactives, état « non résolu » explicite                                                 |  ✅  |
 | 🎓 **Après la phase 3**                    | Assistant IA OpenRouter (`:free`), Bibliothèque Mathlib, parcours guidé, exemples progressifs, niveaux d'affichage, durcissement de sécurité                                        |  ✅  |
 | 🗺️ **Explorateur de validation** — v0.2.0  | Carte de ce que Lean a observé (théorème, fichier, projet), dépendances, axiomes, étapes jusqu'au noyau, exports, comparaison de versions, explications IA, widgets `ProofWidgets4` |  ✅  |
-| 🆕 **Non publié** (sur `main`)             | Parcours guidé masqué par défaut (réglage dans Paramètres) et fichier `MathlibDemo/Catalogue.lean` avec 18 théorèmes prêts à l'emploi                                               |  ✅  |
+| 🆕 **Non publié** (sur `main`)             | Parcours guidé masqué par défaut (réglage dans Paramètres), fichier `MathlibDemo/Catalogue.lean` avec 18 théorèmes prêts à l'emploi, et menu **Guides**                             |  ✅  |
 
 📦 Dernière version publiée : [v0.2.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), paquet Debian/Ubuntu (amd64).
 🧭 La liste complète de ce qui a été fait et de ce qui reste à faire se trouve dans [`CONTEXT.md`](CONTEXT.md). L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md).
@@ -92,6 +92,17 @@ Le contenu HTML et SVG de `ProofWidgets4` (`#html`, `HtmlDisplay`, panneaux de p
 - Un catalogue de 18 théorèmes réels de Mathlib, classés par domaine.
 - Le projet isolé `mathlib-demo` est créé à la demande dans `LEAN_WORKSPACE_ROOT`.
 - ✨ **Exemples prêts à l'emploi** : le projet contient `MathlibDemo/Catalogue.lean`, avec les 18 théorèmes. Le bouton **« Ouvrir les exemples »** l'ouvre directement ([détails](#-exemples-mathlib)).
+
+### 🧭 Guides
+
+Le menu **Guides** explique comment préparer un cas complexe avant que Lean puisse vérifier quoi que ce soit. Le premier guide prend un exemple réel : une preuve du dernier théorème de Fermat issue d'un grand projet externe ([`oai-math-revised`](https://github.com/mathcommunity/oai-math-revised/blob/main/lean/OAI/NumberTheory/Beal/FermatLastTheorem.lean)), qui la déduit de la conjecture de Beal. Le guide comporte :
+
+- 📋 ce que l'exemple demande : Lean v4.34.1, Mathlib à un commit précis, 655 fichiers à compiler ;
+- 🪜 9 étapes, de l'évaluation au clone partiel, à la compilation, à `#print axioms`, au contrôle `comparator` et à l'Explorateur, avec des commandes à copier ;
+- 🔍 une grille pour lire le résultat (`sorryAx`, axiome ajouté, `native_decide`…).
+
+> [!NOTE]
+> C'est une documentation : l'application ne télécharge ni ne compile rien. Le guide n'a pas été exécuté et le signale en tête de page.
 
 ### 🗃️ Projets
 

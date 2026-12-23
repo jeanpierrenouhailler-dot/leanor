@@ -9,6 +9,8 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 - **Exemples Mathlib prêts à l'emploi** : le projet `mathlib-demo` contient désormais `MathlibDemo/Catalogue.lean`, qui rassemble les 18 théorèmes de la Bibliothèque. Pour chacun : le `#check` de l'énoncé Mathlib et un théorème nommé `exemple_…` qui l'utilise (visible dans les déclarations, la chronologie et l'Explorateur). Le fichier est écrit à la préparation de Mathlib, ou une seule fois pour un projet déjà prêt s'il manque ; un fichier existant n'est jamais écrasé. La page Bibliothèque propose un bouton « Ouvrir les exemples ». Les 18 théorèmes ont été vérifiés par Lean 4.37.0-rc2 avec Mathlib, sans erreur ni avertissement.
 
+- **Menu « Guides »** : une nouvelle page de documentation explique comment préparer un cas complexe avant que Lean puisse vérifier. Premier guide : une preuve du dernier théorème de Fermat issue du dépôt `mathcommunity/oai-math-revised`, qui la déduit de la conjecture de Beal (655 fichiers, Lean v4.34.1, Mathlib `d13f23b`). Il propose 9 étapes avec des commandes à copier, une grille pour lire le résultat et les limites de l'application. La page indique que le guide n'a pas été exécuté ; l'application ne télécharge ni ne compile rien.
+
 ### Modifié
 
 - **Parcours guidé masqué par défaut** : le panneau « Parcours guidé » n'apparaît plus au lancement. Un nouveau réglage « Parcours guidé : Affiché / Masqué » dans Paramètres (sous « Apparence ») permet de l'afficher ou de le masquer ; le choix est mémorisé dans le navigateur (`lvl.guidedWorkflow.visible`). La visite guidée (boussole) n'est pas concernée.

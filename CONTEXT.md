@@ -1,8 +1,8 @@
 # CONTEXT — Lean Visual Lab
 
-Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : **2026-12-22**.
+Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : **2026-12-23**.
 
-**État** : version **0.2.0 publiée** le 21 décembre 2026 (Explorateur de validation et ses compléments). Depuis, `main` contient deux nouveautés **non publiées** : le parcours guidé masqué par défaut et les exemples Mathlib prêts à l'emploi (commit `095eabe`). Un paquet local `0.2.0+095eabe` a été construit, installé et essayé par le mainteneur le 22 décembre 2026 : « Ça marche ». La suite du travail est en section 5.
+**État** : version **0.2.0 publiée** le 21 décembre 2026 (Explorateur de validation et ses compléments). Depuis, `main` contient trois nouveautés **non publiées** : le parcours guidé masqué par défaut et les exemples Mathlib prêts à l’emploi (commit `095eabe`), puis le menu « Guides » (23 décembre 2026, poussé sur `main`). Un paquet local `0.2.0+095eabe` a été construit, installé et essayé par le mainteneur le 22 décembre 2026 : « Ça marche ». La suite du travail est en section 5.
 
 ## 1. Qu'est-ce que ce projet ?
 
@@ -20,11 +20,11 @@ Document de contexte à jour, destiné aux contributeurs humains et aux agents (
 
 Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 
-- `apps/web` — frontend React/TypeScript (Vite, Tailwind 4) : accueil, atelier de preuve, `GuidedWorkflow` (6 étapes déplaçables, masqué par défaut), `VerificationBadge`, `MathlibLibraryView` (avec « Ouvrir les exemples »), `ExplorerView`, `DocsView` (glossaire + encyclopédie), `AiAssistantCard`, `SettingsModal` (apparence, parcours guidé, OpenRouter, « État du système ») et visite guidée avec démo automatique.
+- `apps/web` — frontend React/TypeScript (Vite, Tailwind 4) : accueil, atelier de preuve, `GuidedWorkflow` (6 étapes déplaçables, masqué par défaut), `VerificationBadge`, `MathlibLibraryView` (avec « Ouvrir les exemples »), `ExplorerView`, `DocsView` (glossaire + encyclopédie), `GuidesView` (menu « Guides », guides de mise en œuvre), `AiAssistantCard`, `SettingsModal` (apparence, parcours guidé, OpenRouter, « État du système ») et visite guidée avec démo automatique.
 - `apps/desktop` — shell Tauri 2 (`src-tauri/src/lib.rs`) ; lance le bridge en arrière-plan : `node <resource_dir>/lean-bridge.cjs` pour une version installée (même si le dépôt est présent), `node --import tsx` pour une compilation de développement ou avec `LEAN_VISUAL_LAB_ROOT`. Fermer la fenêtre arrête le bridge, Lean et libère le port `43120`.
 - `services/lean-bridge` — bridge Node (Express + WebSocket, port `43120` en autonome) : sessions LSP (`lean --server`, 2 sessions simultanées au maximum), RPC Lean (`$/lean/rpc/*`), API REST `/api/bridge/*` (Bearer), contrôle d'origine et d'hôte, confinement des chemins, Mathlib (`mathlib.ts` : statut, préparation, annulation, écriture de `Catalogue.lean`), OpenRouter `:free` (`openRouter.ts`), projets (scan, enregistrement, renommage, suppression), Explorateur (`proofFlow.ts`, `dependencyProbe.ts`, `projectGraph.ts`, `validationStages.ts`), widgets (`leanWidgets.ts`), détection d'outils avec repli sur `~/.elan/toolchains/*/bin` (`detector.ts`).
 - `packages/proof-model` — types partagés (`ProofTimeline`, `ProofStep`, `Goal`, `ProofGraph`, `ProofGoalBranch`, carte de validation…), `buildValidationFlow.ts`, `compareFlows.ts`, et **le catalogue Mathlib** (`mathlibCatalog.ts` : 18 entrées, `MATHLIB_CATALOG_FILE`, `catalogTheoremName`, `buildMathlibCatalogFile`), partagé par l'interface et le bridge.
-- `packages/i18n` — traductions **FR/EN** (`translations.ts`).
+- `packages/i18n` — traductions **FR/EN** (`translations.ts`, `flowTranslations.ts` pour l'Explorateur, `guideTranslations.ts` pour les Guides).
 - `packages/ui`, `packages/visualizations`, `packages/math-renderer`, `packages/lean-protocol` — composants (`InfoTip`, `Button`), visualiseurs (`ProofFlowVisualizer`, `ProofTreeGraph`, `ValidationFlowMap`), rendu mathématique, protocole LSP/RPC.
 - `lean/examples/phase0-demo` — projet de démonstration isolé (`trusted-demo`, Lean `v4.14.0`) : `Phase0Demo/Basic.lean` (**ne jamais décaler ses lignes**, des tests en dépendent), `Phase0Demo/ProgressiveExamples.lean` ; l'entrée `Phase0Demo.lean` importe les deux sans symbole propre.
 - `server.ts` — serveur web de développement (Express + Vite + bridge), port **`3000` codé en dur**.
@@ -92,6 +92,13 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 - **Paquet local** `Lean.Visual.Lab_0.2.0+095eabe_amd64.deb` (non publié) construit, installé par le mainteneur ; l'application installée a créé `Catalogue.lean` dans le vrai `mathlib-demo`. Le mainteneur a validé : « Ça marche ».
 - README réécrit (icônes, tableaux, sommaire), CONTEXT et CHANGELOG mis à jour.
 
+### 23 décembre 2026 — Menu « Guides » (non publié)
+
+- Le mainteneur a proposé un exemple réel : `FermatLastTheorem.lean` du dépôt public `mathcommunity/oai-math-revised` (Apache-2.0). Il déduit Fermat de la conjecture de Beal, prouvée dans 655 fichiers Lean, et demande Lean v4.34.1, Mathlib au commit `d13f23b`, et 35 `require` (60 paquets dans le manifeste). Le mainteneur **ne souhaite pas compiler** cet exemple : machine pas assez puissante, pas assez d'espace disque, pas le temps.
+- Nouveau menu **« Guides »** (`apps/web/src/components/GuidesView.tsx`, textes dans `packages/i18n/src/guideTranslations.ts`, tests dans `tests/frontend/guidesView.test.tsx`) : un guide de mise en œuvre en 9 étapes. Il décrit l'évaluation, le clone partiel, la toolchain, le choix entre projet officiel et projet minimal, le cache Mathlib, la compilation hors de l'application, `#print axioms`, `comparator` et l'exploration dans l'application. S'y ajoutent une grille de lecture du résultat et les limites de l'application.
+- **Rien n'a été exécuté** : la page l'annonce en tête. Les faits sur le dépôt ont été lus sur GitHub le 23 décembre 2026. Le lakefile minimal proposé n'a pas été essayé. L'adresse GitHub est affichée en texte, pas en lien, pour ne pas faire quitter la fenêtre de l'application de bureau.
+- Vérifications : lint, format et build OK ; 310 tests unitaires, frontend et sécurité passent (dont 7 nouveaux). Dans Chromium, les 9 étapes, le sommaire, le thème sombre et l'affichage mobile ont été contrôlés sans erreur de console.
+
 ## 4. Environnement local du mainteneur
 
 - Debian 13, Node.js ≥ 22, elan avec Lean **4.14.0** (démo) et **4.37.0-rc2** (`mathlib-demo`), Rust/Cargo pour Tauri. `rustfmt` n'est pas installé.
@@ -103,7 +110,7 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 
 ### 5.1 Prochaine étape immédiate
 
-1. **Publier une nouvelle version** (0.2.1 ou 0.3.0, au choix du mainteneur) avec les deux nouveautés non publiées : changer la version dans `package.json`, `apps/desktop/package.json`, `apps/desktop/src-tauri/tauri.conf.json` et `Cargo.toml` ; déplacer `[Non publié]` du CHANGELOG vers la nouvelle version ; reconstruire le `.deb` ; créer la release GitHub. **Uniquement avec l'accord explicite du mainteneur.**
+1. **Publier une nouvelle version** (0.2.1 ou 0.3.0, au choix du mainteneur) avec les nouveautés non publiées (parcours guidé, exemples Mathlib, menu « Guides ») : changer la version dans `package.json`, `apps/desktop/package.json`, `apps/desktop/src-tauri/tauri.conf.json` et `Cargo.toml` ; déplacer `[Non publié]` du CHANGELOG vers la nouvelle version ; reconstruire le `.deb` ; créer la release GitHub. **Uniquement avec l'accord explicite du mainteneur.**
 2. Recueillir les retours du mainteneur sur l'application installée.
 
 ### 5.2 Non vérifié
@@ -123,6 +130,9 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 - **`Catalogue.lean` jamais mis à jour** : si le catalogue change dans une version future, l'ancien fichier reste ; il faut le supprimer pour obtenir le nouveau. Une idée : un en-tête de version dans le fichier, et proposer (sans l'imposer) une mise à jour.
 - **Deux clics pour voir les exemples** : après « Ouvrir les exemples », il faut encore « Connecter Lean » puis « Synchroniser avec Lean » (c'est le fonctionnement voulu de l'atelier). Un enchaînement proposé, après accord du mainteneur, rendrait la découverte plus directe.
 - **Parcours guidé masqué** : un débutant peut ne pas le trouver ; la visite guidée (boussole) reste visible. À réévaluer selon les retours.
+- **Guide Fermat/Beal non exécuté** : à faire seulement sur une machine plus puissante, avec plusieurs dizaines de Go libres. Il faudra alors confirmer ou corriger chaque commande du guide (clone partiel, projet minimal, `lake build`, `#print axioms`, `comparator`), et vérifier que l'analyse des dépendances de l'application fonctionne avec Lean 4.34.1. Toute autre toolchain ne s'installe qu'avec l'accord du mainteneur.
+- **Débordement horizontal existant** sur toutes les pages : l'infobulle cachée du bouton « Paramètres », au bord droit de la barre, dépasse de la fenêtre et fait apparaître une barre de défilement horizontale. Ce défaut existait avant le menu Guides.
+- **Guides futurs** : la page n'affiche aujourd'hui qu'un seul guide. Si d'autres sont ajoutés, prévoir un choix du guide en tête de page.
 - **Port `3000` codé en dur** dans `server.ts` : conflit possible avec d'autres projets ; une variable d'environnement (`PORT`) serait plus souple.
 - Pistes héritées de `docs/reports/REMAINING_ISSUES.md` :
   - parenté des branches sans `mvarId` encore positionnelle (badge « Parenté inférée ») ;

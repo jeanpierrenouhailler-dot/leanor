@@ -34,6 +34,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { GuidedWorkflow, type GuidedWorkflowContext } from './components/GuidedWorkflow';
 import { OnboardingTour } from './components/OnboardingTour';
 import { DocsView } from './components/DocsView';
+import { GuidesView } from './components/GuidesView';
 import {
   ExplorerView,
   listTargets,
@@ -2028,6 +2029,7 @@ export function App() {
         ) : null}
 
         {activePage === 'docs' ? <DocsView t={t} /> : null}
+        {activePage === 'guides' ? <GuidesView t={t} /> : null}
 
         {activePage === 'library' ? (
           <MathlibLibraryView
