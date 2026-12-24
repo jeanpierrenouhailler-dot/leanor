@@ -428,6 +428,27 @@ export interface TranslationDictionary {
       sourceTruncated: string;
       kinds: Record<string, string>;
     };
+    alphabet: {
+      title: string;
+      intro: string;
+      needMathlib: string;
+      lettersLabel: string;
+      otherLetter: string;
+      topicLabel: string;
+      topicsLabel: string;
+      theoremLabel: string;
+      theoremsLabel: string;
+      rootTopic: string;
+      rootHint: string;
+      namespacesLabel: string;
+      filterPlaceholder: string;
+      noTopic: string;
+      searchTopic: string;
+      showMore: string;
+      shownOf: string;
+      loading: string;
+      error: string;
+    };
     pattern: {
       title: string;
       placeholder: string;
@@ -1187,6 +1208,29 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
           instance: 'instance',
         },
       },
+      alphabet: {
+        title: 'Index alphabétique des théorèmes',
+        intro:
+          'Tous les théorèmes de Mathlib, rangés par lettre puis par sujet. Le sujet est l’espace de noms qui contient directement le théorème : Nat.Prime.two_le est rangé sous P, dans « Prime », avec Int.Prime et les autres. Cliquez sur une lettre, puis sur un sujet.',
+        needMathlib: 'L’index sera disponible une fois le projet Mathlib préparé.',
+        lettersLabel: 'Lettres de l’index',
+        otherLetter: 'Autres caractères',
+        topicLabel: 'sujet',
+        topicsLabel: 'sujets',
+        theoremLabel: 'théorème',
+        theoremsLabel: 'théorèmes',
+        rootTopic: 'Sans espace de noms',
+        rootHint:
+          'Théorèmes qui ne sont dans aucun espace de noms (comme mul_comm), rangés par la première lettre de leur nom.',
+        namespacesLabel: 'Espaces de noms réunis :',
+        filterPlaceholder: 'Filtrer les sujets…',
+        noTopic: 'Aucun sujet ne correspond.',
+        searchTopic: 'Chercher « {topic} » dans tout Mathlib',
+        showMore: 'Afficher la suite',
+        shownOf: '{shown} sur {total} affichés',
+        loading: 'Chargement…',
+        error: 'La lecture de l’index a échoué. Consultez les journaux techniques.',
+      },
       pattern: {
         title: 'Chercher par forme d’énoncé (avec Lean)',
         placeholder: 'Motif Lean, par ex. _ + _ = _ + _',
@@ -1271,6 +1315,11 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       libAccordion: 'Ouvre ou referme ce domaine du catalogue.',
       libSearch:
         'Cherche parmi toutes les déclarations de Mathlib présentes sur cet ordinateur. La première recherche lit les sources (quelques secondes).',
+      libAlphabet:
+        'Parcourt tous les théorèmes de Mathlib par ordre alphabétique de sujet, sans rien taper. Lu dans les sources présentes sur cet ordinateur.',
+      libAlphabetTopic: 'Ouvre ou referme les théorèmes de ce sujet.',
+      libAlphabetSearch:
+        'Lance la recherche plein texte sur ce mot : elle trouve aussi les théorèmes rangés ailleurs, comme Nat.prime_two.',
       libPattern:
         'Cherche les théorèmes dont la conclusion a une forme donnée, avec la commande #find de Mathlib exécutée par Lean dans la session connectée. Les réponses viennent de Lean, pas du texte des sources.',
       libSearchImport:
@@ -2116,6 +2165,29 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
           instance: 'instance',
         },
       },
+      alphabet: {
+        title: 'Alphabetical index of theorems',
+        intro:
+          'All the Mathlib theorems, filed by letter then by topic. The topic is the namespace that directly contains the theorem: Nat.Prime.two_le is filed under P, in “Prime”, with Int.Prime and the others. Click a letter, then a topic.',
+        needMathlib: 'The index will be available once the Mathlib project is prepared.',
+        lettersLabel: 'Index letters',
+        otherLetter: 'Other characters',
+        topicLabel: 'topic',
+        topicsLabel: 'topics',
+        theoremLabel: 'theorem',
+        theoremsLabel: 'theorems',
+        rootTopic: 'No namespace',
+        rootHint:
+          'Theorems that are in no namespace (such as mul_comm), filed by the first letter of their name.',
+        namespacesLabel: 'Namespaces gathered:',
+        filterPlaceholder: 'Filter the topics…',
+        noTopic: 'No topic matches.',
+        searchTopic: 'Search “{topic}” in all of Mathlib',
+        showMore: 'Show more',
+        shownOf: '{shown} of {total} shown',
+        loading: 'Loading…',
+        error: 'Reading the index failed. See the technical logs.',
+      },
       pattern: {
         title: 'Search by statement shape (with Lean)',
         placeholder: 'Lean pattern, e.g. _ + _ = _ + _',
@@ -2198,6 +2270,11 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       libAccordion: 'Opens or closes this catalog domain.',
       libSearch:
         'Searches all the Mathlib declarations on this computer. The first search reads the sources (a few seconds).',
+      libAlphabet:
+        'Browse every Mathlib theorem by topic, in alphabetical order, without typing. Read from the sources on this computer.',
+      libAlphabetTopic: 'Opens or closes the theorems of this topic.',
+      libAlphabetSearch:
+        'Runs the full-text search on this word: it also finds theorems filed elsewhere, such as Nat.prime_two.',
       libPattern:
         'Finds theorems whose conclusion has a given shape, with Mathlib’s #find command run by Lean in the connected session. The answers come from Lean, not from the source text.',
       libSearchImport:

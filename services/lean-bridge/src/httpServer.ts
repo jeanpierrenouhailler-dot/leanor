@@ -17,8 +17,10 @@ import {
 } from './openRouter';
 import { MathlibProjectManager, MathlibSetupError } from './mathlib';
 import {
+  MATHLIB_ALPHABET_LETTERS,
   MATHLIB_SEARCH_MAX_LIMIT,
   MATHLIB_SEARCH_MAX_QUERY,
+  MATHLIB_TOPIC_MAX_LENGTH,
   MathlibSearchIndex,
 } from './mathlibSearch';
 import { isValidPattern, MATHLIB_PATTERN_MAX_LENGTH } from './mathlibPattern';
@@ -696,6 +698,59 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
         throw invalidInput(`limit must be an integer between 1 and ${MATHLIB_SEARCH_MAX_LIMIT}.`);
       }
       res.json(mathlibSearch.search(query, (limit as number | undefined) ?? 30));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Alphabetical index of the theorems of the same sources.
+  router.post('/mathlib/alphabet', (_req: Request, res: Response) => {
+    res.json(mathlibSearch.alphabet());
+  });
+
+  router.post('/mathlib/alphabet/letter', (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { letter } = req.body ?? {};
+      if (typeof letter !== 'string' || !MATHLIB_ALPHABET_LETTERS.includes(letter)) {
+        throw invalidInput('letter must be one of A–Z or #.');
+      }
+      res.json(mathlibSearch.letter(letter));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/mathlib/alphabet/topic', (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { letter, topic, offset, limit } = req.body ?? {};
+      if (typeof letter !== 'string' || !MATHLIB_ALPHABET_LETTERS.includes(letter)) {
+        throw invalidInput('letter must be one of A–Z or #.');
+      }
+      if (
+        topic !== null &&
+        (typeof topic !== 'string' || topic === '' || topic.length > MATHLIB_TOPIC_MAX_LENGTH)
+      ) {
+        throw invalidInput(
+          `topic must be null or a string of 1 to ${MATHLIB_TOPIC_MAX_LENGTH} characters.`,
+        );
+      }
+      if (offset !== undefined && (!Number.isInteger(offset) || offset < 0)) {
+        throw invalidInput('offset must be a non-negative integer.');
+      }
+      if (
+        limit !== undefined &&
+        (!Number.isInteger(limit) || limit < 1 || limit > MATHLIB_SEARCH_MAX_LIMIT)
+      ) {
+        throw invalidInput(`limit must be an integer between 1 and ${MATHLIB_SEARCH_MAX_LIMIT}.`);
+      }
+      res.json(
+        mathlibSearch.topic(
+          letter,
+          topic as string | null,
+          (offset as number | undefined) ?? 0,
+          (limit as number | undefined) ?? 50,
+        ),
+      );
     } catch (err) {
       next(err);
     }

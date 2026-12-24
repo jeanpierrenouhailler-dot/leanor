@@ -95,6 +95,7 @@ Le contenu HTML et SVG de `ProofWidgets4` (`#html`, `HtmlDisplay`, panneaux de p
 - Un catalogue de 18 théorèmes réels de Mathlib, classés par domaine.
 - Le projet isolé `mathlib-demo` est créé à la demande dans `LEAN_WORKSPACE_ROOT`.
 - ✨ **Exemples prêts à l'emploi** : le projet contient `MathlibDemo/Catalogue.lean`, avec les 18 théorèmes. Le bouton **« Ouvrir les exemples »** l'ouvre directement ([détails](#-exemples-mathlib)).
+- 🔤 **Index alphabétique des théorèmes** : les 192 589 théorèmes de Mathlib, rangés par lettre puis par sujet, à parcourir sans rien taper (P → Prime → `Nat.Prime.two_le`…) ([détails](#-index-alphabétique-des-théorèmes)).
 - 🧩 **Recherche par forme d'énoncé** : avec une session Lean connectée sur `mathlib-demo`, Lean lui-même cherche les théorèmes dont la conclusion a une forme donnée (`_ + _ = _ + _`), avec la commande `#find` de Mathlib ([détails](#-chercher-par-forme-dénoncé-avec-lean)).
 - 🔎 **Recherche dans tout Mathlib** : une fois le projet préparé, toute la bibliothèque est sur l'ordinateur (environ 245 000 déclarations, dont près de 190 000 théorèmes et lemmes). On y cherche par nom ou par mots anglais, on lit la source d'un théorème, puis **« Rapatrier dans l'éditeur »** ajoute son `#check` au fichier ouvert : c'est Lean qui confirme qu'il existe ([détails](#-chercher-dans-tout-mathlib)).
 
@@ -315,6 +316,17 @@ Le catalogue n'en montre que 18, mais **tous les théorèmes de Mathlib sont dé
 
 > [!TIP]
 > Pour trouver un théorème depuis une preuve, les tactiques `exact?` et `apply?` font chercher Lean lui-même dans Mathlib.
+
+### 🔤 Index alphabétique des théorèmes
+
+Pour parcourir Mathlib sans savoir quoi taper, **Bibliothèque → Index alphabétique des théorèmes** n'affiche d'abord que l'alphabet.
+
+1. 🔤 Cliquez sur une lettre : ses **sujets** s'ouvrent, avec le nombre de théorèmes de chacun. Un champ permet de filtrer les sujets de la lettre.
+2. 📂 Le sujet d'un théorème est l'**espace de noms qui le contient directement** : `Nat.Prime.two_le` est rangé sous **P › Prime**, avec `Int.Prime`, `PNat.Prime` et `Prime` (la liste des espaces de noms réunis est affichée). Les théorèmes qui ne sont dans aucun espace de noms (`mul_comm`) sont dans « Sans espace de noms », à la première lettre de leur nom. Les caractères non latins (`ΓSpec`…) sont sous **#**.
+3. 📄 Cliquez sur un sujet : ses théorèmes s'affichent par ordre alphabétique, 50 à la fois, avec les mêmes boutons que la recherche (**« Voir la source »**, **« Rapatrier dans l'éditeur »**).
+4. 🔎 **« Chercher « Prime » dans tout Mathlib »** lance la recherche plein texte sur ce mot : elle trouve aussi les théorèmes rangés ailleurs, comme `Nat.prime_two` (sujet `Nat`).
+
+L'index ne retient que les théorèmes et les lemmes (192 589 sur les 245 027 déclarations lues, réparties en 4 813 sujets, plus les groupes « Sans espace de noms »). Il est construit à partir du même texte des sources que la recherche, avec les mêmes limites : seul le `#check` de Lean fait foi.
 
 ### 🧩 Chercher par forme d'énoncé (avec Lean)
 

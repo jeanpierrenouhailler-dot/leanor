@@ -245,6 +245,12 @@ const fr: ScreenTourDictionary = {
           target: 'library-search',
         },
         {
+          id: 'alphabet',
+          title: 'L’index alphabétique',
+          body: 'Sans rien taper : cliquez sur une lettre, puis sur un sujet (par exemple P, puis Prime) pour voir ses théorèmes, lire leur source et les rapatrier.',
+          target: 'library-alphabet',
+        },
+        {
           id: 'pattern',
           title: 'Chercher par forme d’énoncé',
           body: 'Décrivez la forme d’une conclusion, par exemple « _ + _ = _ + _ » : Lean lui-même cherche les théorèmes qui ont cette forme. Il faut une session Lean connectée sur mathlib-demo.',
@@ -522,6 +528,12 @@ const en: ScreenTourDictionary = {
           title: 'Search all of Mathlib',
           body: 'All the Mathlib theorems are on this computer. Search by name or by English words, read the source, then “Import into the editor”: Lean then confirms the theorem.',
           target: 'library-search',
+        },
+        {
+          id: 'alphabet',
+          title: 'The alphabetical index',
+          body: 'No typing needed: click a letter, then a topic (for instance P, then Prime) to see its theorems, read their source and import them.',
+          target: 'library-alphabet',
         },
         {
           id: 'pattern',

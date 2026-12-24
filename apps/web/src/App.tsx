@@ -1573,6 +1573,16 @@ export function App() {
   );
 
   const searchMathlib = useCallback((query: string) => bridge.searchMathlib(query), [bridge]);
+  const loadMathlibAlphabet = useCallback(() => bridge.getMathlibAlphabet(), [bridge]);
+  const loadMathlibLetter = useCallback(
+    (letter: string) => bridge.getMathlibLetter(letter),
+    [bridge],
+  );
+  const loadMathlibTopic = useCallback(
+    (letter: string, topic: string | null, offset: number) =>
+      bridge.getMathlibTopic(letter, topic, offset),
+    [bridge],
+  );
   const loadMathlibSource = useCallback(
     (file: string, line: number) => bridge.getMathlibSource(file, line),
     [bridge],
@@ -2162,6 +2172,9 @@ export function App() {
             onImportName={(name) => void handleImportMathlib({ id: name })}
             onFindPattern={findMathlibPattern}
             patternSessionReady={patternSessionReady}
+            onLoadAlphabet={loadMathlibAlphabet}
+            onLoadLetter={loadMathlibLetter}
+            onLoadTopic={loadMathlibTopic}
             t={t}
             locale={locale}
           />

@@ -3,11 +3,15 @@ import { BookMarked, ChevronDown, Download, FileCode2, Library, Loader2, X } fro
 import type { TranslationDictionary } from '@lvl/i18n';
 import { Button, InfoTip, StatusLabel } from '@lvl/ui';
 import type {
+  MathlibAlphabetResponse,
+  MathlibLetterResponse,
+  MathlibTopicResponse,
   MathlibSearchResponse,
   MathlibSourceResponse,
   MathlibPatternResponse,
   MathlibStatusResponse,
 } from '../bridgeClient';
+import { MathlibAlphabetPanel } from './MathlibAlphabetPanel';
 import { MathlibPatternPanel } from './MathlibPatternPanel';
 import { MathlibSearchPanel } from './MathlibSearchPanel';
 import { mathlibCatalog, type MathlibCatalogEntry } from '@lvl/proof-model';
@@ -25,6 +29,14 @@ export interface MathlibLibraryViewProps {
   onLoadSource?: (file: string, line: number) => Promise<MathlibSourceResponse | null>;
   /** Imports any declaration by name (a `#check`), checked by Lean. */
   onImportName?: (name: string) => void;
+  /** Alphabetical index of the theorems; the panel is hidden without them. */
+  onLoadAlphabet?: () => Promise<MathlibAlphabetResponse>;
+  onLoadLetter?: (letter: string) => Promise<MathlibLetterResponse>;
+  onLoadTopic?: (
+    letter: string,
+    topic: string | null,
+    offset: number,
+  ) => Promise<MathlibTopicResponse>;
   /** Mathlib `#find` by the connected Lean session; the panel is hidden without it. */
   onFindPattern?: (pattern: string) => Promise<MathlibPatternResponse>;
   /** A Lean session runs on the mathlib-demo project. */
@@ -50,9 +62,14 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
   onImportName,
   onFindPattern,
   patternSessionReady,
+  onLoadAlphabet,
+  onLoadLetter,
+  onLoadTopic,
   t,
   locale,
 }) => {
+  // A topic of the index asks the search panel to look for its name.
+  const [searchRequest, setSearchRequest] = useState<{ query: string; at: number } | null>(null);
   const [openDomains, setOpenDomains] = useState<string[]>([mathlibCatalog[0]?.id ?? '']);
   const toggleDomain = (id: string) => {
     setOpenDomains((prev) => (prev.includes(id) ? prev.filter((d) => d !== id) : [...prev, id]));
@@ -210,6 +227,24 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
           onSearch={onSearch}
           onLoadSource={onLoadSource}
           onImport={onImportName}
+          requestedQuery={searchRequest}
+          t={t}
+          locale={locale}
+        />
+      ) : null}
+
+      {onLoadAlphabet && onLoadLetter && onLoadTopic && onLoadSource && onImportName ? (
+        <MathlibAlphabetPanel
+          ready={ready}
+          importingId={importingId}
+          onLoadAlphabet={onLoadAlphabet}
+          onLoadLetter={onLoadLetter}
+          onLoadTopic={onLoadTopic}
+          onLoadSource={onLoadSource}
+          onImport={onImportName}
+          onSearchTopic={
+            onSearch ? (topic) => setSearchRequest({ query: topic, at: Date.now() }) : undefined
+          }
           t={t}
           locale={locale}
         />

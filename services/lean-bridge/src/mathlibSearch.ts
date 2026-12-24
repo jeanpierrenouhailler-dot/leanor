@@ -47,6 +47,133 @@ export interface MathlibSourceResponse {
   truncated: boolean;
 }
 
+/** One letter of the alphabetical index: its topics and theorems. */
+export interface MathlibAlphabetLetter {
+  /** `A`–`Z`, or `#` for names that start with another character. */
+  letter: string;
+  topics: number;
+  theorems: number;
+}
+
+/**
+ * A topic of the index: the namespace that directly contains a theorem
+ * (`Prime` for `Nat.Prime.two_le`). `null` groups the theorems that live in
+ * no namespace (`mul_comm`), filed under the first letter of their name.
+ */
+export interface MathlibAlphabetTopic {
+  topic: string | null;
+  theorems: number;
+  /** Full namespaces merged into this topic, e.g. `Nat.Prime`, `Int.Prime`. */
+  namespaces: string[];
+}
+
+export interface MathlibAlphabetResponse {
+  state: MathlibSearchState;
+  progress: { done: number; total: number } | null;
+  /** Theorems in the index (0 until ready). */
+  theorems: number;
+  letters: MathlibAlphabetLetter[];
+}
+
+export interface MathlibLetterResponse {
+  state: MathlibSearchState;
+  letter: string;
+  topics: MathlibAlphabetTopic[];
+}
+
+export interface MathlibTopicResponse {
+  state: MathlibSearchState;
+  letter: string;
+  topic: string | null;
+  total: number;
+  offset: number;
+  results: MathlibDeclaration[];
+}
+
+export const MATHLIB_ALPHABET_LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '#'];
+export const MATHLIB_TOPIC_MAX_LENGTH = 200;
+
+/** Topic of a theorem: the last namespace component, or null at the root. */
+export function topicOf(name: string): string | null {
+  const parts = name.split('.');
+  return parts.length > 1 ? parts[parts.length - 2] : null;
+}
+
+/** Index letter of a topic (or of the name, at the root): `A`–`Z` or `#`. */
+export function letterOf(text: string): string {
+  const first = text
+    .replace(/^[«_]+/, '')
+    .normalize('NFD')
+    .charAt(0)
+    .toUpperCase();
+  return /^[A-Z]$/.test(first) ? first : '#';
+}
+
+const collator = new Intl.Collator('en', { sensitivity: 'base' });
+/** Alphabetical, ignoring case; ties broken by code points so the order is stable. */
+const compareText = (a: string, b: string) =>
+  collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
+
+interface AlphabetIndex {
+  letters: MathlibAlphabetLetter[];
+  topics: Map<string, MathlibAlphabetTopic[]>;
+  /** Theorems of each topic, sorted by name; key `letter\u0000topic`. */
+  members: Map<string, MathlibDeclaration[]>;
+}
+
+const topicKey = (letter: string, topic: string | null) => `${letter}\u0000${topic ?? ''}`;
+
+/**
+ * Files every theorem and lemma under a letter and a topic. Exported for the
+ * tests. Topics are sorted alphabetically, ignoring case; the root group
+ * comes first in its letter.
+ */
+export function buildAlphabetIndex(declarations: MathlibDeclaration[]): AlphabetIndex {
+  const members = new Map<string, MathlibDeclaration[]>();
+  const namespaces = new Map<string, Set<string>>();
+  for (const decl of declarations) {
+    if (decl.kind !== 'theorem' && decl.kind !== 'lemma') continue;
+    const topic = topicOf(decl.name);
+    const letter = letterOf(topic ?? decl.name);
+    const key = topicKey(letter, topic);
+    let list = members.get(key);
+    if (!list) {
+      list = [];
+      members.set(key, list);
+      namespaces.set(key, new Set());
+    }
+    list.push(decl);
+    if (topic !== null) namespaces.get(key)?.add(decl.name.slice(0, decl.name.lastIndexOf('.')));
+  }
+  const topics = new Map<string, MathlibAlphabetTopic[]>();
+  for (const [key, list] of members) {
+    list.sort((a, b) => compareText(a.name, b.name));
+    const [letter, topic] = key.split('\u0000');
+    const entry: MathlibAlphabetTopic = {
+      topic: topic === '' ? null : topic,
+      theorems: list.length,
+      namespaces: [...(namespaces.get(key) ?? [])].sort(compareText),
+    };
+    const forLetter = topics.get(letter) ?? [];
+    forLetter.push(entry);
+    topics.set(letter, forLetter);
+  }
+  for (const list of topics.values()) {
+    list.sort((a, b) =>
+      a.topic === null ? -1 : b.topic === null ? 1 : compareText(a.topic, b.topic),
+    );
+  }
+  const letters = MATHLIB_ALPHABET_LETTERS.map((letter) => {
+    const list = topics.get(letter) ?? [];
+    return {
+      letter,
+      topics: list.length,
+      theorems: list.reduce((n, topic) => n + topic.theorems, 0),
+    };
+  });
+  return { letters, topics, members };
+}
+
 export const MATHLIB_SEARCH_MAX_QUERY = 200;
 export const MATHLIB_SEARCH_MAX_LIMIT = 100;
 const SIGNATURE_MAX = 320;
@@ -298,6 +425,7 @@ export class MathlibSearchIndex {
   private progress: { done: number; total: number } | null = null;
   private building: Promise<void> | null = null;
   private indexedRoot: string | null = null;
+  private alphabetIndex: AlphabetIndex | null = null;
 
   /** @param projectPath returns the mathlib-demo project path, or null. */
   constructor(
@@ -338,6 +466,7 @@ export class MathlibSearchIndex {
     this.building = this.build(root)
       .then((declarations) => {
         this.declarations = declarations;
+        this.alphabetIndex = null;
         this.state = 'ready';
         this.log('info', `Mathlib search index ready: ${declarations.length} declarations.`);
       })
@@ -421,6 +550,45 @@ export class MathlibSearchIndex {
       ...base,
       total: matches.length,
       results: matches.slice(0, limit).map((m) => m.decl),
+    };
+  }
+
+  private alphabetBase() {
+    this.ensureBuilt();
+    if (this.state === 'ready' && !this.alphabetIndex) {
+      this.alphabetIndex = buildAlphabetIndex(this.declarations);
+    }
+    return this.state === 'ready' ? this.alphabetIndex : null;
+  }
+
+  /** The letters of the alphabetical index of theorems, with their sizes. */
+  alphabet(): MathlibAlphabetResponse {
+    const index = this.alphabetBase();
+    return {
+      state: this.state,
+      progress: this.state === 'indexing' ? this.progress : null,
+      theorems: index ? index.letters.reduce((n, l) => n + l.theorems, 0) : 0,
+      letters: index ? index.letters : [],
+    };
+  }
+
+  /** The topics of one letter. */
+  letter(letter: string): MathlibLetterResponse {
+    const index = this.alphabetBase();
+    return { state: this.state, letter, topics: index?.topics.get(letter) ?? [] };
+  }
+
+  /** A page of the theorems of one topic, sorted by name. */
+  topic(letter: string, topic: string | null, offset: number, limit: number): MathlibTopicResponse {
+    const index = this.alphabetBase();
+    const list = index?.members.get(topicKey(letter, topic)) ?? [];
+    return {
+      state: this.state,
+      letter,
+      topic,
+      total: list.length,
+      offset,
+      results: list.slice(offset, offset + limit),
     };
   }
 

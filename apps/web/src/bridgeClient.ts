@@ -61,6 +61,35 @@ export interface MathlibSearchResponse {
   results: MathlibDeclarationResult[];
 }
 
+export interface MathlibAlphabetResponse {
+  state: MathlibSearchResponse['state'];
+  progress: { done: number; total: number } | null;
+  theorems: number;
+  letters: { letter: string; topics: number; theorems: number }[];
+}
+
+export interface MathlibAlphabetTopic {
+  /** Namespace that directly contains the theorems; null for those in no namespace. */
+  topic: string | null;
+  theorems: number;
+  namespaces: string[];
+}
+
+export interface MathlibLetterResponse {
+  state: MathlibSearchResponse['state'];
+  letter: string;
+  topics: MathlibAlphabetTopic[];
+}
+
+export interface MathlibTopicResponse {
+  state: MathlibSearchResponse['state'];
+  letter: string;
+  topic: string | null;
+  total: number;
+  offset: number;
+  results: MathlibDeclarationResult[];
+}
+
 export interface MathlibSourceResponse {
   file: string;
   line: number;
@@ -504,6 +533,30 @@ export class LeanBridgeClient {
     return this.request<MathlibSearchResponse>('/mathlib/search', {
       method: 'POST',
       body: JSON.stringify({ query, limit }),
+    });
+  }
+
+  /** Letters of the alphabetical index of Mathlib theorems; call again while `indexing`. */
+  public async getMathlibAlphabet(): Promise<MathlibAlphabetResponse> {
+    return this.request<MathlibAlphabetResponse>('/mathlib/alphabet', { method: 'POST' });
+  }
+
+  public async getMathlibLetter(letter: string): Promise<MathlibLetterResponse> {
+    return this.request<MathlibLetterResponse>('/mathlib/alphabet/letter', {
+      method: 'POST',
+      body: JSON.stringify({ letter }),
+    });
+  }
+
+  public async getMathlibTopic(
+    letter: string,
+    topic: string | null,
+    offset: number,
+    limit = 50,
+  ): Promise<MathlibTopicResponse> {
+    return this.request<MathlibTopicResponse>('/mathlib/alphabet/topic', {
+      method: 'POST',
+      body: JSON.stringify({ letter, topic, offset, limit }),
     });
   }
 
