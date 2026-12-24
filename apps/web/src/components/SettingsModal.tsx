@@ -14,6 +14,9 @@ export interface SettingsModalProps {
   onChangeTheme: (theme: 'light' | 'dark') => void;
   guidedWorkflowVisible: boolean;
   onChangeGuidedWorkflowVisible: (visible: boolean) => void;
+  screenTourPrompts?: boolean;
+  onChangeScreenTourPrompts?: (enabled: boolean) => void;
+  onResetScreenTours?: () => void;
   bridgeEndpoint: string;
   environment?: LeanEnvironment | null;
   project?: Project | null;
@@ -33,6 +36,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeTheme,
   guidedWorkflowVisible,
   onChangeGuidedWorkflowVisible,
+  screenTourPrompts = true,
+  onChangeScreenTourPrompts,
+  onResetScreenTours,
   bridgeEndpoint,
   environment,
   project,
@@ -42,6 +48,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSaveAiConfig,
   t,
 }) => {
+  const [screenTourResetDone, setScreenTourResetDone] = useState(false);
   const [aiKeyInput, setAiKeyInput] = useState('');
   const [aiModelInput, setAiModelInput] = useState('');
   const [aiSaving, setAiSaving] = useState(false);
@@ -54,6 +61,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setAiModelInput(aiStatus?.model ?? '');
       setAiSavedTick(false);
       setAiSaveError(false);
+      setScreenTourResetDone(false);
     }
   }, [open, aiStatus?.model]);
 
@@ -191,6 +199,50 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </Button>
             </div>
           </div>
+
+          {onChangeScreenTourPrompts ? (
+            <div className="space-y-2">
+              <span className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+                {t.settings.screenTourPromptsLabel}
+                <InfoTip text={t.tooltips.stScreenTourPrompts} />
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant={screenTourPrompts ? 'primary' : 'secondary'}
+                  size="sm"
+                  aria-pressed={screenTourPrompts}
+                  onClick={() => onChangeScreenTourPrompts(true)}
+                >
+                  {t.settings.screenTourPromptsShown}
+                </Button>
+                <Button
+                  variant={screenTourPrompts ? 'secondary' : 'primary'}
+                  size="sm"
+                  aria-pressed={!screenTourPrompts}
+                  onClick={() => onChangeScreenTourPrompts(false)}
+                >
+                  {t.settings.screenTourPromptsHidden}
+                </Button>
+                {onResetScreenTours ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      onResetScreenTours();
+                      setScreenTourResetDone(true);
+                    }}
+                  >
+                    {t.settings.screenTourReset}
+                  </Button>
+                ) : null}
+              </div>
+              {screenTourResetDone ? (
+                <p role="status" className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {t.settings.screenTourResetDone}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="space-y-1.5">
             <span className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">

@@ -1,8 +1,8 @@
 # CONTEXT — Lean Visual Lab
 
-Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : **2026-12-23**.
+Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : **2026-12-24**.
 
-**État** : version **0.2.0 publiée** le 21 décembre 2026 (Explorateur de validation et ses compléments). Depuis, `main` contient trois nouveautés **non publiées** : le parcours guidé masqué par défaut et les exemples Mathlib prêts à l’emploi (commit `095eabe`), puis le menu « Guides » (commit `cbaf616`, 23 décembre 2026). Le dernier paquet local, `0.2.0+cbaf616`, contient tout cela ; le mainteneur l'a installé et essayé le 23 décembre 2026 : « Ça marche ». La suite du travail est en section 5.
+**État** : version **0.2.0 publiée** le 21 décembre 2026 (Explorateur de validation et ses compléments). Depuis, `main` contient quatre nouveautés **non publiées** : le parcours guidé masqué par défaut et les exemples Mathlib prêts à l’emploi (commit `095eabe`), puis le menu « Guides » (commit `cbaf616`, 23 décembre 2026), et l’aide contextuelle sur chaque écran (24 décembre 2026, poussée sur `main`). Le dernier paquet local, `0.2.0+cbaf616`, contient tout cela ; le mainteneur l'a installé et essayé le 23 décembre 2026 : « Ça marche ». La suite du travail est en section 5.
 
 ## 1. Qu'est-ce que ce projet ?
 
@@ -20,11 +20,11 @@ Document de contexte à jour, destiné aux contributeurs humains et aux agents (
 
 Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 
-- `apps/web` — frontend React/TypeScript (Vite, Tailwind 4) : accueil, atelier de preuve, `GuidedWorkflow` (6 étapes déplaçables, masqué par défaut), `VerificationBadge`, `MathlibLibraryView` (avec « Ouvrir les exemples »), `ExplorerView`, `DocsView` (glossaire + encyclopédie), `GuidesView` (menu « Guides », guides de mise en œuvre), `AiAssistantCard`, `SettingsModal` (apparence, parcours guidé, OpenRouter, « État du système ») et visite guidée avec démo automatique.
+- `apps/web` — frontend React/TypeScript (Vite, Tailwind 4) : accueil, atelier de preuve, `GuidedWorkflow` (6 étapes déplaçables, masqué par défaut), `VerificationBadge`, `MathlibLibraryView` (avec « Ouvrir les exemples »), `ExplorerView`, `DocsView` (glossaire + encyclopédie), `GuidesView` (menu « Guides », guides de mise en œuvre), `ScreenTour` (aide contextuelle de chaque écran et carte de première visite), `AiAssistantCard`, `SettingsModal` (apparence, parcours guidé, aide à la première visite, OpenRouter, « État du système ») et visite guidée avec démo automatique.
 - `apps/desktop` — shell Tauri 2 (`src-tauri/src/lib.rs`) ; lance le bridge en arrière-plan : `node <resource_dir>/lean-bridge.cjs` pour une version installée (même si le dépôt est présent), `node --import tsx` pour une compilation de développement ou avec `LEAN_VISUAL_LAB_ROOT`. Fermer la fenêtre arrête le bridge, Lean et libère le port `43120`.
 - `services/lean-bridge` — bridge Node (Express + WebSocket, port `43120` en autonome) : sessions LSP (`lean --server`, 2 sessions simultanées au maximum), RPC Lean (`$/lean/rpc/*`), API REST `/api/bridge/*` (Bearer), contrôle d'origine et d'hôte, confinement des chemins, Mathlib (`mathlib.ts` : statut, préparation, annulation, écriture de `Catalogue.lean`), OpenRouter `:free` (`openRouter.ts`), projets (scan, enregistrement, renommage, suppression), Explorateur (`proofFlow.ts`, `dependencyProbe.ts`, `projectGraph.ts`, `validationStages.ts`), widgets (`leanWidgets.ts`), détection d'outils avec repli sur `~/.elan/toolchains/*/bin` (`detector.ts`).
 - `packages/proof-model` — types partagés (`ProofTimeline`, `ProofStep`, `Goal`, `ProofGraph`, `ProofGoalBranch`, carte de validation…), `buildValidationFlow.ts`, `compareFlows.ts`, et **le catalogue Mathlib** (`mathlibCatalog.ts` : 18 entrées, `MATHLIB_CATALOG_FILE`, `catalogTheoremName`, `buildMathlibCatalogFile`), partagé par l'interface et le bridge.
-- `packages/i18n` — traductions **FR/EN** (`translations.ts`, `flowTranslations.ts` pour l'Explorateur, `guideTranslations.ts` pour les Guides).
+- `packages/i18n` — traductions **FR/EN** (`translations.ts`, `flowTranslations.ts` pour l'Explorateur, `guideTranslations.ts` pour les Guides, `screenTourTranslations.ts` pour l'aide de chaque écran).
 - `packages/ui`, `packages/visualizations`, `packages/math-renderer`, `packages/lean-protocol` — composants (`InfoTip`, `Button`), visualiseurs (`ProofFlowVisualizer`, `ProofTreeGraph`, `ValidationFlowMap`), rendu mathématique, protocole LSP/RPC.
 - `lean/examples/phase0-demo` — projet de démonstration isolé (`trusted-demo`, Lean `v4.14.0`) : `Phase0Demo/Basic.lean` (**ne jamais décaler ses lignes**, des tests en dépendent), `Phase0Demo/ProgressiveExamples.lean` ; l'entrée `Phase0Demo.lean` importe les deux sans symbole propre.
 - `server.ts` — serveur web de développement (Express + Vite + bridge), port **`3000` codé en dur**.
@@ -43,6 +43,7 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 | —     | Version 0.2.0 publiée                                                                                     | ✅ Publiée                |
 | —     | Parcours guidé masqué par défaut, exemples Mathlib prêts à l'emploi                                       | ✅ Sur `main`, non publié |
 | —     | Menu « Guides » (guide Fermat/Beal, documentation seule)                                                  | ✅ Sur `main`, non publié |
+| —     | Aide contextuelle sur chaque écran                                                                        | ✅ Sur `main`, non publié |
 
 ### 13 décembre 2026 — Fondation (phase 0)
 
@@ -102,6 +103,16 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 - **Paquet local** `Lean.Visual.Lab_0.2.0+cbaf616_amd64.deb` (non publié, version 0.2.0 dans le paquet) construit puis installé par le mainteneur avec `sudo apt install --reinstall …`. Le mainteneur a validé : « Ça marche ».
 - README, CONTEXT et CHANGELOG mis à jour en fin de journée.
 
+### 24 décembre 2026 — Aide contextuelle sur chaque écran (non publié, poussé sur `main`)
+
+- Demande du mainteneur : « Créé un onboarding contextuel sur chaque écran ».
+- Nouveau composant `apps/web/src/components/ScreenTour.tsx` (`ScreenTour` et `ScreenTourPrompt`), textes dans `packages/i18n/src/screenTourTranslations.ts` (FR/EN, `t.screenTour`), tests dans `tests/frontend/screenTour.test.tsx` (12 tests).
+- Une aide par écran : Accueil (6 étapes), Espace de travail (7), Explorateur (5), Documentation (3), Bibliothèque (3), Guides (5). Chaque étape met en évidence un élément repéré par son attribut `data-tour` ; nouveaux repères : `main-nav` (barres bureau et mobile), `welcome-hero`, `screen-help`, `lean-editor`, `explorer-header`, `explorer-levels`, `explorer-detail`, `explorer-status`, `explorer-map` (enveloppe masquée quand elle est vide), `docs-header`, `docs-tabs`, `docs-search`, `library-status`, `library-examples`, `library-catalog`, `guides-header`, `guides-not-run`, `guides-facts`, `guides-toc`, `guides-outcomes`. Un test vérifie que chaque repère cité existe dans le code.
+- Un élément absent (Lean non connecté, Mathlib non prêt…) n'est pas inventé : la carte s'affiche au centre avec la mention « Cet élément n'est pas affiché pour l'instant… ». Un élément plus haut que la fenêtre est montré depuis son haut, et la carte se place alors dans un coin.
+- **Première visite** : une carte discrète en bas à droite (« Première visite : <écran> », « Plus tard » / « Découvrir (N étapes) »). Les écrans déjà proposés sont mémorisés dans `localStorage` (`lvl.screenTour.seen`, tableau JSON). La carte ne s'affiche pas pendant la visite guidée complète, ni quand les Paramètres sont ouverts ; fermer la visite complète marque l'Accueil comme vu. Changer d'écran ferme l'aide en cours.
+- Bouton **« Aide de cet écran »** (icône point d'interrogation, avant la boussole) dans la barre d'outils. Réglage **« Aide à la première visite d'un écran : Proposée / Désactivée »** dans Paramètres (`lvl.screenTour.prompts`, `'1'` ou `'0'`) et bouton « Reproposer l'aide sur tous les écrans ». Clavier : Échap ferme, flèches gauche/droite.
+- Vérifications : lint, format et build OK ; 322 tests unitaires, frontend et sécurité passent (dont 12 nouveaux). La suite complète a été lancée une dizaine de fois : un test de l'Explorateur échoue parfois (voir « Tests de l'Explorateur instables » en 5.3) ; la version déjà commitée, lancée dans une copie à part, échoue de la même façon (3 fois sur 8, sur un test voisin), sans l'aide contextuelle. Dans Chromium (port 3100), les 29 étapes des 6 écrans ont été parcourues : chaque élément affiché est mis en évidence et visible, la carte reste dans la fenêtre ; les deux étapes sans élément (niveau de détail de l'Explorateur sans Lean connecté, « Ouvrir les exemples » sans Mathlib prêt) affichent la mention prévue. Mobile 390 px, thème sombre et anglais contrôlés. Les tests d'intégration avec Lean n'ont pas été relancés (le bridge n'a pas changé). L'application de bureau n'a pas été reconstruite.
+
 ## 4. Environnement local du mainteneur
 
 - Debian 13, Node.js ≥ 22, elan avec Lean **4.14.0** (démo) et **4.37.0-rc2** (`mathlib-demo`), Rust/Cargo pour Tauri. `rustfmt` n'est pas installé.
@@ -114,8 +125,8 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 ### 5.1 Prochaine étape immédiate
 
 1. **Publier une nouvelle version** (0.2.1 ou 0.3.0, au choix du mainteneur) avec les nouveautés non publiées (parcours guidé, exemples Mathlib, menu « Guides ») : changer la version dans `package.json`, `apps/desktop/package.json`, `apps/desktop/src-tauri/tauri.conf.json` et `Cargo.toml` ; déplacer `[Non publié]` du CHANGELOG vers la nouvelle version ; reconstruire le `.deb` ; créer la release GitHub. **Uniquement avec l'accord explicite du mainteneur.**
-2. Recueillir les retours du mainteneur sur l'application installée (paquet `0.2.0+cbaf616`), en particulier sur le menu « Guides ».
-3. Corriger, si le mainteneur le souhaite, le débordement horizontal dû à l'infobulle du bouton « Paramètres » (voir 5.3).
+2. Recueillir les retours du mainteneur sur l'application installée (paquet `0.2.0+cbaf616`), en particulier sur le menu « Guides », puis sur l'aide contextuelle de chaque écran (à inclure dans un nouveau paquet avec son accord).
+3. Corriger, si le mainteneur le souhaite, le débordement horizontal dû à l'infobulle du bouton « Paramètres » (voir 5.3). Il gêne surtout sur mobile, où la page devient plus large que l'écran (aide contextuelle comprise).
 
 ### 5.2 Non vérifié
 
@@ -136,6 +147,8 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 - **Parcours guidé masqué** : un débutant peut ne pas le trouver ; la visite guidée (boussole) reste visible. À réévaluer selon les retours.
 - **Guide Fermat/Beal non exécuté** : à faire seulement sur une machine plus puissante, avec plusieurs dizaines de Go libres. Il faudra alors confirmer ou corriger chaque commande du guide (clone partiel, projet minimal, `lake build`, `#print axioms`, `comparator`), et vérifier que l'analyse des dépendances de l'application fonctionne avec Lean 4.34.1. Toute autre toolchain ne s'installe qu'avec l'accord du mainteneur.
 - **Débordement horizontal existant** sur toutes les pages : l'infobulle cachée du bouton « Paramètres », au bord droit de la barre, dépasse de la fenêtre et fait apparaître une barre de défilement horizontale. Ce défaut existait avant le menu Guides.
+- **Tests de l'Explorateur instables** (`tests/frontend/validationExplorer.test.tsx`) : quand toute la suite tourne, « goes from the project to a file… » (ligne 667) ou « withdraws the statuses of a file map… » (ligne 689) échoue parfois. Ces lignes attendent un nœud de la carte d'un fichier avec le délai par défaut de 1 s, trop court quand la machine est chargée ; d'autres lignes du même fichier attendent déjà 4 s. Constaté le 24 décembre 2026 sur la version commitée comme sur la nouvelle. Correction possible : donner le même délai de 4 s à ces attentes.
+- **Aide contextuelle** : les textes décrivent l'interface actuelle ; toute évolution d'un écran doit mettre à jour `screenTourTranslations.ts` (le test des repères `data-tour` signale un repère supprimé, pas un texte devenu inexact). Pas de démo automatique dans ces aides, contrairement à la visite guidée complète.
 - **Guides futurs** : la page n'affiche aujourd'hui qu'un seul guide. Si d'autres sont ajoutés, prévoir un choix du guide en tête de page.
 - **Port `3000` codé en dur** dans `server.ts` : conflit possible avec d'autres projets ; une variable d'environnement (`PORT`) serait plus souple.
 - Pistes héritées de `docs/reports/REMAINING_ISSUES.md` :

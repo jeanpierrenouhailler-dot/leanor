@@ -35,15 +35,15 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 
 ## 📍 État du projet
 
-| Étape                                      | Contenu                                                                                                                                                                             | État |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--: |
-| 🧱 **Phase 0** — Fondation                 | Bridge Lean (`services/lean-bridge`), serveur Express + WebSocket, démonstrateur web                                                                                                |  ✅  |
-| 🎞️ **Phase 1** — Visualisation & confiance | `ProofFlowVisualizer` (chronologie jouable), cycle RPC complet, suivi `fileProgress`, projets externes en lecture seule avec approbation explicite                                  |  ✅  |
-| 🌳 **Phase 2** — Arbres & sous-expressions | Symboles `documentSymbol`, inspection RPC `infoToInteractive` (repli `hover`), diffs de contexte, graphe ramifié `ProofTreeGraph`, visite guidée                                    |  ✅  |
-| 🔗 **Phase 3** — Dépendances & `mvarId`    | Dépendances réelles (`definition` + `hover`), arbre de buts par `mvarId`/case, branches interactives, état « non résolu » explicite                                                 |  ✅  |
-| 🎓 **Après la phase 3**                    | Assistant IA OpenRouter (`:free`), Bibliothèque Mathlib, parcours guidé, exemples progressifs, niveaux d'affichage, durcissement de sécurité                                        |  ✅  |
-| 🗺️ **Explorateur de validation** — v0.2.0  | Carte de ce que Lean a observé (théorème, fichier, projet), dépendances, axiomes, étapes jusqu'au noyau, exports, comparaison de versions, explications IA, widgets `ProofWidgets4` |  ✅  |
-| 🆕 **Non publié** (sur `main`)             | Parcours guidé masqué par défaut (réglage dans Paramètres), fichier `MathlibDemo/Catalogue.lean` avec 18 théorèmes prêts à l'emploi, et menu **Guides**                             |  ✅  |
+| Étape                                      | Contenu                                                                                                                                                                                    | État |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--: |
+| 🧱 **Phase 0** — Fondation                 | Bridge Lean (`services/lean-bridge`), serveur Express + WebSocket, démonstrateur web                                                                                                       |  ✅  |
+| 🎞️ **Phase 1** — Visualisation & confiance | `ProofFlowVisualizer` (chronologie jouable), cycle RPC complet, suivi `fileProgress`, projets externes en lecture seule avec approbation explicite                                         |  ✅  |
+| 🌳 **Phase 2** — Arbres & sous-expressions | Symboles `documentSymbol`, inspection RPC `infoToInteractive` (repli `hover`), diffs de contexte, graphe ramifié `ProofTreeGraph`, visite guidée                                           |  ✅  |
+| 🔗 **Phase 3** — Dépendances & `mvarId`    | Dépendances réelles (`definition` + `hover`), arbre de buts par `mvarId`/case, branches interactives, état « non résolu » explicite                                                        |  ✅  |
+| 🎓 **Après la phase 3**                    | Assistant IA OpenRouter (`:free`), Bibliothèque Mathlib, parcours guidé, exemples progressifs, niveaux d'affichage, durcissement de sécurité                                               |  ✅  |
+| 🗺️ **Explorateur de validation** — v0.2.0  | Carte de ce que Lean a observé (théorème, fichier, projet), dépendances, axiomes, étapes jusqu'au noyau, exports, comparaison de versions, explications IA, widgets `ProofWidgets4`        |  ✅  |
+| 🆕 **Non publié** (sur `main`)             | Parcours guidé masqué par défaut (réglage dans Paramètres), fichier `MathlibDemo/Catalogue.lean` avec 18 théorèmes prêts à l'emploi, menu **Guides** et aide contextuelle sur chaque écran |  ✅  |
 
 📦 Dernière version publiée : [v0.2.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), paquet Debian/Ubuntu (amd64).
 🧭 La liste complète de ce qui a été fait et de ce qui reste à faire se trouve dans [`CONTEXT.md`](CONTEXT.md). L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md).
@@ -83,6 +83,7 @@ Le contenu HTML et SVG de `ProofWidgets4` (`#html`, `HtmlDisplay`, panneaux de p
 
 - 🧭 **Parcours guidé** : un panneau d'aide en 6 étapes, déplaçable, avec surbrillance en direct et retour en arrière. Il est **masqué par défaut** ; on l'affiche dans **Paramètres → Parcours guidé**.
 - 🗺️ **Visite guidée** avec mode démo automatique (bouton boussole).
+- ❓ **Aide contextuelle sur chaque écran** : à la première visite d'un écran (Accueil, Espace de travail, Explorateur, Documentation, Bibliothèque, Guides), une petite carte propose de le découvrir en 3 à 7 étapes. Chaque étape met en évidence un élément réel de la page ; un élément pas encore affiché (Lean non connecté, Mathlib non prêt…) est signalé comme tel. Le bouton **« Aide de cet écran »** (point d'interrogation dans la barre d'outils) la relance à tout moment ; **Paramètres → Aide à la première visite d'un écran** permet de la désactiver ou de la reproposer partout.
 - 📖 **Documentation intégrée** : glossaire de 24 termes et encyclopédie Lean en 6 chapitres.
 - 💬 **Infobulles bilingues** (FR/EN) sur chaque contrôle.
 - 🎚️ **Trois niveaux d'affichage** : Découverte, Intermédiaire, Expert.

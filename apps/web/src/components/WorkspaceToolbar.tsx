@@ -1,5 +1,5 @@
 import React from 'react';
-import { Compass, FolderOpen, Moon, Settings, Sun } from 'lucide-react';
+import { Compass, FolderOpen, HelpCircle, Moon, Settings, Sun } from 'lucide-react';
 import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
 import type { EngineConnectionState, LeanEnvironment, Project } from '@lvl/proof-model';
 import { Button, InfoTip, StatusLabel, type StatusTone } from '@lvl/ui';
@@ -16,6 +16,8 @@ export interface WorkspaceToolbarProps {
   onToggleTheme: () => void;
   onOpenSettings: () => void;
   onOpenTour: () => void;
+  /** Starts the contextual help of the current screen; hidden when absent. */
+  onOpenScreenHelp?: () => void;
   t: TranslationDictionary;
 }
 
@@ -48,6 +50,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
   onToggleTheme,
   onOpenSettings,
   onOpenTour,
+  onOpenScreenHelp,
   t,
 }) => {
   // The default Lean of the machine is not the one of a project with its own toolchain.
@@ -131,6 +134,21 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
             </Button>
             <InfoTip text={t.tooltips.tbTheme} side="bottom" />
           </span>
+
+          {onOpenScreenHelp ? (
+            <span className="inline-flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onOpenScreenHelp}
+                aria-label={t.screenTour.helpButton}
+                data-tour="screen-help"
+              >
+                <HelpCircle className="w-4 h-4" aria-hidden="true" />
+              </Button>
+              <InfoTip text={t.tooltips.tbScreenHelp} side="bottom" />
+            </span>
+          ) : null}
 
           <span className="inline-flex items-center gap-1">
             <Button

@@ -1,5 +1,6 @@
 import { flowTranslations, type FlowDictionary } from './flowTranslations';
 import { guideTranslations, type GuideDictionary } from './guideTranslations';
+import { screenTourTranslations, type ScreenTourDictionary } from './screenTourTranslations';
 
 export type SupportedLocale = 'fr' | 'en';
 
@@ -195,6 +196,11 @@ export interface TranslationDictionary {
     guidedWorkflowLabel: string;
     guidedWorkflowShown: string;
     guidedWorkflowHidden: string;
+    screenTourPromptsLabel: string;
+    screenTourPromptsShown: string;
+    screenTourPromptsHidden: string;
+    screenTourReset: string;
+    screenTourResetDone: string;
     bridgeUrlLabel: string;
     securityNote: string;
     systemSectionTitle: string;
@@ -433,6 +439,7 @@ export interface TranslationDictionary {
   };
   flow: FlowDictionary;
   guide: GuideDictionary;
+  screenTour: ScreenTourDictionary;
   tooltips: { [key: string]: string };
 }
 
@@ -635,6 +642,11 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       guidedWorkflowLabel: 'Parcours guidé',
       guidedWorkflowShown: 'Affiché',
       guidedWorkflowHidden: 'Masqué',
+      screenTourPromptsLabel: 'Aide à la première visite d’un écran',
+      screenTourPromptsShown: 'Proposée',
+      screenTourPromptsHidden: 'Désactivée',
+      screenTourReset: 'Reproposer l’aide sur tous les écrans',
+      screenTourResetDone: 'L’aide sera reproposée à la prochaine visite de chaque écran.',
       bridgeUrlLabel: 'Point d’accès local Lean Bridge',
       securityNote:
         'Le service Lean Bridge n’accepte que les requêtes locales authentifiées par jeton éphémère en mémoire et rejette toute origine externe.',
@@ -1120,6 +1132,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     },
     flow: flowTranslations.fr,
     guide: guideTranslations.fr,
+    screenTour: screenTourTranslations.fr,
     tooltips: {
       libOverview:
         'Catalogue curaté de théorèmes Mathlib réels, classés par domaine. Chaque théorème peut être rapatrié dans le projet mathlib-demo.',
@@ -1249,6 +1262,10 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Applique la configuration IA en mémoire du bridge. Le statut passe à « configuré ».',
       tbTheme: 'Bascule entre thème clair et sombre.',
       tbTour: 'Rejoue la visite guidée : parcours commenté, avec démo automatique des actions.',
+      tbScreenHelp:
+        'Présente en quelques étapes les éléments de l’écran affiché, en les mettant en évidence.',
+      stScreenTourPrompts:
+        'À la première visite de chaque écran, une petite carte propose de le découvrir. Désactivez-la si vous connaissez déjà l’application ; le bouton « Aide de cet écran » reste disponible.',
       tbSettings: 'Ouvre les paramètres : langue, thème, bridge, assistant IA.',
       tbLocale: 'Bascule de langue FR/EN.',
       navExplorer:
@@ -1467,6 +1484,11 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       guidedWorkflowLabel: 'Guided workflow',
       guidedWorkflowShown: 'Shown',
       guidedWorkflowHidden: 'Hidden',
+      screenTourPromptsLabel: 'Help on the first visit of a screen',
+      screenTourPromptsShown: 'Offered',
+      screenTourPromptsHidden: 'Off',
+      screenTourReset: 'Offer the help again on every screen',
+      screenTourResetDone: 'The help will be offered again on the next visit of each screen.',
       bridgeUrlLabel: 'Local Lean Bridge endpoint',
       securityNote:
         'The Lean Bridge service accepts only authenticated local requests using an in-memory ephemeral session token and rejects external origins.',
@@ -1949,6 +1971,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     },
     flow: flowTranslations.en,
     guide: guideTranslations.en,
+    screenTour: screenTourTranslations.en,
     tooltips: {
       libOverview:
         'Curated catalog of real Mathlib theorems, grouped by domain. Each theorem can be imported into the mathlib-demo project.',
@@ -2070,6 +2093,10 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Applies the AI configuration in bridge memory. The status switches to "configured".',
       tbTheme: 'Switch between light and dark themes.',
       tbTour: 'Replays the guided tour: commented walkthrough with automatic demo of the actions.',
+      tbScreenHelp:
+        'Presents the elements of the current screen in a few steps, highlighting them.',
+      stScreenTourPrompts:
+        'On the first visit of each screen, a small card offers to show it. Turn it off if you already know the application; the “Help for this screen” button stays available.',
       tbSettings: 'Opens settings: language, theme, bridge, AI assistant.',
       tbLocale: 'FR/EN language switch.',
       navExplorer: 'Interactive map of a theorem: goals, tactics and verdict observed by Lean.',

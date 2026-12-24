@@ -11,6 +11,8 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 - **Menu « Guides »** : une nouvelle page de documentation explique comment préparer un cas complexe avant que Lean puisse vérifier. Premier guide : une preuve du dernier théorème de Fermat issue du dépôt `mathcommunity/oai-math-revised`, qui la déduit de la conjecture de Beal (655 fichiers, Lean v4.34.1, Mathlib `d13f23b`). Il propose 9 étapes avec des commandes à copier, une grille pour lire le résultat et les limites de l'application. La page indique que le guide n'a pas été exécuté ; l'application ne télécharge ni ne compile rien.
 
+- **Aide contextuelle sur chaque écran** : à la première visite de l'Accueil, de l'Espace de travail, de l'Explorateur, de la Documentation, de la Bibliothèque ou des Guides, une petite carte propose de découvrir l'écran en quelques étapes. Chaque étape met en évidence un élément réel de la page, et signale quand cet élément n'est pas encore affiché. Le bouton « Aide de cet écran » de la barre d'outils la relance ; le réglage « Aide à la première visite d'un écran » (Paramètres) permet de la désactiver ou de la reproposer sur tous les écrans. Échap ferme l'aide, les flèches passent d'une étape à l'autre.
+
 ### Modifié
 
 - **Parcours guidé masqué par défaut** : le panneau « Parcours guidé » n'apparaît plus au lancement. Un nouveau réglage « Parcours guidé : Affiché / Masqué » dans Paramètres (sous « Apparence ») permet de l'afficher ou de le masquer ; le choix est mémorisé dans le navigateur (`lvl.guidedWorkflow.visible`). La visite guidée (boussole) n'est pas concernée.
@@ -27,6 +29,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 - Les 18 théorèmes de `Catalogue.lean` compilent avec Lean 4.37.0-rc2 et Mathlib, sans erreur ni avertissement.
 - Un paquet local `0.2.0+095eabe` (non publié) a été installé et essayé par le mainteneur le 22 décembre 2026 : l'application installée crée `Catalogue.lean` dans `mathlib-demo` et l'ouvre depuis la Bibliothèque.
 - Menu « Guides » : 310 tests unitaires, frontend et sécurité passent ; la page a été contrôlée dans Chromium (bureau, mobile, thème sombre). Le paquet local `0.2.0+cbaf616` (non publié) a été installé et essayé par le mainteneur le 23 décembre 2026. Le guide lui-même n'a pas été exécuté.
+- Aide contextuelle : 322 tests unitaires, frontend et sécurité passent (dont 12 nouveaux) ; les 29 étapes des 6 écrans ont été parcourues dans Chromium (bureau, mobile, thème sombre, anglais). Pas encore essayée dans l'application de bureau.
 
 ## [0.2.0] — 2026-12-21 — Explorateur de validation
 

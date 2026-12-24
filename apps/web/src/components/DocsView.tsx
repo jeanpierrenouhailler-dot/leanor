@@ -26,7 +26,7 @@ export const DocsView: React.FC<DocsViewProps> = ({ t }) => {
 
   return (
     <main className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <header className="space-y-3">
+      <header className="space-y-3" data-tour="docs-header">
         <div className="flex items-center gap-2">
           <BookOpen className="w-5 h-5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
@@ -41,6 +41,7 @@ export const DocsView: React.FC<DocsViewProps> = ({ t }) => {
       <div
         role="tablist"
         aria-label={t.docs.title}
+        data-tour="docs-tabs"
         className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
       >
         <button
@@ -79,6 +80,7 @@ export const DocsView: React.FC<DocsViewProps> = ({ t }) => {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.docs.searchPlaceholder}
             aria-label={t.docs.searchPlaceholder}
+            data-tour="docs-search"
             className="w-full max-w-md rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           {filteredGlossary.length === 0 ? (

@@ -59,6 +59,7 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
 
       <section
         aria-label={t.library.statusTitle}
+        data-tour="library-status"
         className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3"
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -163,7 +164,10 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
       </div>
 
       {ready && status?.catalogFile && onOpenCatalog ? (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/60 dark:bg-blue-950/40 px-4 py-3">
+        <section
+          data-tour="library-examples"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/60 dark:bg-blue-950/40 px-4 py-3"
+        >
           <p className="text-sm text-slate-700 dark:text-slate-200">
             {t.library.catalogFileNote}{' '}
             <code className="font-mono text-xs">{status.catalogFile}</code>
@@ -178,7 +182,7 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
         </section>
       ) : null}
 
-      <section className="space-y-2.5">
+      <section className="space-y-2.5" data-tour="library-catalog">
         {mathlibCatalog.map((domain) => {
           const open = openDomains.includes(domain.id);
           return (

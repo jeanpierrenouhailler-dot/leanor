@@ -33,6 +33,13 @@ import { extractAiProofContext } from './aiContext';
 import { SettingsModal } from './components/SettingsModal';
 import { GuidedWorkflow, type GuidedWorkflowContext } from './components/GuidedWorkflow';
 import { OnboardingTour } from './components/OnboardingTour';
+import {
+  ScreenTour,
+  ScreenTourPrompt,
+  STORAGE_SCREEN_TOUR_PROMPTS_KEY,
+  readSeenScreens,
+  writeSeenScreens,
+} from './components/ScreenTour';
 import { DocsView } from './components/DocsView';
 import { GuidesView } from './components/GuidesView';
 import {
@@ -226,14 +233,55 @@ export function App() {
     }
   });
 
+  // Contextual help: one short tour per screen, offered on its first visit.
+  const [screenTourOpen, setScreenTourOpen] = useState(false);
+  const [seenScreens, setSeenScreens] = useState<ActivePage[]>(() => readSeenScreens());
+  const [screenTourPrompts, setScreenTourPrompts] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(STORAGE_SCREEN_TOUR_PROMPTS_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_SCREEN_TOUR_PROMPTS_KEY, screenTourPrompts ? '1' : '0');
+    } catch {
+      // Ignore storage error
+    }
+  }, [screenTourPrompts]);
+
+  const markScreenSeen = useCallback((page: ActivePage) => {
+    setSeenScreens((prev) => {
+      if (prev.includes(page)) {
+        return prev;
+      }
+      const next = [...prev, page];
+      writeSeenScreens(next);
+      return next;
+    });
+  }, []);
+
+  const resetScreenTours = useCallback(() => {
+    setSeenScreens([]);
+    writeSeenScreens([]);
+  }, []);
+
+  // A tour belongs to the screen it was started on.
+  useEffect(() => {
+    setScreenTourOpen(false);
+  }, [activePage]);
+
   const closeTour = useCallback(() => {
     setTourOpen(false);
+    // The full tour starts on the welcome screen: do not offer it again there.
+    markScreenSeen('welcome');
     try {
       window.localStorage.setItem('lvl.onboarding.seen', '1');
     } catch {
       // Storage may be unavailable; the tour can still be reopened from the toolbar.
     }
-  }, []);
+  }, [markScreenSeen]);
 
   const bridge = useMemo(() => {
     // Inside the Tauri webview the app origin cannot serve /api/bridge: the
@@ -1868,9 +1916,39 @@ export function App() {
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onOpenSettings={() => setSettingsOpen(true)}
-        onOpenTour={() => setTourOpen(true)}
+        onOpenTour={() => {
+          setScreenTourOpen(false);
+          setTourOpen(true);
+        }}
+        onOpenScreenHelp={() => {
+          markScreenSeen(activePage);
+          setScreenTourOpen(true);
+        }}
         t={t}
       />
+
+      <ScreenTour
+        open={screenTourOpen && !tourOpen}
+        screen={activePage}
+        onClose={() => setScreenTourOpen(false)}
+        t={t}
+      />
+      {screenTourPrompts &&
+      !seenScreens.includes(activePage) &&
+      !tourOpen &&
+      !screenTourOpen &&
+      !settingsOpen ? (
+        <ScreenTourPrompt
+          key={activePage}
+          screen={activePage}
+          onStart={() => {
+            markScreenSeen(activePage);
+            setScreenTourOpen(true);
+          }}
+          onDismiss={() => markScreenSeen(activePage)}
+          t={t}
+        />
+      ) : null}
 
       <OnboardingTour
         open={tourOpen}
@@ -2054,6 +2132,9 @@ export function App() {
         onChangeTheme={setTheme}
         guidedWorkflowVisible={guidedWorkflowVisible}
         onChangeGuidedWorkflowVisible={setGuidedWorkflowVisible}
+        screenTourPrompts={screenTourPrompts}
+        onChangeScreenTourPrompts={setScreenTourPrompts}
+        onResetScreenTours={resetScreenTours}
         bridgeEndpoint={bridge.endpoint}
         environment={environment}
         project={project}

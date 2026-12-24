@@ -86,7 +86,7 @@ export const GuidesView: React.FC<GuidesViewProps> = ({ t }) => {
 
   return (
     <main className="max-w-[1100px] mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <header className="space-y-3">
+      <header className="space-y-3" data-tour="guides-header">
         <div className="flex items-center gap-2">
           <Compass className="w-5 h-5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
@@ -122,6 +122,7 @@ export const GuidesView: React.FC<GuidesViewProps> = ({ t }) => {
 
         <div
           role="note"
+          data-tour="guides-not-run"
           className="flex gap-3 rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 p-4"
         >
           <ShieldAlert
@@ -138,7 +139,7 @@ export const GuidesView: React.FC<GuidesViewProps> = ({ t }) => {
           </div>
         </div>
 
-        <section className="space-y-3" aria-labelledby="guide-facts-title">
+        <section className="space-y-3" aria-labelledby="guide-facts-title" data-tour="guides-facts">
           <h2
             id="guide-facts-title"
             className="text-base font-semibold text-slate-900 dark:text-slate-100"
@@ -168,6 +169,7 @@ export const GuidesView: React.FC<GuidesViewProps> = ({ t }) => {
         <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-6 items-start">
           <nav
             aria-label={g.contentsLabel}
+            data-tour="guides-toc"
             className="lg:sticky lg:top-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3"
           >
             <p className="px-1 pb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -268,7 +270,11 @@ export const GuidesView: React.FC<GuidesViewProps> = ({ t }) => {
           </section>
         </div>
 
-        <section className="space-y-3" aria-labelledby="guide-outcomes-title">
+        <section
+          className="space-y-3"
+          aria-labelledby="guide-outcomes-title"
+          data-tour="guides-outcomes"
+        >
           <h2
             id="guide-outcomes-title"
             className="text-base font-semibold text-slate-900 dark:text-slate-100"

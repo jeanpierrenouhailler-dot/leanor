@@ -44,7 +44,11 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           {t.appName}
         </button>
 
-        <nav className="hidden lg:flex items-center gap-4" aria-label="Primary navigation">
+        <nav
+          className="hidden lg:flex items-center gap-4"
+          aria-label="Primary navigation"
+          data-tour="main-nav"
+        >
           <span className="inline-flex items-center gap-1">
             <button
               type="button"
@@ -128,6 +132,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       <nav
         className="flex lg:hidden items-center gap-5 px-4 pb-2.5 overflow-x-auto border-t border-slate-100 dark:border-slate-800 pt-2"
         aria-label="Mobile navigation"
+        data-tour="main-nav"
       >
         <button
           type="button"

@@ -32,7 +32,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 
   return (
     <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
-      <section className="space-y-4 border-b border-slate-200 dark:border-slate-800 pb-8">
+      <section
+        className="space-y-4 border-b border-slate-200 dark:border-slate-800 pb-8"
+        data-tour="welcome-hero"
+      >
         <p className="text-xs font-medium text-blue-700 dark:text-blue-400">{t.phaseLabel}</p>
         <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-slate-100 max-w-3xl text-balance">
           {t.welcome.headline}

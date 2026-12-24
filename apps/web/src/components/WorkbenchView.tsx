@@ -657,6 +657,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
         {/* CENTER COLUMN: Lean Code Workspace */}
         <section
           aria-label={t.panels.leanEditor}
+          data-tour="lean-editor"
           className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
         >
           <PanelHeader
