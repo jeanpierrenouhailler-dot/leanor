@@ -44,6 +44,15 @@ export interface MathlibDeclarationResult {
   doc: string | null;
 }
 
+export interface MathlibPatternResponse {
+  state: 'running' | 'done' | 'error';
+  pattern: string;
+  elapsedMs: number;
+  results: { name: string; type: string }[];
+  truncated: boolean;
+  errors: string[];
+}
+
 export interface MathlibSearchResponse {
   state: 'unavailable' | 'indexing' | 'ready' | 'error';
   progress: { done: number; total: number } | null;
@@ -495,6 +504,17 @@ export class LeanBridgeClient {
     return this.request<MathlibSearchResponse>('/mathlib/search', {
       method: 'POST',
       body: JSON.stringify({ query, limit }),
+    });
+  }
+
+  /** Mathlib `#find` run by the session's Lean; call again while `running`. */
+  public async findMathlibPattern(
+    sessionId: string,
+    pattern: string,
+  ): Promise<MathlibPatternResponse> {
+    return this.request<MathlibPatternResponse>('/mathlib/find', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, pattern }),
     });
   }
 

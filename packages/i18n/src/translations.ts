@@ -414,6 +414,7 @@ export interface TranslationDictionary {
       noResult: string;
       indexedLabel: string;
       resultsLabel: string;
+      resultLabel: string;
       shownLabel: string;
       refine: string;
       showSource: string;
@@ -422,6 +423,23 @@ export interface TranslationDictionary {
       sourceError: string;
       sourceTruncated: string;
       kinds: Record<string, string>;
+    };
+    pattern: {
+      title: string;
+      placeholder: string;
+      hint: string;
+      examplesLabel: string;
+      submit: string;
+      needSession: string;
+      provenance: string;
+      running: string;
+      firstRunNote: string;
+      resultsLabel: string;
+      resultLabel: string;
+      noResult: string;
+      truncated: string;
+      error: string;
+      leanErrors: string;
     };
   };
   workflow: {
@@ -1119,6 +1137,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         noResult: 'Aucune déclaration ne contient tous ces mots.',
         indexedLabel: 'déclarations lues dans Mathlib',
         resultsLabel: 'résultats',
+        resultLabel: 'résultat',
         shownLabel: 'affichés',
         refine: 'Ajoutez un mot pour affiner la recherche.',
         showSource: 'Voir la source',
@@ -1136,6 +1155,26 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
           inductive: 'type inductif',
           instance: 'instance',
         },
+      },
+      pattern: {
+        title: 'Chercher par forme d’énoncé (avec Lean)',
+        placeholder: 'Motif Lean, par ex. _ + _ = _ + _',
+        hint: 'Écrivez la forme de la conclusion avec des trous : « _ » pour n’importe quelle expression, « ?a » pour une même expression répétée. C’est la commande #find de Mathlib, exécutée par la session Lean connectée.',
+        examplesLabel: 'Exemples :',
+        submit: 'Chercher avec Lean',
+        needSession:
+          'Pour chercher avec Lean, ouvrez le projet mathlib-demo (bouton « Ouvrir les exemples » ci-dessus), puis cliquez sur « Connecter Lean ».',
+        provenance:
+          'Réponses données par Lean lui-même : chaque énoncé est celui que Lean connaît. Lean s’arrête à 20 résultats.',
+        running: 'Lean cherche…',
+        firstRunNote:
+          'la première recherche de la session prend plusieurs minutes (Lean examine toutes les déclarations), les suivantes quelques secondes.',
+        resultsLabel: 'résultats trouvés par Lean',
+        resultLabel: 'résultat trouvé par Lean',
+        noResult: 'Lean n’a trouvé aucune déclaration de cette forme.',
+        truncated: 'Lean s’arrête à 20 résultats : précisez le motif.',
+        error: 'Recherche impossible : la session Lean ne répond pas.',
+        leanErrors: 'Lean n’a pas pu chercher ce motif :',
       },
     },
     workflow: {
@@ -1200,6 +1239,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       libAccordion: 'Ouvre ou referme ce domaine du catalogue.',
       libSearch:
         'Cherche parmi toutes les déclarations de Mathlib présentes sur cet ordinateur. La première recherche lit les sources (quelques secondes).',
+      libPattern:
+        'Cherche les théorèmes dont la conclusion a une forme donnée, avec la commande #find de Mathlib exécutée par Lean dans la session connectée. Les réponses viennent de Lean, pas du texte des sources.',
       libSearchImport:
         'Ajoute « #check @nom » à la fin du fichier ouvert du projet mathlib-demo et l’envoie à Lean : Lean affiche l’énoncé, ou une erreur si le nom n’existe pas.',
       libOpenCatalog:
@@ -1996,6 +2037,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         noResult: 'No declaration contains all these words.',
         indexedLabel: 'declarations read from Mathlib',
         resultsLabel: 'results',
+        resultLabel: 'result',
         shownLabel: 'shown',
         refine: 'Add a word to narrow the search.',
         showSource: 'Show the source',
@@ -2013,6 +2055,26 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
           inductive: 'inductive type',
           instance: 'instance',
         },
+      },
+      pattern: {
+        title: 'Search by statement shape (with Lean)',
+        placeholder: 'Lean pattern, e.g. _ + _ = _ + _',
+        hint: 'Write the shape of the conclusion with holes: “_” for any expression, “?a” for the same expression repeated. This is Mathlib’s #find command, run by the connected Lean session.',
+        examplesLabel: 'Examples:',
+        submit: 'Search with Lean',
+        needSession:
+          'To search with Lean, open the mathlib-demo project (“Open the examples” button above), then click “Connect Lean”.',
+        provenance:
+          'Answers given by Lean itself: each statement is the one Lean knows. Lean stops at 20 results.',
+        running: 'Lean is searching…',
+        firstRunNote:
+          'the first search of the session takes several minutes (Lean examines every declaration), the next ones a few seconds.',
+        resultsLabel: 'results found by Lean',
+        resultLabel: 'result found by Lean',
+        noResult: 'Lean found no declaration of this shape.',
+        truncated: 'Lean stops at 20 results: refine the pattern.',
+        error: 'Search failed: the Lean session does not answer.',
+        leanErrors: 'Lean could not search this pattern:',
       },
     },
     workflow: {
@@ -2075,6 +2137,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       libAccordion: 'Opens or closes this catalog domain.',
       libSearch:
         'Searches all the Mathlib declarations on this computer. The first search reads the sources (a few seconds).',
+      libPattern:
+        'Finds theorems whose conclusion has a given shape, with Mathlib’s #find command run by Lean in the connected session. The answers come from Lean, not from the source text.',
       libSearchImport:
         'Adds “#check @name” at the end of the open file of the mathlib-demo project and sends it to Lean: Lean shows the statement, or an error if the name does not exist.',
       libOpenCatalog:

@@ -21,6 +21,7 @@ import {
   MATHLIB_SEARCH_MAX_QUERY,
   MathlibSearchIndex,
 } from './mathlibSearch';
+import { isValidPattern, MATHLIB_PATTERN_MAX_LENGTH } from './mathlibPattern';
 import type { LocalLeanBridgeService } from './bridgeService';
 import type { BridgeConfig } from './types';
 
@@ -632,6 +633,20 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
       return service.getLeanWidgets(sessionId, relativePath, version, { line, character }, signal);
     }),
   );
+
+  router.post('/mathlib/find', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { sessionId, pattern } = req.body ?? {};
+      if (!isText(sessionId) || !isValidPattern(pattern)) {
+        throw invalidInput(
+          `sessionId and a one-line pattern of at most ${MATHLIB_PATTERN_MAX_LENGTH} characters are required.`,
+        );
+      }
+      res.json(await service.findMathlibPattern(sessionId, pattern));
+    } catch (err) {
+      next(err);
+    }
+  });
 
   router.get('/logs', (_req: Request, res: Response) => {
     res.json({ logs: service.getLogs(100) });

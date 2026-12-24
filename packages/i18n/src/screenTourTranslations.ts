@@ -243,6 +243,12 @@ const fr: ScreenTourDictionary = {
           target: 'library-search',
         },
         {
+          id: 'pattern',
+          title: 'Chercher par forme d’énoncé',
+          body: 'Décrivez la forme d’une conclusion, par exemple « _ + _ = _ + _ » : Lean lui-même cherche les théorèmes qui ont cette forme. Il faut une session Lean connectée sur mathlib-demo.',
+          target: 'library-pattern',
+        },
+        {
           id: 'catalog',
           title: 'Le catalogue',
           body: 'Les théorèmes sont rangés par domaine. Ouvrez un domaine pour lire l’énoncé Mathlib de chaque théorème.',
@@ -477,6 +483,12 @@ const en: ScreenTourDictionary = {
           title: 'Search all of Mathlib',
           body: 'All the Mathlib theorems are on this computer. Search by name or by English words, read the source, then “Import into the editor”: Lean then confirms the theorem.',
           target: 'library-search',
+        },
+        {
+          id: 'pattern',
+          title: 'Search by statement shape',
+          body: 'Describe the shape of a conclusion, for instance “_ + _ = _ + _”: Lean itself looks for the theorems of that shape. It needs a Lean session connected on mathlib-demo.',
+          target: 'library-pattern',
         },
         {
           id: 'catalog',

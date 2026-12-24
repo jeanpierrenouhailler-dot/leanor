@@ -1575,6 +1575,21 @@ export function App() {
     [bridge],
   );
 
+  const findMathlibPattern = useCallback(
+    (pattern: string) => {
+      if (!session) {
+        return Promise.reject(new Error('No Lean session'));
+      }
+      return bridge.findMathlibPattern(session.id, pattern);
+    },
+    [bridge, session],
+  );
+  const patternSessionReady =
+    connectionState === 'connected' &&
+    session !== null &&
+    mathlibStatus?.state === 'ready' &&
+    project?.rootPath === mathlibStatus.projectPath;
+
   const handleOpenMathlibCatalog = useCallback(async () => {
     const file = mathlibStatus?.catalogFile;
     if (mathlibStatus?.state !== 'ready' || !mathlibStatus.projectPath || !file) {
@@ -2128,6 +2143,8 @@ export function App() {
             onSearch={searchMathlib}
             onLoadSource={loadMathlibSource}
             onImportName={(name) => void handleImportMathlib({ id: name })}
+            onFindPattern={findMathlibPattern}
+            patternSessionReady={patternSessionReady}
             t={t}
             locale={locale}
           />

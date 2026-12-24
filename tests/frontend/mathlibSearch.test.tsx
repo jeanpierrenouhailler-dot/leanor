@@ -86,7 +86,7 @@ describe('MathlibSearchPanel', () => {
     expect(screen.getByText(result.signature)).toBeInTheDocument();
     expect(screen.getByText('Euclid’s theorem on the infinitude of primes.')).toBeInTheDocument();
     expect(screen.getByText('théorème')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(/1 résultats/);
+    expect(screen.getByRole('status')).toHaveTextContent(/1 résultat ·/);
   });
 
   it('only searches the last text typed', async () => {

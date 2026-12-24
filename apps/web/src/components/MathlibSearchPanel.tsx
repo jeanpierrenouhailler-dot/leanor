@@ -145,7 +145,7 @@ export const MathlibSearchPanel: React.FC<MathlibSearchPanelProps> = ({
                 s.noResult
               ) : (
                 <>
-                  {format(response.total)} {s.resultsLabel}
+                  {format(response.total)} {response.total === 1 ? s.resultLabel : s.resultsLabel}
                   {response.total > response.results.length
                     ? ` (${response.results.length} ${s.shownLabel}) — ${s.refine}`
                     : null}

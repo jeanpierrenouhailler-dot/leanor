@@ -12,6 +12,7 @@ import type {
   ValidationFlow,
   VerificationResult,
 } from '@lvl/proof-model';
+import type { MathlibPatternResponse } from './mathlibPattern';
 
 export interface BridgeLogEntry {
   id: string;
@@ -160,6 +161,8 @@ export interface LeanBridgeService {
     version: number,
     signal?: AbortSignal,
   ): Promise<ProjectGraphResponse>;
+  /** Mathlib `#find` in a hidden document of the session; call again to follow it. */
+  findMathlibPattern(sessionId: string, pattern: string): Promise<MathlibPatternResponse>;
   getLogs(limit?: number): BridgeLogEntry[];
   shutdownAll(): Promise<void>;
 }

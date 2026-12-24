@@ -5,8 +5,10 @@ import { Button, InfoTip, StatusLabel } from '@lvl/ui';
 import type {
   MathlibSearchResponse,
   MathlibSourceResponse,
+  MathlibPatternResponse,
   MathlibStatusResponse,
 } from '../bridgeClient';
+import { MathlibPatternPanel } from './MathlibPatternPanel';
 import { MathlibSearchPanel } from './MathlibSearchPanel';
 import { mathlibCatalog, type MathlibCatalogEntry } from '@lvl/proof-model';
 
@@ -23,6 +25,10 @@ export interface MathlibLibraryViewProps {
   onLoadSource?: (file: string, line: number) => Promise<MathlibSourceResponse | null>;
   /** Imports any declaration by name (a `#check`), checked by Lean. */
   onImportName?: (name: string) => void;
+  /** Mathlib `#find` by the connected Lean session; the panel is hidden without it. */
+  onFindPattern?: (pattern: string) => Promise<MathlibPatternResponse>;
+  /** A Lean session runs on the mathlib-demo project. */
+  patternSessionReady?: boolean;
   t: TranslationDictionary;
   locale: 'fr' | 'en';
 }
@@ -42,6 +48,8 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
   onSearch,
   onLoadSource,
   onImportName,
+  onFindPattern,
+  patternSessionReady,
   t,
   locale,
 }) => {
@@ -201,6 +209,18 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
           importingId={importingId}
           onSearch={onSearch}
           onLoadSource={onLoadSource}
+          onImport={onImportName}
+          t={t}
+          locale={locale}
+        />
+      ) : null}
+
+      {onFindPattern && onImportName ? (
+        <MathlibPatternPanel
+          mathlibReady={ready}
+          sessionReady={patternSessionReady ?? false}
+          importingId={importingId}
+          onFind={onFindPattern}
           onImport={onImportName}
           t={t}
           locale={locale}

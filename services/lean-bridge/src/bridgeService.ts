@@ -37,6 +37,12 @@ import {
   probeProjectLeanVersion,
 } from './detector';
 import { LeanLspClient, type LspTransport } from './lspClient';
+import {
+  parsePatternDiagnostics,
+  PATTERN_SEARCH_FILE,
+  patternSearchText,
+  type MathlibPatternResponse,
+} from './mathlibPattern';
 import { observeDeclaration } from './proofFlow';
 import {
   BridgeSecurityError,
@@ -72,6 +78,8 @@ interface ActiveSessionRecord {
   executable: string;
   /** Arguments leading to the `lean` command (`env lean` behind Lake). */
   leanArgs: string[];
+  /** Last Mathlib `#find` sent to the hidden document of this session. */
+  patternSearch?: { uri: string; version: number; pattern: string; startedAt: number };
 }
 
 /** Event stream of one page, identified by the id it generated when loading. */
@@ -1291,6 +1299,65 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       );
     }
     return outcome.result;
+  }
+
+  /**
+   * Mathlib `#find` run by the session's Lean, in a hidden document that is never
+   * written to disk. The first search makes Lean index every declaration, which
+   * takes minutes: the call returns at once with `running`, and the caller calls
+   * again with the same pattern to read the outcome. A new pattern replaces the
+   * running one; the index stays in the document's worker.
+   */
+  public async findMathlibPattern(
+    sessionId: string,
+    pattern: string,
+  ): Promise<MathlibPatternResponse> {
+    const rec = this.requireSession(sessionId);
+    const root = rec.project.rootPath;
+    if (!this.trustRegistry.isTrusted(root)) {
+      throw new BridgeSecurityError(
+        'Workspace trust approval is required before running Lean on this project.',
+        'PROJECT_NOT_TRUSTED',
+        403,
+      );
+    }
+    if (!fs.existsSync(path.join(root, '.lake', 'packages', 'mathlib', 'Mathlib.lean'))) {
+      throw new BridgeSecurityError(
+        'This project does not depend on Mathlib: open mathlib-demo first.',
+        'MATHLIB_MISSING',
+        422,
+      );
+    }
+    const trimmed = pattern.trim();
+    let job = rec.patternSearch;
+    if (!job || job.pattern !== trimmed) {
+      const uri = pathToFileURL(path.join(root, PATTERN_SEARCH_FILE)).toString();
+      const version = (job?.version ?? 0) + 1;
+      const text = patternSearchText(trimmed);
+      if (job) {
+        rec.client.updateDocument(uri, text, version);
+      } else {
+        rec.client.openDocument(uri, text, version);
+      }
+      job = { uri, version, pattern: trimmed, startedAt: Date.now() };
+      rec.patternSearch = job;
+      this.appendLog('info', 'lsp', 'Mathlib pattern search sent to Lean (#find).');
+    }
+    const base = { pattern: trimmed, elapsedMs: Date.now() - job.startedAt };
+    const state = rec.client.getElaborationState(job.uri, job.version);
+    if (state === 'in-progress') {
+      return { ...base, state: 'running', results: [], truncated: false, errors: [] };
+    }
+    const parsed = parsePatternDiagnostics(rec.client.getDiagnostics(job.uri));
+    if (state === 'failed') {
+      return {
+        ...base,
+        ...parsed,
+        state: 'error',
+        errors: parsed.errors.length > 0 ? parsed.errors : ['Lean stopped processing the search.'],
+      };
+    }
+    return { ...base, ...parsed, state: parsed.errors.length > 0 ? 'error' : 'done' };
   }
 
   public getLogs(limit = 100): BridgeLogEntry[] {

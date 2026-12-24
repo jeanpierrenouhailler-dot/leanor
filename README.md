@@ -93,6 +93,7 @@ Le contenu HTML et SVG de `ProofWidgets4` (`#html`, `HtmlDisplay`, panneaux de p
 - Un catalogue de 18 théorèmes réels de Mathlib, classés par domaine.
 - Le projet isolé `mathlib-demo` est créé à la demande dans `LEAN_WORKSPACE_ROOT`.
 - ✨ **Exemples prêts à l'emploi** : le projet contient `MathlibDemo/Catalogue.lean`, avec les 18 théorèmes. Le bouton **« Ouvrir les exemples »** l'ouvre directement ([détails](#-exemples-mathlib)).
+- 🧩 **Recherche par forme d'énoncé** : avec une session Lean connectée sur `mathlib-demo`, Lean lui-même cherche les théorèmes dont la conclusion a une forme donnée (`_ + _ = _ + _`), avec la commande `#find` de Mathlib ([détails](#-chercher-par-forme-dénoncé-avec-lean)).
 - 🔎 **Recherche dans tout Mathlib** : une fois le projet préparé, toute la bibliothèque est sur l'ordinateur (environ 245 000 déclarations, dont près de 190 000 théorèmes et lemmes). On y cherche par nom ou par mots anglais, on lit la source d'un théorème, puis **« Rapatrier dans l'éditeur »** ajoute son `#check` au fichier ouvert : c'est Lean qui confirme qu'il existe ([détails](#-chercher-dans-tout-mathlib)).
 
 ### 🧭 Guides
@@ -294,6 +295,17 @@ Le catalogue n'en montre que 18, mais **tous les théorèmes de Mathlib sont dé
 
 > [!TIP]
 > Pour trouver un théorème depuis une preuve, les tactiques `exact?` et `apply?` font chercher Lean lui-même dans Mathlib.
+
+### 🧩 Chercher par forme d'énoncé (avec Lean)
+
+Quand on ne connaît ni le nom ni les mots, on peut décrire la **forme** de la conclusion. C'est la commande `#find` de Mathlib, exécutée par Lean lui-même : les réponses ne viennent pas du texte des sources, mais de ce que Lean connaît.
+
+1. 🔌 Ouvrez `mathlib-demo` (**« Ouvrir les exemples »**), puis **Connecter Lean**.
+2. 🧩 Dans **Bibliothèque → Chercher par forme d'énoncé**, écrivez un motif avec des trous : `_` pour n'importe quelle expression, `?a` pour une même expression répétée. Exemples : `_ + _ = _ + _`, `Nat.Prime _ → 2 ≤ _`, `?a * ?b = ?b * ?a`.
+3. ▶️ **« Chercher avec Lean »** : chaque résultat donne le nom et l'énoncé tels que Lean les affiche, avec **« Rapatrier dans l'éditeur »**.
+
+> [!NOTE]
+> La **première** recherche d'une session prend plusieurs minutes (3 min 45 mesurées) : Lean examine toutes les déclarations de Mathlib. Les suivantes prennent quelques secondes, jusqu'à une minute pour les motifs très généraux. Lean s'arrête à 20 résultats. La recherche tourne dans un document caché de la session, jamais écrit sur le disque, et demande de la mémoire (environ 8 Go pour le processus Lean qui la porte).
 
 ---
 

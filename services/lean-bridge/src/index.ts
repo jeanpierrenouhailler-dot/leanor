@@ -6,5 +6,6 @@ export * from './leanWidgets';
 export * from './openRouter';
 export * from './mathlib';
 export * from './mathlibSearch';
+export * from './mathlibPattern';
 export * from './bridgeService';
 export * from './httpServer';
