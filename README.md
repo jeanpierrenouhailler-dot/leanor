@@ -26,6 +26,9 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 - [🖥️ Application de bureau](#️-application-de-bureau-debianubuntu)
 - [📐 Projet Lean de démonstration](#-projet-lean-de-démonstration)
 - [📚 Exemples Mathlib](#-exemples-mathlib)
+  - [🔎 Chercher dans tout Mathlib](#-chercher-dans-tout-mathlib)
+  - [🔤 Index alphabétique des théorèmes](#-index-alphabétique-des-théorèmes)
+  - [🧩 Chercher par forme d'énoncé](#-chercher-par-forme-dénoncé-avec-lean)
 - [🎓 Les Fondamentaux de Lean](#-les-fondamentaux-de-lean)
 - [✅ Tests et vérifications](#-tests-et-vérifications)
 - [⚠️ Limitations connues](#️-limitations-connues)
@@ -36,17 +39,17 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 
 ## 📍 État du projet
 
-| Étape                                      | Contenu                                                                                                                                                                                                                                            | État |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--: |
-| 🧱 **Phase 0** — Fondation                 | Bridge Lean (`services/lean-bridge`), serveur Express + WebSocket, démonstrateur web                                                                                                                                                               |  ✅  |
-| 🎞️ **Phase 1** — Visualisation & confiance | `ProofFlowVisualizer` (chronologie jouable), cycle RPC complet, suivi `fileProgress`, projets externes en lecture seule avec approbation explicite                                                                                                 |  ✅  |
-| 🌳 **Phase 2** — Arbres & sous-expressions | Symboles `documentSymbol`, inspection RPC `infoToInteractive` (repli `hover`), diffs de contexte, graphe ramifié `ProofTreeGraph`, visite guidée                                                                                                   |  ✅  |
-| 🔗 **Phase 3** — Dépendances & `mvarId`    | Dépendances réelles (`definition` + `hover`), arbre de buts par `mvarId`/case, branches interactives, état « non résolu » explicite                                                                                                                |  ✅  |
-| 🎓 **Après la phase 3**                    | Assistant IA OpenRouter (`:free`), Bibliothèque Mathlib, parcours guidé, exemples progressifs, niveaux d'affichage, durcissement de sécurité                                                                                                       |  ✅  |
-| 🗺️ **Explorateur de validation** — v0.2.0  | Carte de ce que Lean a observé (théorème, fichier, projet), dépendances, axiomes, étapes jusqu'au noyau, exports, comparaison de versions, explications IA, widgets `ProofWidgets4`                                                                |  ✅  |
-| 🆕 **Non publié** (sur `main`)             | Parcours guidé masqué par défaut (réglage dans Paramètres), fichier `MathlibDemo/Catalogue.lean` avec 18 théorèmes prêts à l'emploi, menu **Guides**, aide contextuelle sur chaque écran, recherche dans tout Mathlib et tutoriel **Fondamentaux** |  ✅  |
+| Étape                                      | Contenu                                                                                                                                                                                                                                                                                                                      | État |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--: |
+| 🧱 **Phase 0** — Fondation                 | Bridge Lean (`services/lean-bridge`), serveur Express + WebSocket, démonstrateur web                                                                                                                                                                                                                                         |  ✅  |
+| 🎞️ **Phase 1** — Visualisation & confiance | `ProofFlowVisualizer` (chronologie jouable), cycle RPC complet, suivi `fileProgress`, projets externes en lecture seule avec approbation explicite                                                                                                                                                                           |  ✅  |
+| 🌳 **Phase 2** — Arbres & sous-expressions | Symboles `documentSymbol`, inspection RPC `infoToInteractive` (repli `hover`), diffs de contexte, graphe ramifié `ProofTreeGraph`, visite guidée                                                                                                                                                                             |  ✅  |
+| 🔗 **Phase 3** — Dépendances & `mvarId`    | Dépendances réelles (`definition` + `hover`), arbre de buts par `mvarId`/case, branches interactives, état « non résolu » explicite                                                                                                                                                                                          |  ✅  |
+| 🎓 **Après la phase 3**                    | Assistant IA OpenRouter (`:free`), Bibliothèque Mathlib, parcours guidé, exemples progressifs, niveaux d'affichage, durcissement de sécurité                                                                                                                                                                                 |  ✅  |
+| 🗺️ **Explorateur de validation** — v0.2.0  | Carte de ce que Lean a observé (théorème, fichier, projet), dépendances, axiomes, étapes jusqu'au noyau, exports, comparaison de versions, explications IA, widgets `ProofWidgets4`                                                                                                                                          |  ✅  |
+| 🆕 **Non publié** (sur `main`)             | Parcours guidé masqué par défaut (réglage dans Paramètres), fichier `MathlibDemo/Catalogue.lean` avec 18 théorèmes prêts à l'emploi, menu **Guides**, aide contextuelle sur chaque écran, recherche dans tout Mathlib, recherche par forme d'énoncé (`#find`), index alphabétique des théorèmes et tutoriel **Fondamentaux** |  ✅  |
 
-📦 Dernière version publiée : [v0.2.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), paquet Debian/Ubuntu (amd64).
+📦 Dernière version publiée : [v0.2.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), paquet Debian/Ubuntu (amd64). Les nouveautés non publiées se construisent en paquet local (voir [Application de bureau](#️-application-de-bureau-debianubuntu)).
 🧭 La liste complète de ce qui a été fait et de ce qui reste à faire se trouve dans [`CONTEXT.md`](CONTEXT.md). L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
@@ -92,12 +95,15 @@ Le contenu HTML et SVG de `ProofWidgets4` (`#html`, `HtmlDisplay`, panneaux de p
 
 ### 📚 Bibliothèque Mathlib
 
-- Un catalogue de 18 théorèmes réels de Mathlib, classés par domaine.
-- Le projet isolé `mathlib-demo` est créé à la demande dans `LEAN_WORKSPACE_ROOT`.
+- 🗂️ Un catalogue de 18 théorèmes réels de Mathlib, classés par domaine.
+- 📦 Le projet isolé `mathlib-demo` est créé à la demande dans `LEAN_WORKSPACE_ROOT`.
 - ✨ **Exemples prêts à l'emploi** : le projet contient `MathlibDemo/Catalogue.lean`, avec les 18 théorèmes. Le bouton **« Ouvrir les exemples »** l'ouvre directement ([détails](#-exemples-mathlib)).
+- 🔎 **Recherche dans tout Mathlib** : une fois le projet préparé, toute la bibliothèque est sur l'ordinateur (environ 245 000 déclarations, dont près de 190 000 théorèmes et lemmes). On y cherche par nom ou par mots anglais, on lit la source d'un théorème, puis **« Rapatrier dans l'éditeur »** ajoute son `#check` au fichier ouvert : c'est Lean qui confirme qu'il existe ([détails](#-chercher-dans-tout-mathlib)).
 - 🔤 **Index alphabétique des théorèmes** : les 192 589 théorèmes de Mathlib, rangés par lettre puis par sujet, à parcourir sans rien taper (P → Prime → `Nat.Prime.two_le`…) ([détails](#-index-alphabétique-des-théorèmes)).
 - 🧩 **Recherche par forme d'énoncé** : avec une session Lean connectée sur `mathlib-demo`, Lean lui-même cherche les théorèmes dont la conclusion a une forme donnée (`_ + _ = _ + _`), avec la commande `#find` de Mathlib ([détails](#-chercher-par-forme-dénoncé-avec-lean)).
-- 🔎 **Recherche dans tout Mathlib** : une fois le projet préparé, toute la bibliothèque est sur l'ordinateur (environ 245 000 déclarations, dont près de 190 000 théorèmes et lemmes). On y cherche par nom ou par mots anglais, on lit la source d'un théorème, puis **« Rapatrier dans l'éditeur »** ajoute son `#check` au fichier ouvert : c'est Lean qui confirme qu'il existe ([détails](#-chercher-dans-tout-mathlib)).
+
+> [!NOTE]
+> 📍 Dans la page, les trois outils se suivent dans cet ordre, sous le cadre du projet `mathlib-demo` : recherche, index alphabétique, recherche par forme. Tant que Mathlib n'est pas préparé, chacun l'indique au lieu de chercher.
 
 ### 🧭 Guides
 
@@ -141,6 +147,9 @@ Puis ouvrir <http://localhost:3000>. Dans l'atelier : **Connecter Lean** démarr
 | 🟢 **Node.js** / **npm**      | `>= 22` / `>= 10` | Interface et bridge (ou `pnpm` via `corepack`)               |
 | 🟣 **Lean 4 / Elan / Lake**   | via elan          | Facultatif pour l'interface, **indispensable** pour vérifier |
 | 🦀 **Rust / Cargo + WebView** | stable            | Seulement pour compiler l'application de bureau Tauri 2      |
+
+> [!NOTE]
+> 💽 **Espace et mémoire** (mesurés sous Debian 13) : paquet `.deb` 4 Mo (15 Mo installé), une toolchain Lean environ 3,3 Go, le projet `mathlib-demo` environ 8,1 Go (dont Mathlib 7,3 Go). Lean utilise environ 300 Mo de mémoire pour un fichier simple et environ 4,4 Go au pic pour un fichier qui importe Mathlib ; la recherche par forme d'énoncé monte à environ 8 Go.
 
 ### 🟣 Installer Lean 4 (Elan)
 
@@ -197,6 +206,13 @@ Le serveur Express (avec `/api/bridge` et le WebSocket) et Vite écoutent sur le
 npm run dev
 ```
 
+> [!TIP]
+> 📚 Pour que la **Bibliothèque** trouve un projet `mathlib-demo` déjà préparé par l'application de bureau, lancez le serveur web avec le même dossier :
+>
+> ```bash
+> LEAN_WORKSPACE_ROOT=$HOME/.local/share/LeanVisualLab/workspace npm run dev
+> ```
+
 Build de production :
 
 ```bash
@@ -248,8 +264,10 @@ Le paquet est produit dans `apps/desktop/src-tauri/target/release/bundle/deb/`.
 > 🧪 Pour essayer un paquet local par-dessus une version déjà installée de même numéro :
 >
 > ```bash
-> sudo apt install --reinstall "./apps/desktop/src-tauri/target/release/bundle/deb/Lean.Visual.Lab_0.2.0+cbaf616_amd64.deb"
+> sudo apt install --reinstall "./apps/desktop/src-tauri/target/release/bundle/deb/Lean.Visual.Lab_0.2.0+0a297a5_amd64.deb"
 > ```
+>
+> Le paquet produit s'appelle `Lean Visual Lab_0.2.0_amd64.deb` (avec des espaces) ; on le copie sous `Lean.Visual.Lab_<version>+<commit>_amd64.deb` pour reconnaître le commit qu'il contient. Le numéro de version du paquet reste `0.2.0` tant qu'aucune nouvelle version n'est publiée.
 
 > [!NOTE]
 > Une fois installée, l'application lance `node <resource_dir>/lean-bridge.cjs` (bridge et projet `phase0-demo` embarqués), même sur un ordinateur qui contient aussi le dépôt. `LEAN_VISUAL_LAB_ROOT` lui fait utiliser les sources. Une compilation de développement utilise les sources du dépôt avec `node --import tsx`.
@@ -354,6 +372,8 @@ npm run test:integration  # vrai serveur LSP Lean 4 (dépendances, chronologies,
 npm run tutorial:check    # exemples du tutoriel « Fondamentaux », compilés par Lean
 ```
 
+📊 État au 24 décembre 2026 : **392 tests** unitaires, frontend et sécurité, et **54 tests d'intégration** passent, ainsi que `tutorial:check` (64 exemples, 76 compilations).
+
 🧪 `tests/integration` s'exécute contre un vrai `lean --server` lorsqu'il est installé, et signale les tests ignorés quand `lean` est absent. Des scénarios de navigateur (Chromium + vrai Lean) se trouvent dans `tests/e2e/`.
 
 > [!NOTE]
@@ -367,6 +387,10 @@ npm run tutorial:check    # exemples du tutoriel « Fondamentaux », compilés p
 - 📂 Le scan de `LEAN_WORKSPACE_ROOT` descend jusqu'à 4 niveaux (en ignorant `.lake`, `.git`, `node_modules`, `build` et `target`).
 - 🧩 Widgets `ProofWidgets4` : ceux qui ont besoin de leur JavaScript (`InteractiveExpr`, `PenroseDiagram`…) sont seulement nommés ; le Markdown reste brut ([détails](docs/specifications/LEAN_WIDGETS.md)).
 - 🕓 L'historique des versions est lié au chemin du projet ; les explications de l'IA ne durent que la session.
+- 🔎 La recherche dans tout Mathlib et l'index alphabétique lisent le **texte** des sources : environ 99,3 % des noms sont exacts (échantillon de 3 000), seul le `#check` de Lean fait foi. Les déclarations créées par des commandes (`alias`, `@[to_additive]`…) n'y figurent pas. L'index reste en mémoire (environ 110 Mo) tant que le service tourne ; relancez l'application après une mise à jour de Mathlib.
+- 🔤 Dans l'index alphabétique, un théorème est rangé sous l'espace de noms qui le contient : `Nat.prime_two` est sous **N › Nat**, pas sous **P › Prime**. Le bouton « Chercher « sujet » dans tout Mathlib » complète l'index.
+- 🧩 La recherche par forme d'énoncé est lente la première fois (plusieurs minutes), gourmande en mémoire (environ 8 Go) et limitée à 20 résultats.
+- 🎓 Le tutoriel a été vérifié avec Lean 4.37.0-rc2 ; sa mise à jour pour une autre version se fait à la main avec `npm run tutorial:check`. Ses exemples se copient dans l'éditeur (pas de bouton « Essayer »).
 - 📄 `Catalogue.lean` n'est jamais mis à jour automatiquement : si le catalogue change dans une future version, il faut supprimer l'ancien fichier pour obtenir le nouveau.
 - 🪟 Pas de paquet Windows ni macOS pour la version 0.2.0 (la 0.1.3 Windows est expérimentale).
 - 🦀 La compilation de bureau demande Rust et les SDK natifs Linux/Windows/macOS.
@@ -376,14 +400,18 @@ npm run tutorial:check    # exemples du tutoriel « Fondamentaux », compilés p
 
 ## 🛠️ Dépannage
 
-| Symptôme                                         | Solution                                                                                                |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| ❌ « Service Lean non installé »                 | Installez `elan`, puis lancez `lake build` dans `lean/examples/phase0-demo` (toolchain `v4.14.0`)       |
-| 🚫 « Origine non autorisée » (`403`)             | Vérifiez `LEAN_BRIDGE_ALLOWED_ORIGINS` et passez par `http://localhost:3000`                            |
-| 📁 « Chemin hors répertoire autorisé » (`403`)   | Donnez à `LEAN_WORKSPACE_ROOT` le chemin absolu du dossier de vos projets Lean                          |
-| 📭 Aucune déclaration après « Connecter Lean »   | Cliquez sur **Synchroniser avec Lean** : la connexion démarre seulement le moteur                       |
-| 🐢 Premier `import Mathlib` très long            | Normal : Lean charge Mathlib, cela peut prendre plusieurs minutes la première fois                      |
-| 🖥️ Bureau : échec de chargement `libstdc++.so.6` | Lancez le binaire avec `env -u LD_LIBRARY_PATH -u LD_PRELOAD` (environnement pollué par le bureau hôte) |
+| Symptôme                                          | Solution                                                                                                |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| ❌ « Service Lean non installé »                  | Installez `elan`, puis lancez `lake build` dans `lean/examples/phase0-demo` (toolchain `v4.14.0`)       |
+| 🚫 « Origine non autorisée » (`403`)              | Vérifiez `LEAN_BRIDGE_ALLOWED_ORIGINS` et passez par `http://localhost:3000`                            |
+| 📁 « Chemin hors répertoire autorisé » (`403`)    | Donnez à `LEAN_WORKSPACE_ROOT` le chemin absolu du dossier de vos projets Lean                          |
+| 📭 Aucune déclaration après « Connecter Lean »    | Cliquez sur **Synchroniser avec Lean** : la connexion démarre seulement le moteur                       |
+| 🐢 Premier `import Mathlib` très long             | Normal : Lean charge Mathlib, cela peut prendre plusieurs minutes la première fois                      |
+| 📚 Bibliothèque : « Mathlib non installé » en web | Lancez `npm run dev` avec `LEAN_WORKSPACE_ROOT` sur le dossier qui contient `mathlib-demo`              |
+| 🔤 Index ou recherche : « sources introuvables »  | Préparez Mathlib dans la Bibliothèque : l'index lit `mathlib-demo/.lake/packages/mathlib/Mathlib/`      |
+| ⏳ Recherche par forme : « Lean cherche… » long   | Normal la première fois dans une session (plusieurs minutes) ; les suivantes prennent quelques secondes |
+| 🎓 Fondamentaux : « version différente »          | La session utilise une autre version de Lean que les exemples ; lancez `npm run tutorial:check`         |
+| 🖥️ Bureau : échec de chargement `libstdc++.so.6`  | Lancez le binaire avec `env -u LD_LIBRARY_PATH -u LD_PRELOAD` (environnement pollué par le bureau hôte) |
 
 ---
 

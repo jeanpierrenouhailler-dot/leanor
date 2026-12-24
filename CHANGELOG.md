@@ -24,6 +24,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Modifié
 
+- **Bibliothèque** : la ligne de résultat (nom, nature, fichier, énoncé, source, rapatriement) est partagée par la recherche et l'index alphabétique ; l'aide de l'écran passe à 6 étapes.
 - **Barre de navigation** : avec un septième menu, la barre complète s'affiche à partir de 1280 px de large ; en dessous, la rangée défilante prend le relais (elle débordait de la fenêtre à 1024 px).
 - **Glossaire** : la définition de Lean 4 nomme ses auteurs (Leonardo de Moura, la Lean FRO et la communauté).
 - **Recherche Mathlib** : « 1 résultat » au singulier au lieu de « 1 résultats ».
@@ -32,6 +33,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Documentation
 
+- **24 décembre 2026, fin de journée** : README complété (sommaire des trois outils Mathlib, espace disque et mémoire mesurés, `LEAN_WORKSPACE_ROOT` pour que le serveur web trouve `mathlib-demo`, outils dans l'ordre de la page, nouvelles limites et lignes de dépannage, état des tests, nom des paquets locaux) ; CONTEXT complété (état de chaque commit, paquet installé, mesures de l'index, prochaines étapes dans l'ordre, points non vérifiés, limites de l'index, pièges d'installation et du serveur de test).
 - README et CONTEXT mis à jour pour la version 0.2.0 : installation du paquet Debian, construction du `.deb` sans réseau, et liste de ce qui reste à faire.
 - **README réécrit** : sommaire, icônes, badges, tableaux (état du projet, prérequis, variables, dépannage, documents), nouvelle section « Exemples Mathlib » et démarrage rapide qui rappelle « Connecter Lean » puis « Synchroniser avec Lean ».
 - **CONTEXT complété** : chronologie détaillée de tout ce qui a été fait depuis le 13 décembre 2026, environnement local du mainteneur, et liste complète de ce qui reste à faire (prochaine version, points non vérifiés, limites connues, contraintes de travail).
@@ -44,6 +46,9 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 - Menu « Guides » : 310 tests unitaires, frontend et sécurité passent ; la page a été contrôlée dans Chromium (bureau, mobile, thème sombre). Le paquet local `0.2.0+cbaf616` (non publié) a été installé et essayé par le mainteneur le 23 décembre 2026. Le guide lui-même n'a pas été exécuté.
 - Aide contextuelle : 322 tests unitaires, frontend et sécurité passent (dont 12 nouveaux) ; les 29 étapes des 6 écrans ont été parcourues dans Chromium (bureau, mobile, thème sombre, anglais). Pas encore essayée dans l'application de bureau.
 - Recherche par forme d’énoncé : 352 tests unitaires, frontend et sécurité passent ; avec le vrai Lean sur une copie de `mathlib-demo` : première recherche en 225 s, suivantes en 5 à 50 s, erreur de motif signalée. Parcours complet dans Chromium sur une copie de `mathlib-demo` : `Nat.Prime _ → 2 ≤ _` → `Nat.Prime.two_le`, rapatrié puis « Vérifié par Lean 4 (0 erreur) ».
+- Tutoriel « Fondamentaux » : `npm run tutorial:check` (64 exemples, 76 compilations) sans écart ; 376 tests unitaires, frontend et sécurité et 54 tests d'intégration passent ; page contrôlée dans Chromium (bureau, mobile, thème sombre, anglais).
+- Index alphabétique : 392 tests unitaires, frontend et sécurité et 54 tests d'intégration passent ; dans Chromium avec le vrai Mathlib : P → 295 sujets, Prime → 158 théorèmes, envoi à la recherche.
+- Paquets locaux `0.2.0+927414c` puis `0.2.0+0a297a5` (non publiés) construits sans réseau et installés par le mainteneur le 24 décembre 2026 ; le second contient toutes les nouveautés ci-dessus.
 - Recherche Mathlib : 341 tests unitaires, frontend et sécurité et 52 tests d'intégration passent ; 3 000 noms tirés de l'index passés à `#check` avec le vrai Lean + Mathlib : 2 980 reconnus ; parcours complet dans Chromium sur une copie de `mathlib-demo` jusqu'à « Vérifié par Lean 4 (0 erreur) ».
 
 ## [0.2.0] — 2026-12-21 — Explorateur de validation
