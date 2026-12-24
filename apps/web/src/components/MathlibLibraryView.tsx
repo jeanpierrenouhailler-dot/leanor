@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { BookMarked, ChevronDown, Download, FileCode2, Library, Loader2, X } from 'lucide-react';
 import type { TranslationDictionary } from '@lvl/i18n';
 import { Button, InfoTip, StatusLabel } from '@lvl/ui';
-import type { MathlibStatusResponse } from '../bridgeClient';
+import type {
+  MathlibSearchResponse,
+  MathlibSourceResponse,
+  MathlibStatusResponse,
+} from '../bridgeClient';
+import { MathlibSearchPanel } from './MathlibSearchPanel';
 import { mathlibCatalog, type MathlibCatalogEntry } from '@lvl/proof-model';
 
 export interface MathlibLibraryViewProps {
@@ -13,6 +18,11 @@ export interface MathlibLibraryViewProps {
   onImport: (entry: MathlibCatalogEntry) => void;
   /** Opens the ready-to-use catalog file of the mathlib-demo project. */
   onOpenCatalog?: () => void;
+  /** Search over all the Mathlib sources; the panel is hidden without it. */
+  onSearch?: (query: string) => Promise<MathlibSearchResponse>;
+  onLoadSource?: (file: string, line: number) => Promise<MathlibSourceResponse | null>;
+  /** Imports any declaration by name (a `#check`), checked by Lean. */
+  onImportName?: (name: string) => void;
   t: TranslationDictionary;
   locale: 'fr' | 'en';
 }
@@ -29,6 +39,9 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
   onCancel,
   onImport,
   onOpenCatalog,
+  onSearch,
+  onLoadSource,
+  onImportName,
   t,
   locale,
 }) => {
@@ -180,6 +193,18 @@ export const MathlibLibraryView: React.FC<MathlibLibraryViewProps> = ({
             <InfoTip text={t.tooltips.libOpenCatalog} />
           </span>
         </section>
+      ) : null}
+
+      {onSearch && onLoadSource && onImportName ? (
+        <MathlibSearchPanel
+          ready={ready}
+          importingId={importingId}
+          onSearch={onSearch}
+          onLoadSource={onLoadSource}
+          onImport={onImportName}
+          t={t}
+          locale={locale}
+        />
       ) : null}
 
       <section className="space-y-2.5" data-tour="library-catalog">

@@ -401,6 +401,28 @@ export interface TranslationDictionary {
     importButton: string;
     catalogFileNote: string;
     openCatalogButton: string;
+    search: {
+      title: string;
+      placeholder: string;
+      hint: string;
+      provenance: string;
+      needMathlib: string;
+      indexing: string;
+      filesLabel: string;
+      unavailable: string;
+      error: string;
+      noResult: string;
+      indexedLabel: string;
+      resultsLabel: string;
+      shownLabel: string;
+      refine: string;
+      showSource: string;
+      hideSource: string;
+      sourceLoading: string;
+      sourceError: string;
+      sourceTruncated: string;
+      kinds: Record<string, string>;
+    };
   };
   workflow: {
     title: string;
@@ -1056,7 +1078,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     library: {
       title: 'Bibliothèque Mathlib',
       subtitle:
-        'Mathlib est la grande bibliothèque mathématique communautaire de Lean : des milliers de théorèmes vérifiés. Parcourez le catalogue par domaine, puis rapatriez un théorème dans le projet isolé mathlib-demo : le vrai moteur Lean, avec Mathlib, le vérifie réellement.',
+        'Mathlib est la grande bibliothèque mathématique communautaire de Lean : des milliers de théorèmes vérifiés. Une fois le projet isolé mathlib-demo préparé, ils sont tous sur cet ordinateur : cherchez-en un ci-dessous ou partez des exemples choisis, puis rapatriez-le dans l’éditeur, où le vrai moteur Lean, avec Mathlib, le vérifie réellement.',
       statusTitle: 'Projet Mathlib (mathlib-demo)',
       stateReady: 'Mathlib prêt',
       stateBusy: 'Installation en cours',
@@ -1083,6 +1105,38 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       catalogFileNote:
         'Les théorèmes ci-dessous sont déjà rassemblés, prêts à l’emploi, dans le projet mathlib-demo :',
       openCatalogButton: 'Ouvrir les exemples',
+      search: {
+        title: 'Chercher dans tout Mathlib',
+        placeholder: 'Nom ou mots : Nat.Prime.two_le, infinite primes, mul_comm…',
+        hint: 'La recherche porte sur le nom, l’énoncé et la description de chaque déclaration (en anglais, comme dans Mathlib). Tous les mots doivent apparaître.',
+        provenance:
+          'Résultats lus dans les fichiers source de Mathlib déjà présents sur cet ordinateur : rien n’est téléchargé et Lean n’est pas sollicité. Le nom est déduit du texte ; seul Lean confirme qu’il existe, une fois le théorème rapatrié dans l’éditeur et synchronisé.',
+        needMathlib: 'La recherche sera disponible une fois le projet Mathlib préparé.',
+        indexing: 'Lecture des sources de Mathlib…',
+        filesLabel: 'fichiers',
+        unavailable: 'Les sources de Mathlib sont introuvables dans le projet mathlib-demo.',
+        error: 'La lecture des sources de Mathlib a échoué. Consultez les journaux techniques.',
+        noResult: 'Aucune déclaration ne contient tous ces mots.',
+        indexedLabel: 'déclarations lues dans Mathlib',
+        resultsLabel: 'résultats',
+        shownLabel: 'affichés',
+        refine: 'Ajoutez un mot pour affiner la recherche.',
+        showSource: 'Voir la source',
+        hideSource: 'Masquer la source',
+        sourceLoading: 'Lecture du fichier…',
+        sourceError: 'Source introuvable.',
+        sourceTruncated: 'Extrait limité aux 40 premières lignes.',
+        kinds: {
+          theorem: 'théorème',
+          lemma: 'lemme',
+          def: 'définition',
+          abbrev: 'abréviation',
+          structure: 'structure',
+          class: 'classe',
+          inductive: 'type inductif',
+          instance: 'instance',
+        },
+      },
     },
     workflow: {
       title: 'Parcours guidé',
@@ -1144,6 +1198,10 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       libImport:
         "Insère l'énoncé et un exemple d'utilisation du théorème dans l'éditeur du projet mathlib-demo, puis lance la synchronisation : Lean vérifie réellement le code.",
       libAccordion: 'Ouvre ou referme ce domaine du catalogue.',
+      libSearch:
+        'Cherche parmi toutes les déclarations de Mathlib présentes sur cet ordinateur. La première recherche lit les sources (quelques secondes).',
+      libSearchImport:
+        'Ajoute « #check @nom » à la fin du fichier ouvert du projet mathlib-demo et l’envoie à Lean : Lean affiche l’énoncé, ou une erreur si le nom n’existe pas.',
       libOpenCatalog:
         'Ouvre dans l’atelier le fichier qui contient tous ces théorèmes, avec un exemple d’utilisation pour chacun. Connectez Lean pour qu’il les vérifie. Ce fichier vous appartient : vos modifications ne sont enregistrées que si vous cliquez sur « Enregistrer ».',
       welcomeEnv:
@@ -1897,7 +1955,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     library: {
       title: 'Mathlib library',
       subtitle:
-        "Mathlib is Lean's large community mathematical library: thousands of verified theorems. Browse the catalog by domain, then import a theorem into the isolated mathlib-demo project: the real Lean engine, with Mathlib, actually verifies it.",
+        "Mathlib is Lean's large community mathematical library: thousands of verified theorems. Once the isolated mathlib-demo project is prepared, they are all on this computer: search for one below or start from the chosen examples, then import it into the editor, where the real Lean engine, with Mathlib, actually verifies it.",
       statusTitle: 'Mathlib project (mathlib-demo)',
       stateReady: 'Mathlib ready',
       stateBusy: 'Installation in progress',
@@ -1924,6 +1982,38 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       catalogFileNote:
         'The theorems below are already gathered, ready to use, in the mathlib-demo project:',
       openCatalogButton: 'Open the examples',
+      search: {
+        title: 'Search all of Mathlib',
+        placeholder: 'Name or words: Nat.Prime.two_le, infinite primes, mul_comm…',
+        hint: 'The search covers the name, the statement and the description of each declaration (in English, as in Mathlib). All words must appear.',
+        provenance:
+          'Results read from the Mathlib source files already on this computer: nothing is downloaded and Lean is not involved. The name is deduced from the text; only Lean confirms that it exists, once the theorem is imported into the editor and synced.',
+        needMathlib: 'The search becomes available once the Mathlib project is prepared.',
+        indexing: 'Reading the Mathlib sources…',
+        filesLabel: 'files',
+        unavailable: 'The Mathlib sources cannot be found in the mathlib-demo project.',
+        error: 'Reading the Mathlib sources failed. See the technical logs.',
+        noResult: 'No declaration contains all these words.',
+        indexedLabel: 'declarations read from Mathlib',
+        resultsLabel: 'results',
+        shownLabel: 'shown',
+        refine: 'Add a word to narrow the search.',
+        showSource: 'Show the source',
+        hideSource: 'Hide the source',
+        sourceLoading: 'Reading the file…',
+        sourceError: 'Source not found.',
+        sourceTruncated: 'Excerpt limited to the first 40 lines.',
+        kinds: {
+          theorem: 'theorem',
+          lemma: 'lemma',
+          def: 'definition',
+          abbrev: 'abbreviation',
+          structure: 'structure',
+          class: 'class',
+          inductive: 'inductive type',
+          instance: 'instance',
+        },
+      },
     },
     workflow: {
       title: 'Guided workflow',
@@ -1983,6 +2073,10 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       libImport:
         'Inserts the theorem statement and a usage example into the mathlib-demo editor, then syncs: Lean actually verifies the code.',
       libAccordion: 'Opens or closes this catalog domain.',
+      libSearch:
+        'Searches all the Mathlib declarations on this computer. The first search reads the sources (a few seconds).',
+      libSearchImport:
+        'Adds “#check @name” at the end of the open file of the mathlib-demo project and sends it to Lean: Lean shows the statement, or an error if the name does not exist.',
       libOpenCatalog:
         'Opens in the workbench the file that holds all these theorems, with a usage example for each. Connect Lean so that it checks them. This file is yours: your changes are only written when you click “Save”.',
       welcomeEnv:

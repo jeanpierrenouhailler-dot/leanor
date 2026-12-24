@@ -65,6 +65,9 @@ const STORAGE_LOCALE_KEY = 'lvl.locale';
 const STORAGE_THEME_KEY = 'lvl.theme';
 /** Stores '1' when the user chose to show the guided workflow panel. */
 export const STORAGE_GUIDED_WORKFLOW_KEY = 'lvl.guidedWorkflow.visible';
+
+/** A Mathlib declaration to import: a catalog entry, or any name from the search. */
+type MathlibImport = Pick<MathlibCatalogEntry, 'id'> & { example?: string };
 export const VERIFICATION_INACTIVITY_MS = 3 * 60 * 1000;
 export const VERIFICATION_MAX_TOTAL_MS = 10 * 60 * 1000;
 /** Typing pause before the explorer sends an edit to Lean. */
@@ -320,9 +323,7 @@ export function App() {
 
   const [mathlibStatus, setMathlibStatus] = useState<MathlibStatusResponse | null>(null);
   const [importingId, setImportingId] = useState<string | null>(null);
-  const [pendingMathlibImport, setPendingMathlibImport] = useState<MathlibCatalogEntry | null>(
-    null,
-  );
+  const [pendingMathlibImport, setPendingMathlibImport] = useState<MathlibImport | null>(null);
   // Project-relative file to open once the mathlib-demo project is inspected.
   const [pendingMathlibFile, setPendingMathlibFile] = useState<string | null>(null);
   const [verification, setVerification] = useState<VerificationResult | null>(null);
@@ -1528,16 +1529,17 @@ export function App() {
     }
   }, [bridge]);
 
-  const insertMathlibSnippet = (content: string, entry: MathlibCatalogEntry) => {
+  const insertMathlibSnippet = (content: string, entry: MathlibImport) => {
     const lines = content.split('\n');
     if (!lines.some((l) => l.trim() === 'import Mathlib')) {
       lines.unshift('import Mathlib');
     }
-    return `${lines.join('\n')}\n-- Mathlib : ${entry.id}\n#check @${entry.id}\n${entry.example}\n`;
+    const example = entry.example ? `${entry.example}\n` : '';
+    return `${lines.join('\n')}\n-- Mathlib : ${entry.id}\n#check @${entry.id}\n${example}`;
   };
 
   const handleImportMathlib = useCallback(
-    async (entry: MathlibCatalogEntry) => {
+    async (entry: MathlibImport) => {
       if (mathlibStatus?.state !== 'ready' || !mathlibStatus.projectPath) {
         return;
       }
@@ -1565,6 +1567,12 @@ export function App() {
       project,
       syncDocumentContent,
     ],
+  );
+
+  const searchMathlib = useCallback((query: string) => bridge.searchMathlib(query), [bridge]);
+  const loadMathlibSource = useCallback(
+    (file: string, line: number) => bridge.getMathlibSource(file, line),
+    [bridge],
   );
 
   const handleOpenMathlibCatalog = useCallback(async () => {
@@ -2117,6 +2125,9 @@ export function App() {
             onCancel={() => void handleCancelMathlib()}
             onImport={(entry) => void handleImportMathlib(entry)}
             onOpenCatalog={() => void handleOpenMathlibCatalog()}
+            onSearch={searchMathlib}
+            onLoadSource={loadMathlibSource}
+            onImportName={(name) => void handleImportMathlib({ id: name })}
             t={t}
             locale={locale}
           />

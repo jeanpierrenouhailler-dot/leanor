@@ -13,8 +13,11 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 - **Aide contextuelle sur chaque écran** : à la première visite de l'Accueil, de l'Espace de travail, de l'Explorateur, de la Documentation, de la Bibliothèque ou des Guides, une petite carte propose de découvrir l'écran en quelques étapes. Chaque étape met en évidence un élément réel de la page, et signale quand cet élément n'est pas encore affiché. Le bouton « Aide de cet écran » de la barre d'outils la relance ; le réglage « Aide à la première visite d'un écran » (Paramètres) permet de la désactiver ou de la reproposer sur tous les écrans. Échap ferme l'aide, les flèches passent d'une étape à l'autre.
 
+- **Recherche dans tout Mathlib** (Bibliothèque) : une fois le projet `mathlib-demo` préparé, toutes les déclarations de Mathlib présentes sur l'ordinateur (environ 245 000) peuvent être cherchées par nom ou par mots. Chaque résultat montre sa nature, son fichier, son énoncé et sa description ; « Voir la source » affiche la déclaration complète ; « Rapatrier dans l'éditeur » ajoute son `#check` au fichier ouvert pour que Lean le vérifie. La recherche lit le texte des sources, sans téléchargement ni appel à Lean, et l'indique. Nouvelles routes `POST /api/bridge/mathlib/search` et `POST /api/bridge/mathlib/source`.
+
 ### Modifié
 
+- **Bibliothèque** : le sous-titre explique que tout Mathlib est sur l'ordinateur une fois le projet préparé, au lieu de laisser croire que seuls les exemples du catalogue sont accessibles.
 - **Parcours guidé masqué par défaut** : le panneau « Parcours guidé » n'apparaît plus au lancement. Un nouveau réglage « Parcours guidé : Affiché / Masqué » dans Paramètres (sous « Apparence ») permet de l'afficher ou de le masquer ; le choix est mémorisé dans le navigateur (`lvl.guidedWorkflow.visible`). La visite guidée (boussole) n'est pas concernée.
 
 ### Documentation
@@ -30,6 +33,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 - Un paquet local `0.2.0+095eabe` (non publié) a été installé et essayé par le mainteneur le 22 décembre 2026 : l'application installée crée `Catalogue.lean` dans `mathlib-demo` et l'ouvre depuis la Bibliothèque.
 - Menu « Guides » : 310 tests unitaires, frontend et sécurité passent ; la page a été contrôlée dans Chromium (bureau, mobile, thème sombre). Le paquet local `0.2.0+cbaf616` (non publié) a été installé et essayé par le mainteneur le 23 décembre 2026. Le guide lui-même n'a pas été exécuté.
 - Aide contextuelle : 322 tests unitaires, frontend et sécurité passent (dont 12 nouveaux) ; les 29 étapes des 6 écrans ont été parcourues dans Chromium (bureau, mobile, thème sombre, anglais). Pas encore essayée dans l'application de bureau.
+- Recherche Mathlib : 341 tests unitaires, frontend et sécurité et 52 tests d'intégration passent ; 3 000 noms tirés de l'index passés à `#check` avec le vrai Lean + Mathlib : 2 980 reconnus ; parcours complet dans Chromium sur une copie de `mathlib-demo` jusqu'à « Vérifié par Lean 4 (0 erreur) ».
 
 ## [0.2.0] — 2026-12-21 — Explorateur de validation
 

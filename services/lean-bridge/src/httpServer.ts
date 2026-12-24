@@ -16,6 +16,11 @@ import {
   type AiFocusKind,
 } from './openRouter';
 import { MathlibProjectManager, MathlibSetupError } from './mathlib';
+import {
+  MATHLIB_SEARCH_MAX_LIMIT,
+  MATHLIB_SEARCH_MAX_QUERY,
+  MathlibSearchIndex,
+} from './mathlibSearch';
 import type { LocalLeanBridgeService } from './bridgeService';
 import type { BridgeConfig } from './types';
 
@@ -45,6 +50,10 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
   const mathlibManager = new MathlibProjectManager(
     options.mathlibWorkspaceRoot ?? null,
     config.allowedRoots,
+    (level, message) => service.appendLog(level, 'process', message),
+  );
+  const mathlibSearch = new MathlibSearchIndex(
+    () => mathlibManager.projectPath,
     (level, message) => service.appendLog(level, 'process', message),
   );
 
@@ -654,6 +663,44 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
   router.post('/mathlib/cancel', (_req: Request, res: Response) => {
     const cancelled = mathlibManager.cancel();
     res.json({ cancelled, status: mathlibManager.getStatus() });
+  });
+
+  // Search in the Mathlib sources of mathlib-demo (read-only, built on demand).
+  router.post('/mathlib/search', (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { query, limit } = req.body ?? {};
+      if (typeof query !== 'string' || query.length > MATHLIB_SEARCH_MAX_QUERY) {
+        throw invalidInput(
+          `query must be a string of at most ${MATHLIB_SEARCH_MAX_QUERY} characters.`,
+        );
+      }
+      if (
+        limit !== undefined &&
+        (!Number.isInteger(limit) || limit < 1 || limit > MATHLIB_SEARCH_MAX_LIMIT)
+      ) {
+        throw invalidInput(`limit must be an integer between 1 and ${MATHLIB_SEARCH_MAX_LIMIT}.`);
+      }
+      res.json(mathlibSearch.search(query, (limit as number | undefined) ?? 30));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/mathlib/source', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { file, line } = req.body ?? {};
+      if (!isText(file) || file.length > 300 || !isIntegerFrom(1, line)) {
+        throw invalidInput('file and line are required.');
+      }
+      const source = await mathlibSearch.source(file, line);
+      if (!source) {
+        res.status(404).json({ error: 'NOT_FOUND', message: 'No such Mathlib source.' });
+        return;
+      }
+      res.json(source);
+    } catch (err) {
+      next(err);
+    }
   });
 
   // ── Pedagogical AI assistant (OpenRouter, free models only) ──────────────

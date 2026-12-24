@@ -35,15 +35,15 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 
 ## 📍 État du projet
 
-| Étape                                      | Contenu                                                                                                                                                                                    | État |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--: |
-| 🧱 **Phase 0** — Fondation                 | Bridge Lean (`services/lean-bridge`), serveur Express + WebSocket, démonstrateur web                                                                                                       |  ✅  |
-| 🎞️ **Phase 1** — Visualisation & confiance | `ProofFlowVisualizer` (chronologie jouable), cycle RPC complet, suivi `fileProgress`, projets externes en lecture seule avec approbation explicite                                         |  ✅  |
-| 🌳 **Phase 2** — Arbres & sous-expressions | Symboles `documentSymbol`, inspection RPC `infoToInteractive` (repli `hover`), diffs de contexte, graphe ramifié `ProofTreeGraph`, visite guidée                                           |  ✅  |
-| 🔗 **Phase 3** — Dépendances & `mvarId`    | Dépendances réelles (`definition` + `hover`), arbre de buts par `mvarId`/case, branches interactives, état « non résolu » explicite                                                        |  ✅  |
-| 🎓 **Après la phase 3**                    | Assistant IA OpenRouter (`:free`), Bibliothèque Mathlib, parcours guidé, exemples progressifs, niveaux d'affichage, durcissement de sécurité                                               |  ✅  |
-| 🗺️ **Explorateur de validation** — v0.2.0  | Carte de ce que Lean a observé (théorème, fichier, projet), dépendances, axiomes, étapes jusqu'au noyau, exports, comparaison de versions, explications IA, widgets `ProofWidgets4`        |  ✅  |
-| 🆕 **Non publié** (sur `main`)             | Parcours guidé masqué par défaut (réglage dans Paramètres), fichier `MathlibDemo/Catalogue.lean` avec 18 théorèmes prêts à l'emploi, menu **Guides** et aide contextuelle sur chaque écran |  ✅  |
+| Étape                                      | Contenu                                                                                                                                                                                                                 | État |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--: |
+| 🧱 **Phase 0** — Fondation                 | Bridge Lean (`services/lean-bridge`), serveur Express + WebSocket, démonstrateur web                                                                                                                                    |  ✅  |
+| 🎞️ **Phase 1** — Visualisation & confiance | `ProofFlowVisualizer` (chronologie jouable), cycle RPC complet, suivi `fileProgress`, projets externes en lecture seule avec approbation explicite                                                                      |  ✅  |
+| 🌳 **Phase 2** — Arbres & sous-expressions | Symboles `documentSymbol`, inspection RPC `infoToInteractive` (repli `hover`), diffs de contexte, graphe ramifié `ProofTreeGraph`, visite guidée                                                                        |  ✅  |
+| 🔗 **Phase 3** — Dépendances & `mvarId`    | Dépendances réelles (`definition` + `hover`), arbre de buts par `mvarId`/case, branches interactives, état « non résolu » explicite                                                                                     |  ✅  |
+| 🎓 **Après la phase 3**                    | Assistant IA OpenRouter (`:free`), Bibliothèque Mathlib, parcours guidé, exemples progressifs, niveaux d'affichage, durcissement de sécurité                                                                            |  ✅  |
+| 🗺️ **Explorateur de validation** — v0.2.0  | Carte de ce que Lean a observé (théorème, fichier, projet), dépendances, axiomes, étapes jusqu'au noyau, exports, comparaison de versions, explications IA, widgets `ProofWidgets4`                                     |  ✅  |
+| 🆕 **Non publié** (sur `main`)             | Parcours guidé masqué par défaut (réglage dans Paramètres), fichier `MathlibDemo/Catalogue.lean` avec 18 théorèmes prêts à l'emploi, menu **Guides**, aide contextuelle sur chaque écran et recherche dans tout Mathlib |  ✅  |
 
 📦 Dernière version publiée : [v0.2.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), paquet Debian/Ubuntu (amd64).
 🧭 La liste complète de ce qui a été fait et de ce qui reste à faire se trouve dans [`CONTEXT.md`](CONTEXT.md). L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md).
@@ -93,6 +93,7 @@ Le contenu HTML et SVG de `ProofWidgets4` (`#html`, `HtmlDisplay`, panneaux de p
 - Un catalogue de 18 théorèmes réels de Mathlib, classés par domaine.
 - Le projet isolé `mathlib-demo` est créé à la demande dans `LEAN_WORKSPACE_ROOT`.
 - ✨ **Exemples prêts à l'emploi** : le projet contient `MathlibDemo/Catalogue.lean`, avec les 18 théorèmes. Le bouton **« Ouvrir les exemples »** l'ouvre directement ([détails](#-exemples-mathlib)).
+- 🔎 **Recherche dans tout Mathlib** : une fois le projet préparé, toute la bibliothèque est sur l'ordinateur (environ 245 000 déclarations, dont près de 190 000 théorèmes et lemmes). On y cherche par nom ou par mots anglais, on lit la source d'un théorème, puis **« Rapatrier dans l'éditeur »** ajoute son `#check` au fichier ouvert : c'est Lean qui confirme qu'il existe ([détails](#-chercher-dans-tout-mathlib)).
 
 ### 🧭 Guides
 
@@ -279,6 +280,20 @@ npm run spike:proof
 
 > [!TIP]
 > Le fichier est écrit une seule fois, et **jamais écrasé** : vous pouvez le modifier librement. Supprimez-le pour qu'il soit recréé à la prochaine ouverture de la Bibliothèque.
+
+### 🔎 Chercher dans tout Mathlib
+
+Le catalogue n'en montre que 18, mais **tous les théorèmes de Mathlib sont déjà sur l'ordinateur** dès que `mathlib-demo` est préparé : leurs sources sont dans `mathlib-demo/.lake/packages/mathlib/Mathlib/` (environ 8 800 fichiers), et `import Mathlib` les rend tous utilisables.
+
+1. 🔎 Dans **Bibliothèque → Chercher dans tout Mathlib**, tapez un nom (`Nat.Prime.two_le`) ou des mots anglais (`infinite primes`, `intermediate value`). Tous les mots doivent apparaître dans le nom, l'énoncé ou la description. La première recherche lit les sources (2 à 3 secondes), les suivantes répondent en une fraction de seconde.
+2. 📄 Chaque résultat indique sa nature (théorème, lemme, définition…), son fichier et sa ligne, son énoncé et la première phrase de sa description. **« Voir la source »** affiche la déclaration complète, preuve comprise.
+3. 📥 **« Rapatrier dans l'éditeur »** ouvre `mathlib-demo` et ajoute `#check @Nom` au fichier ouvert. Après **Connecter Lean** et **Synchroniser avec Lean**, Lean affiche l'énoncé, ou une erreur si le nom n'existe pas.
+
+> [!IMPORTANT]
+> La recherche lit le **texte** des sources : rien n'est téléchargé et Lean n'est pas sollicité. Le nom complet est déduit des `namespace` du fichier ; sur 3 000 noms tirés au hasard, Lean en a reconnu 2 980. Seul le `#check` de Lean fait foi.
+
+> [!TIP]
+> Pour trouver un théorème depuis une preuve, les tactiques `exact?` et `apply?` font chercher Lean lui-même dans Mathlib.
 
 ---
 

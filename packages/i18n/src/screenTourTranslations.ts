@@ -237,6 +237,12 @@ const fr: ScreenTourDictionary = {
           target: 'library-examples',
         },
         {
+          id: 'search',
+          title: 'Chercher dans tout Mathlib',
+          body: 'Tous les théorèmes de Mathlib sont sur cet ordinateur. Cherchez par nom ou par mots anglais, lisez la source, puis « Rapatrier dans l’éditeur » : Lean confirme alors le théorème.',
+          target: 'library-search',
+        },
+        {
           id: 'catalog',
           title: 'Le catalogue',
           body: 'Les théorèmes sont rangés par domaine. Ouvrez un domaine pour lire l’énoncé Mathlib de chaque théorème.',
@@ -465,6 +471,12 @@ const en: ScreenTourDictionary = {
           title: 'Open the examples',
           body: '“Open the examples” opens the Catalogue.lean file in the Workbench. Then use “Connect Lean” and “Sync with Lean”.',
           target: 'library-examples',
+        },
+        {
+          id: 'search',
+          title: 'Search all of Mathlib',
+          body: 'All the Mathlib theorems are on this computer. Search by name or by English words, read the source, then “Import into the editor”: Lean then confirms the theorem.',
+          target: 'library-search',
         },
         {
           id: 'catalog',

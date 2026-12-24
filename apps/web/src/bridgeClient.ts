@@ -35,6 +35,30 @@ export interface AiStatusResponse {
   models: AiFreeModel[];
 }
 
+export interface MathlibDeclarationResult {
+  name: string;
+  kind: string;
+  file: string;
+  line: number;
+  signature: string;
+  doc: string | null;
+}
+
+export interface MathlibSearchResponse {
+  state: 'unavailable' | 'indexing' | 'ready' | 'error';
+  progress: { done: number; total: number } | null;
+  indexed: number;
+  total: number;
+  results: MathlibDeclarationResult[];
+}
+
+export interface MathlibSourceResponse {
+  file: string;
+  line: number;
+  lines: string[];
+  truncated: boolean;
+}
+
 export interface MathlibStatusResponse {
   workspaceRoot: string | null;
   projectPath: string | null;
@@ -465,6 +489,25 @@ export class LeanBridgeClient {
       { method: 'POST' },
     );
     return res.status;
+  }
+
+  public async searchMathlib(query: string, limit = 30): Promise<MathlibSearchResponse> {
+    return this.request<MathlibSearchResponse>('/mathlib/search', {
+      method: 'POST',
+      body: JSON.stringify({ query, limit }),
+    });
+  }
+
+  /** Source of a declaration found by the search; null when it cannot be read. */
+  public async getMathlibSource(file: string, line: number): Promise<MathlibSourceResponse | null> {
+    try {
+      return await this.request<MathlibSourceResponse>('/mathlib/source', {
+        method: 'POST',
+        body: JSON.stringify({ file, line }),
+      });
+    } catch {
+      return null;
+    }
   }
 
   public async cancelMathlibSetup(): Promise<MathlibStatusResponse> {

@@ -179,7 +179,7 @@ describe('ScreenTourPrompt', () => {
     render(<ScreenTourPrompt screen="library" t={fr} onStart={onStart} onDismiss={onDismiss} />);
     const card = screen.getByRole('complementary', { name: fr.screenTour.promptLabel });
     expect(within(card).getByText('Première visite : Bibliothèque')).toBeInTheDocument();
-    fireEvent.click(within(card).getByRole('button', { name: 'Découvrir (3 étapes)' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Découvrir (4 étapes)' }));
     expect(onStart).toHaveBeenCalledTimes(1);
     fireEvent.click(within(card).getByRole('button', { name: 'Plus tard' }));
     fireEvent.click(within(card).getByRole('button', { name: fr.screenTour.closePrompt }));
