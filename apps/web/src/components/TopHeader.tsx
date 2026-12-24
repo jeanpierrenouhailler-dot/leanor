@@ -3,7 +3,8 @@ import type { TranslationDictionary } from '@lvl/i18n';
 import type { EngineConnectionState } from '@lvl/proof-model';
 import { Button, InfoTip } from '@lvl/ui';
 
-export type ActivePage = 'welcome' | 'workbench' | 'explorer' | 'docs' | 'library' | 'guides';
+export type ActivePage =
+  'welcome' | 'workbench' | 'explorer' | 'docs' | 'learn' | 'library' | 'guides';
 
 export interface TopHeaderProps {
   activePage: ActivePage;
@@ -45,7 +46,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         </button>
 
         <nav
-          className="hidden lg:flex items-center gap-4"
+          className="hidden xl:flex items-center gap-4"
           aria-label="Primary navigation"
           data-tour="main-nav"
         >
@@ -95,6 +96,17 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           <span className="inline-flex items-center gap-1">
             <button
               type="button"
+              onClick={() => onNavigate('learn')}
+              className={navLinkClass('learn')}
+              data-tour="nav-learn"
+            >
+              {t.nav.learn}
+            </button>
+            <InfoTip text={t.tooltips.navLearn} side="bottom" />
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <button
+              type="button"
               onClick={() => onNavigate('library')}
               className={navLinkClass('library')}
               data-tour="nav-library"
@@ -130,7 +142,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       </div>
 
       <nav
-        className="flex lg:hidden items-center gap-5 px-4 pb-2.5 overflow-x-auto border-t border-slate-100 dark:border-slate-800 pt-2"
+        className="flex xl:hidden items-center gap-5 px-4 pb-2.5 overflow-x-auto border-t border-slate-100 dark:border-slate-800 pt-2"
         aria-label="Mobile navigation"
         data-tour="main-nav"
       >
@@ -157,6 +169,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         </button>
         <button type="button" onClick={() => onNavigate('docs')} className={navLinkClass('docs')}>
           {t.nav.documentation}
+        </button>
+        <button type="button" onClick={() => onNavigate('learn')} className={navLinkClass('learn')}>
+          {t.nav.learn}
         </button>
         <button
           type="button"

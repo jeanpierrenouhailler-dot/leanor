@@ -1,18 +1,50 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, GraduationCap } from 'lucide-react';
 import type { TranslationDictionary } from '@lvl/i18n';
 
+/** Shows `code` spans of a glossary definition as code. */
+function withCode(text: string): React.ReactNode[] {
+  return text.split(/(`[^`]+`)/g).map((part, idx) =>
+    part.length > 2 && part.startsWith('`') && part.endsWith('`') ? (
+      <code
+        key={idx}
+        className="rounded bg-slate-100 dark:bg-slate-800 px-1 py-px font-mono text-[0.95em] text-slate-800 dark:text-slate-200"
+      >
+        {part.slice(1, -1)}
+      </code>
+    ) : (
+      <React.Fragment key={idx}>{part}</React.Fragment>
+    ),
+  );
+}
+
 export interface DocsViewProps {
   t: TranslationDictionary;
+  /** Glossary entry to show (from a link on another page); `at` tells two clicks apart. */
+  focus?: { id: string; at: number } | null;
 }
 
 /**
  * Documentation hub for readers new to Lean: a searchable glossary and an
  * illustrated encyclopedia built from the demo project's real theorems.
  */
-export const DocsView: React.FC<DocsViewProps> = ({ t }) => {
+export const DocsView: React.FC<DocsViewProps> = ({ t, focus = null }) => {
   const [tab, setTab] = useState<'glossary' | 'encyclopedia'>('glossary');
   const [query, setQuery] = useState('');
+  const [highlighted, setHighlighted] = useState<string | null>(focus?.id ?? null);
+
+  useEffect(() => {
+    if (!focus) return;
+    setTab('glossary');
+    setQuery('');
+    setHighlighted(focus.id);
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .getElementById(`glossary-${focus.id}`)
+        ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focus]);
 
   const filteredGlossary = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -90,13 +122,19 @@ export const DocsView: React.FC<DocsViewProps> = ({ t }) => {
               {filteredGlossary.map((entry) => (
                 <div
                   key={entry.term}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4"
+                  id={entry.id ? `glossary-${entry.id}` : undefined}
+                  data-highlighted={entry.id && entry.id === highlighted ? 'true' : undefined}
+                  className={`scroll-mt-4 rounded-xl border bg-white dark:bg-slate-900 p-4 ${
+                    entry.id && entry.id === highlighted
+                      ? 'border-blue-500 ring-2 ring-blue-500/40'
+                      : 'border-slate-200 dark:border-slate-800'
+                  }`}
                 >
                   <dt className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-mono">
                     {entry.term}
                   </dt>
                   <dd className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {entry.definition}
+                    {withCode(entry.definition)}
                   </dd>
                 </div>
               ))}

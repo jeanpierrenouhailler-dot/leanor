@@ -7,13 +7,15 @@
  * UI labels quoted here must match the real translations of the app.
  */
 
-export type ScreenTourId = 'welcome' | 'workbench' | 'explorer' | 'docs' | 'library' | 'guides';
+export type ScreenTourId =
+  'welcome' | 'workbench' | 'explorer' | 'docs' | 'learn' | 'library' | 'guides';
 
 export const SCREEN_TOUR_IDS: readonly ScreenTourId[] = [
   'welcome',
   'workbench',
   'explorer',
   'docs',
+  'learn',
   'library',
   'guides',
 ];
@@ -256,6 +258,43 @@ const fr: ScreenTourDictionary = {
         },
       ],
     },
+    learn: {
+      name: 'Fondamentaux',
+      intro:
+        'Apprenez Lean pas à pas, avec des exemples vérifiés par Lean et des exercices corrigés.',
+      steps: [
+        {
+          id: 'header',
+          title: 'Les Fondamentaux de Lean',
+          body: 'Un tutoriel en neuf chapitres, du premier #eval aux preuves par récurrence et à Mathlib. Le public, les prérequis, la durée et la licence sont indiqués en tête.',
+          target: 'learn-header',
+        },
+        {
+          id: 'tested',
+          title: 'Vérifié par Lean',
+          body: 'Les réponses de Lean affichées viennent de Lean lui-même. Une fois Lean connecté, cet encadré compare sa version avec celle des exemples.',
+          target: 'learn-tested',
+        },
+        {
+          id: 'toc',
+          title: 'Le sommaire et la progression',
+          body: 'Un clic mène au chapitre choisi. Le compteur suit les exercices que vous avez cochés comme réussis.',
+          target: 'learn-toc',
+        },
+        {
+          id: 'example',
+          title: 'Un exemple résolu',
+          body: 'Le code, un bouton pour le copier, puis la réponse exacte de Lean. Les mots soulignés en pointillés ouvrent le glossaire.',
+          target: 'learn-first-example',
+        },
+        {
+          id: 'steps',
+          title: 'Pas à pas',
+          body: 'Dans une preuve, les flèches montrent l’état de la preuve avant chaque ligne : les hypothèses, puis le but après ⊢.',
+          target: 'learn-first-steps',
+        },
+      ],
+    },
     guides: {
       name: 'Guides',
       intro: 'Lisez comment préparer un grand projet Lean avant de pouvoir le vérifier.',
@@ -495,6 +534,42 @@ const en: ScreenTourDictionary = {
           title: 'The catalogue',
           body: 'Theorems are grouped by domain. Open a domain to read the Mathlib statement of each theorem.',
           target: 'library-catalog',
+        },
+      ],
+    },
+    learn: {
+      name: 'Fundamentals',
+      intro: 'Learn Lean step by step, with examples checked by Lean and corrected exercises.',
+      steps: [
+        {
+          id: 'header',
+          title: 'Lean Fundamentals',
+          body: 'A tutorial in nine chapters, from the first #eval to proofs by induction and Mathlib. Audience, prerequisites, time and license are given at the top.',
+          target: 'learn-header',
+        },
+        {
+          id: 'tested',
+          title: 'Checked by Lean',
+          body: 'Lean’s answers shown here come from Lean itself. Once Lean is connected, this box compares its version with the examples’.',
+          target: 'learn-tested',
+        },
+        {
+          id: 'toc',
+          title: 'Contents and progress',
+          body: 'A click leads to the chosen chapter. The counter follows the exercises you ticked as solved.',
+          target: 'learn-toc',
+        },
+        {
+          id: 'example',
+          title: 'A worked example',
+          body: 'The code, a button to copy it, then Lean’s exact answer. Words with a dotted underline open the glossary.',
+          target: 'learn-first-example',
+        },
+        {
+          id: 'steps',
+          title: 'Step by step',
+          body: 'In a proof, the arrows show the proof state before each line: the hypotheses, then the goal after ⊢.',
+          target: 'learn-first-steps',
         },
       ],
     },

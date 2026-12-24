@@ -1,0 +1,612 @@
+{
+  "testedWith": {
+    "lean": "4.37.0-rc2",
+    "mathlibRev": "dee8aebd1fb112149d288e7514efd6949189b4e1",
+    "checkedOn": "2026-12-24"
+  },
+  "examples": {
+    "anatomy": {
+      "fr": {
+        "output": "42",
+        "goals": []
+      },
+      "en": {
+        "output": "42",
+        "goals": []
+      }
+    },
+    "hello": {
+      "fr": {
+        "output": "\"Bonjour, Lean !\"\n14\n\"Lean 4\"\n\"2 + 2 = 4\"",
+        "goals": []
+      }
+    },
+    "check": {
+      "fr": {
+        "output": "1 + 1 : Nat\n\"abc\" : String\nNat : Type\nfun x => x + 1 : Nat → Nat\nNat.add_comm (n m : Nat) : n + m = m + n",
+        "goals": []
+      }
+    },
+    "defTheoremExample": {
+      "fr": {
+        "output": "144\ncarre_deux : carre 2 = 4",
+        "goals": []
+      },
+      "en": {
+        "output": "144\ncarre_deux : carre 2 = 4",
+        "goals": []
+      }
+    },
+    "baseTypes": {
+      "fr": {
+        "output": "3\n1\n0\n-3\ntrue\n4\n[1, 2, 3, 4]\n3",
+        "goals": []
+      }
+    },
+    "functions": {
+      "fr": {
+        "output": "42\n5\n15\n[1, 4, 9]\n[10, 20, 30]\najouter 10 : Nat → Nat",
+        "goals": []
+      },
+      "en": {
+        "output": "42\n5\n15\n[1, 4, 9]\n[10, 20, 30]\najouter 10 : Nat → Nat",
+        "goals": []
+      }
+    },
+    "implicitArgs": {
+      "fr": {
+        "output": "7\n\"sept\"\n@identite : {α : Type} → α → α",
+        "goals": []
+      }
+    },
+    "dataStructures": {
+      "fr": {
+        "output": "[2, 1, 3]\nsome 3\nnone\nsome 5\nnone\n1\n\"un\"\n3\n2",
+        "goals": []
+      },
+      "en": {
+        "output": "[2, 1, 3]\nsome 3\nnone\nsome 5\nnone\n1\n\"un\"\n3\n2",
+        "goals": []
+      }
+    },
+    "structures": {
+      "fr": {
+        "output": "3\n{ x := 6, y := -8 }\n{ x := 0, y := 0 }",
+        "goals": []
+      }
+    },
+    "classes": {
+      "fr": {
+        "output": "4\n3\n{ x := 11, y := 22 }",
+        "goals": []
+      }
+    },
+    "propVsType": {
+      "fr": {
+        "output": "2 + 2 = 4 : Prop\nNat : Type\nProp : Type\nType : Type 1\ndeux_deux : 2 + 2 = 4\ntrue",
+        "goals": []
+      },
+      "en": {
+        "output": "2 + 2 = 4 : Prop\nNat : Type\nProp : Type\nType : Type 1\ndeux_deux : 2 + 2 = 4\ntrue",
+        "goals": []
+      }
+    },
+    "quantifiers": {
+      "fr": {
+        "output": "",
+        "goals": []
+      },
+      "en": {
+        "output": "",
+        "goals": []
+      }
+    },
+    "logic": {
+      "fr": {
+        "output": "",
+        "goals": []
+      },
+      "en": {
+        "output": "",
+        "goals": []
+      }
+    },
+    "tacticRfl": {
+      "fr": {
+        "output": "",
+        "goals": []
+      }
+    },
+    "tacticSimp": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 5,
+            "state": "a b : Nat\nh : a = b\n⊢ a + 0 = b"
+          },
+          {
+            "line": 6,
+            "state": "a b : Nat\nh : a = b\n⊢ a = b"
+          }
+        ]
+      }
+    },
+    "tacticRw": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 2,
+            "state": "a b c : Nat\nh₁ : a = b\nh₂ : b = c\n⊢ a = c"
+          },
+          {
+            "line": 3,
+            "state": "a b c : Nat\nh₁ : a = b\nh₂ : b = c\n⊢ b = c"
+          }
+        ]
+      }
+    },
+    "tacticIntroExactApply": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 2,
+            "state": "P Q R : Prop\nhpq : P → Q\nhqr : Q → R\n⊢ P → R"
+          },
+          {
+            "line": 3,
+            "state": "P Q R : Prop\nhpq : P → Q\nhqr : Q → R\nhp : P\n⊢ R"
+          },
+          {
+            "line": 4,
+            "state": "P Q R : Prop\nhpq : P → Q\nhqr : Q → R\nhp : P\n⊢ Q"
+          },
+          {
+            "line": 5,
+            "state": "P Q R : Prop\nhpq : P → Q\nhqr : Q → R\nhp : P\n⊢ P"
+          }
+        ]
+      }
+    },
+    "tacticConstructor": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 2,
+            "state": "P Q : Prop\nhp : P\nhq : Q\n⊢ P ∧ Q"
+          }
+        ]
+      }
+    },
+    "tacticOmega": {
+      "fr": {
+        "output": "",
+        "goals": []
+      }
+    },
+    "proofInduction": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 2,
+            "state": "n : Nat\n⊢ 0 + n = n"
+          },
+          {
+            "line": 4,
+            "state": "case zero\n⊢ 0 + 0 = 0"
+          },
+          {
+            "line": 6,
+            "state": "case succ\nk : Nat\nih : 0 + k = k\n⊢ 0 + (k + 1) = k + 1"
+          },
+          {
+            "line": 7,
+            "state": "case succ\nk : Nat\nih : 0 + k = k\n⊢ (0 + k).succ = k + 1"
+          }
+        ]
+      }
+    },
+    "proofCases": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 2,
+            "state": "b : Bool\n⊢ (b && true) = b"
+          },
+          {
+            "line": 8,
+            "state": "P Q : Prop\nh : P ∨ Q\n⊢ Q ∨ P"
+          },
+          {
+            "line": 10,
+            "state": "case inl\nP Q : Prop\nhp : P\n⊢ Q ∨ P"
+          },
+          {
+            "line": 12,
+            "state": "case inr\nP Q : Prop\nhq : Q\n⊢ Q ∨ P"
+          }
+        ]
+      }
+    },
+    "proofHave": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 3,
+            "state": "a b : Nat\nh : a = b + 2\nhb : b + 2 > 1\n⊢ a > 1"
+          },
+          {
+            "line": 4,
+            "state": "a b : Nat\nh : a = b + 2\nhb : b + 2 > 1\n⊢ b + 2 > 1"
+          }
+        ]
+      }
+    },
+    "proofSuffices": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 3,
+            "state": "n : Nat\nh : n > 5\n⊢ n > 0"
+          }
+        ]
+      }
+    },
+    "proofCalc": {
+      "fr": {
+        "output": "",
+        "goals": []
+      }
+    },
+    "readStatement": {
+      "fr": {
+        "output": "@Nat.le_of_lt_succ : ∀ {m n : Nat}, m < n.succ → m ≤ n\n@List.length_append : ∀ {α : Type u_1} {as bs : List α}, (as ++ bs).length = as.length + bs.length",
+        "goals": []
+      }
+    },
+    "mathlibExact": {
+      "fr": {
+        "output": "Try this:\n  [apply] exact Nat.add_comm a b",
+        "goals": []
+      }
+    },
+    "mathlibClassics": {
+      "fr": {
+        "output": "@abs_add_le : ∀ {α : Type u_1} [inst : Lattice α] [inst_1 : AddCommGroup α] [AddLeftMono α] (a b : α),\n  |a + b| ≤ |a| + |b|",
+        "goals": []
+      }
+    },
+    "mathlibTactics": {
+      "fr": {
+        "output": "",
+        "goals": []
+      }
+    },
+    "ex1": {
+      "fr": {
+        "output": "warning: declaration uses `sorry`",
+        "goals": []
+      }
+    },
+    "ex1Sol": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 2,
+            "state": "n : Nat\n⊢ n + 0 = n"
+          }
+        ]
+      }
+    },
+    "ex2": {
+      "fr": {
+        "output": "warning: declaration uses `sorry`",
+        "goals": []
+      }
+    },
+    "ex2Sol": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 2,
+            "state": "n : Nat\n⊢ 0 + n = n"
+          },
+          {
+            "line": 4,
+            "state": "case zero\n⊢ 0 + 0 = 0"
+          },
+          {
+            "line": 6,
+            "state": "case succ\nk : Nat\nih : 0 + k = k\n⊢ 0 + (k + 1) = k + 1"
+          }
+        ]
+      }
+    },
+    "ex3": {
+      "fr": {
+        "output": "warning: declaration uses `sorry`",
+        "goals": []
+      }
+    },
+    "ex3Sol": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 4,
+            "state": "n : Nat\n⊢ double n = n + n"
+          },
+          {
+            "line": 5,
+            "state": "n : Nat\n⊢ 2 * n = n + n"
+          }
+        ]
+      }
+    },
+    "ex4": {
+      "fr": {
+        "output": "warning: declaration uses `sorry`",
+        "goals": []
+      }
+    },
+    "ex4Sol": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 2,
+            "state": "P Q : Prop\n⊢ P ∧ Q → Q ∧ P"
+          },
+          {
+            "line": 3,
+            "state": "P Q : Prop\nh : P ∧ Q\n⊢ Q ∧ P"
+          },
+          {
+            "line": 4,
+            "state": "P Q : Prop\nhp : P\nhq : Q\n⊢ Q ∧ P"
+          }
+        ]
+      }
+    },
+    "ex5": {
+      "fr": {
+        "output": "warning: declaration uses `sorry`",
+        "goals": []
+      }
+    },
+    "ex5Sol": {
+      "fr": {
+        "output": "",
+        "goals": []
+      }
+    },
+    "ex6": {
+      "fr": {
+        "output": "warning: declaration uses `sorry`",
+        "goals": []
+      }
+    },
+    "ex6Sol": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 7,
+            "state": "l₁ l₂ : List Nat\n⊢ somme (l₁ ++ l₂) = somme l₁ + somme l₂"
+          },
+          {
+            "line": 9,
+            "state": "case nil\nl₂ : List Nat\n⊢ somme ([] ++ l₂) = somme [] + somme l₂"
+          },
+          {
+            "line": 11,
+            "state": "case cons\nl₂ : List Nat\nx : Nat\nxs : List Nat\nih : somme (xs ++ l₂) = somme xs + somme l₂\n⊢ somme (x :: xs ++ l₂) = somme (x :: xs) + somme l₂"
+          },
+          {
+            "line": 12,
+            "state": "case cons\nl₂ : List Nat\nx : Nat\nxs : List Nat\nih : somme (xs ++ l₂) = somme xs + somme l₂\n⊢ x + (somme xs + somme l₂) = x + somme xs + somme l₂"
+          }
+        ]
+      }
+    },
+    "ex7": {
+      "fr": {
+        "output": "warning: declaration uses `sorry`",
+        "goals": []
+      }
+    },
+    "ex7Sol": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 5,
+            "state": "case nil\nα β : Type\nf : α → β\n⊢ (List.map f []).length = [].length"
+          },
+          {
+            "line": 7,
+            "state": "case cons\nα β : Type\nf : α → β\nx : α\nxs : List α\nih : (List.map f xs).length = xs.length\n⊢ (List.map f (x :: xs)).length = (x :: xs).length"
+          },
+          {
+            "line": 8,
+            "state": "case cons\nα β : Type\nf : α → β\nx : α\nxs : List α\nih : (List.map f xs).length = xs.length\n⊢ (List.map f xs).length + 1 = xs.length + 1"
+          }
+        ]
+      }
+    },
+    "ex8": {
+      "fr": {
+        "output": "warning: declaration uses `sorry`",
+        "goals": []
+      }
+    },
+    "ex8Sol": {
+      "fr": {
+        "output": "",
+        "goals": []
+      }
+    },
+    "ex9": {
+      "fr": {
+        "output": "warning: declaration uses `sorry`",
+        "goals": []
+      }
+    },
+    "ex9Sol": {
+      "fr": {
+        "output": "",
+        "goals": [
+          {
+            "line": 11,
+            "state": "case cons\nα : Type\nx : α\nxs : List α\nih : (retourner xs).length = xs.length\n⊢ (retourner (x :: xs)).length = (x :: xs).length"
+          },
+          {
+            "line": 13,
+            "state": "case cons\nα : Type\nx : α\nxs : List α\nih : (retourner xs).length = xs.length\nh : (retourner (x :: xs)).length = (retourner xs).length + 1\n⊢ (retourner (x :: xs)).length = (x :: xs).length"
+          },
+          {
+            "line": 14,
+            "state": "case cons\nα : Type\nx : α\nxs : List α\nih : (retourner xs).length = xs.length\nh : (retourner (x :: xs)).length = (retourner xs).length + 1\n⊢ xs.length + 1 = (x :: xs).length"
+          }
+        ]
+      }
+    },
+    "ex10": {
+      "fr": {
+        "output": "warning: declaration uses `sorry`",
+        "goals": []
+      }
+    },
+    "ex10Sol": {
+      "fr": {
+        "output": "",
+        "goals": []
+      }
+    },
+    "recursionMatch": {
+      "fr": {
+        "output": "[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]\ntrue\n4",
+        "goals": []
+      },
+      "en": {
+        "output": "[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]\ntrue\n4",
+        "goals": []
+      }
+    },
+    "doNotation": {
+      "fr": {
+        "output": "5050\nBonjour, Lean !\nétape 1\nétape 2\nétape 3\n",
+        "goals": []
+      },
+      "en": {
+        "output": "5050\nHello, Lean!\nstep 1\nstep 2\nstep 3\n",
+        "goals": []
+      }
+    },
+    "optionMonad": {
+      "fr": {
+        "output": "some 30\nnone",
+        "goals": []
+      },
+      "en": {
+        "output": "some 30\nnone",
+        "goals": []
+      }
+    },
+    "macros": {
+      "fr": {
+        "output": "4",
+        "goals": []
+      },
+      "en": {
+        "output": "4",
+        "goals": []
+      }
+    },
+    "aesopDecide": {
+      "fr": {
+        "output": "",
+        "goals": []
+      }
+    },
+    "errTypeMismatch": {
+      "fr": {
+        "output": "error: Type mismatch\n  \"trois\"\nhas type\n  String\nbut is expected to have type\n  Nat",
+        "goals": []
+      }
+    },
+    "errUnknown": {
+      "fr": {
+        "output": "error: Unknown identifier `doubel`",
+        "goals": []
+      }
+    },
+    "errRfl": {
+      "fr": {
+        "output": "error: Tactic `rfl` failed: The left-hand side\n  a + b\nis not definitionally equal to the right-hand side\n  b + a\n\na b : Nat\n⊢ a + b = b + a",
+        "goals": []
+      }
+    },
+    "errUnsolved": {
+      "fr": {
+        "output": "error: unsolved goals\ncase right\nP Q : Prop\nhp : P\nhq : Q\n⊢ Q",
+        "goals": []
+      }
+    },
+    "errNoRepr": {
+      "fr": {
+        "output": "error: could not synthesize a `Repr` or `ToString` instance for type\n  Nat → Nat",
+        "goals": []
+      }
+    },
+    "errTermination": {
+      "fr": {
+        "output": "error: fail to show termination for\n  boucle\nwith errors\nfailed to infer structural recursion:\nCannot use parameter n:\n  failed to eliminate recursive application\n    boucle (n + 1)\n\n\nfailed to prove termination, possible solutions:\n  - Use `have`-expressions to prove the remaining goals\n  - Use `termination_by` to specify a different well-founded relation\n  - Use `decreasing_by` to specify your own tactic for discharging this kind of goal\nn : Nat\n⊢ n + 1 < n",
+        "goals": []
+      }
+    },
+    "errNoImport": {
+      "fr": {
+        "output": "error: Unknown identifier `Real.sqrt`",
+        "goals": []
+      }
+    },
+    "errAutoImplicit": {
+      "fr": {
+        "output": "error: failed to synthesize instance of type class\n  HAdd ℝ Nat ℝ\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.\nerror: `simp` made no progress",
+        "goals": []
+      }
+    },
+    "errLean3": {
+      "fr": {
+        "output": "error: failed to synthesize instance of type class\n  HAdd ℕ Nat ℕ\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.\nerror: Unknown identifier `begin`\nerror: Invalid `end`: There is no current scope to end\n\nNote: Scopes are introduced using `namespace` and `section`",
+        "goals": []
+      }
+    },
+    "errSorry": {
+      "fr": {
+        "output": "warning: declaration uses `sorry`",
+        "goals": []
+      }
+    },
+    "errNatSub": {
+      "fr": {
+        "output": "3",
+        "goals": []
+      },
+      "en": {
+        "output": "3",
+        "goals": []
+      }
+    }
+  }
+}

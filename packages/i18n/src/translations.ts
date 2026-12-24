@@ -1,10 +1,13 @@
 import { flowTranslations, type FlowDictionary } from './flowTranslations';
 import { guideTranslations, type GuideDictionary } from './guideTranslations';
 import { screenTourTranslations, type ScreenTourDictionary } from './screenTourTranslations';
+import { learnGlossary, learnTranslations, type LearnDictionary } from './learnTranslations';
 
 export type SupportedLocale = 'fr' | 'en';
 
 export interface GlossaryEntry {
+  /** Stable id, the same in every language, for links from other pages. */
+  id?: string;
   term: string;
   definition: string;
 }
@@ -26,6 +29,7 @@ export interface TranslationDictionary {
     documentation: string;
     library: string;
     guides: string;
+    learn: string;
     explorer: string;
     settings: string;
   };
@@ -479,6 +483,7 @@ export interface TranslationDictionary {
   };
   flow: FlowDictionary;
   guide: GuideDictionary;
+  learn: LearnDictionary;
   screenTour: ScreenTourDictionary;
   tooltips: { [key: string]: string };
 }
@@ -493,6 +498,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       documentation: 'Documentation',
       library: 'Bibliothèque',
       guides: 'Guides',
+      learn: 'Fondamentaux',
       explorer: 'Explorateur',
       settings: 'Paramètres',
     },
@@ -897,125 +903,150 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     },
     glossary: [
       {
+        id: 'lean4',
         term: 'Lean 4',
         definition:
-          "Langage et assistant de preuve développé chez AWS Lean et la communauté. Il sert à écrire des définitions mathématiques et des théorèmes, et surtout à vérifier mécaniquement que chaque preuve est correcte — sans faire confiance à l'humain qui l'a écrite.",
+          "Langage de programmation et assistant de preuve, créé par Leonardo de Moura et développé aujourd'hui par la Lean FRO et la communauté. Il sert à écrire des définitions mathématiques et des théorèmes, et surtout à vérifier mécaniquement que chaque preuve est correcte — sans faire confiance à l'humain qui l'a écrite.",
       },
       {
+        id: 'theorem',
         term: 'Théorème (theorem)',
         definition:
           'Une affirmation mathématique précédée du mot-clé `theorem`, accompagnée de sa preuve. Exemple : `theorem add_zero_demo (n : Nat) : n + 0 = n := by rfl` affirme que pour tout entier naturel n, n + 0 = n.',
       },
       {
+        id: 'proof',
         term: 'Preuve',
         definition:
           "La suite d'instructions qui convainc Lean qu'un théorème est vrai. Elle s'écrit après `:= by` (mode tactique) ou directement comme un terme. Une preuve acceptée par le noyau de Lean est vérifiée de façon mécanique : c'est la garantie formelle.",
       },
       {
+        id: 'tactic',
         term: 'Tactique',
         definition:
           "Une instruction qui transforme l'objectif à prouver, une petite étape de raisonnement. Exemples : `rfl` (« c'est la même chose des deux côtés »), `intro` (« prenons un cas »), `exact h` (« l'hypothèse h suffit »). La preuve est terminée quand il n'y a plus rien à prouver.",
       },
       {
+        id: 'goal',
         term: 'But (goal)',
         definition:
           "Ce qu'il reste à prouver à un instant donné, affiché comme `n + 0 = n`. Le panneau « État de preuve » de l'application montre le ou les buts renvoyés par Lean à la position du curseur.",
       },
       {
+        id: 'hypothesis',
         term: 'Hypothèse',
         definition:
           'Ce qui est admis dans le contexte de la preuve. Dans `theorem implication_demo (P Q : Prop) (hP : P) : P → Q → P`, `hP : P` est une hypothèse nommée : « on sait que P est vrai ».',
       },
       {
+        id: 'propNat',
         term: 'Prop / Nat',
         definition:
           '`Prop` est le type des propositions logiques (énoncés vrais ou faux) ; `Nat` est le type des entiers naturels 0, 1, 2…. Lean est un langage typé : chaque objet a un type, ce qui rend les énoncés sans ambiguïté.',
       },
       {
+        id: 'mvarId',
         term: 'mvarId (metavariable)',
         definition:
           "Identifiant interne d'un but de preuve chez Lean. Quand une tactique comme `constructor` scinde un but en deux sous-buts, chacun garde son propre mvarId — c'est ce que l'application utilise pour dessiner l'arbre de preuve fidèle au moteur.",
       },
       {
+        id: 'rfl',
         term: 'rfl (réflexivité)',
         definition:
           'Tactique qui clôt un but dont les deux membres sont, par définition, la même chose. `n + 0 = n` se prouve par `rfl` car ajouter zéro à droite est défini comme ne rien changer.',
       },
       {
+        id: 'intro',
         term: 'intro',
         definition:
           'Tactique qui « ouvre » une implication : pour prouver `P → Q`, `intro hP` suppose que P est vrai et le nomme hP. Dans le projet démo, `implication_demo` commence par `intro hP hQ`.',
       },
       {
+        id: 'exact',
         term: 'exact',
         definition:
           "Tactique qui clôt un but en fournissant exactement la preuve demandée : `exact hP` termine la branche quand le but est P et que l'hypothèse hP est disponible.",
       },
       {
+        id: 'apply',
         term: 'apply',
         definition:
           "Tactique qui réduit le but en utilisant un théorème existant : `apply hPQ` transforme le but `Q` en but `P` si `hPQ : P → Q`. La preuve de modus_ponens_demo l'utilise.",
       },
       {
+        id: 'rw',
         term: 'rw (rewrite)',
         definition:
           "Tactique de réécriture : `rw [Nat.zero_add]` remplace dans le but `0 + n` par `n`, grâce au théorème de la bibliothèque standard. C'est la tactic de manipulation d'équations.",
       },
       {
+        id: 'constructor',
         term: 'constructor',
         definition:
           "Tactique qui décompose une preuve selon la structure de l'énoncé. Pour `P ∧ Q` (« P et Q »), `constructor` produit deux sous-buts : prouver P, puis prouver Q — c'est le théorème and_intro_demo du projet démo.",
       },
       {
+        id: 'lsp',
         term: 'LSP (Language Server Protocol)',
         definition:
           'Protocole standard entre un éditeur et un serveur de langage. Cette application parle LSP avec le vrai serveur de Lean (`lake env lean --server`) : synchronisation du document, diagnostics, symboles, définitions.',
       },
       {
+        id: 'lean-rpc',
         term: 'Lean RPC ($/lean/*)',
         definition:
           "Extensions du protocole propres à Lean (`$/lean/plainGoal`, `$/lean/rpc/call`…) qui donnent accès aux informations riches : buts interactifs, flottants, inspection de sous-expressions. L'application les utilise avant tout repli.",
       },
       {
+        id: 'elan',
         term: 'elan',
         definition:
           'Gestionnaire de versions de Lean : il installe et sélectionne la bonne toolchain (lue dans lean-toolchain).',
       },
       {
+        id: 'lake',
         term: 'lake',
         definition:
           'Outil de construction des projets Lean : il compile les fichiers, gère les dépendances et lance le serveur LSP (`lake env lean --server`).',
       },
       {
+        id: 'lakefile',
         term: 'Lakefile',
         definition:
           "Fichier de configuration d'un projet Lean (équivalent de package.json) : nom du projet, dépendances, cibles de compilation.",
       },
       {
+        id: 'mathlib',
         term: 'Mathlib',
         definition:
           "La grande bibliothèque mathématique communautaire de Lean (des milliers de théorèmes). Le projet de démonstration n'en dépend pas (projet minimal) ; `Nat.zero_add` vient de la bibliothèque standard de base.",
       },
       {
+        id: 'diagnostic',
         term: 'Diagnostic',
         definition:
           "Message renvoyé par Lean sur une position précise du fichier : erreur (rouge), avertissement (orange), information. Ils proviennent du vrai compilateur, jamais d'une analyse locale.",
       },
       {
+        id: 'workspace-trust',
         term: 'Workspace Trust',
         definition:
           "Mécanisme de sécurité de l'application : Lean ne démarre que sur un dossier approuvé. Le projet de démonstration est pré-approuvé et isolé — aucun fichier utilisateur n'est modifié.",
       },
       {
+        id: 'bridge',
         term: 'Pont (bridge)',
         definition:
           "Le petit serveur local (Node.js) qui relie l'interface graphique au moteur Lean : boucle locale uniquement, jeton de session éphémère, chemins confinés.",
       },
       {
+        id: 'ai-proposal',
         term: 'Proposition IA (origine ai-proposal)',
         definition:
           "Texte pédagogique généré par un modèle de langage gratuit (OpenRouter). Toujours affiché avec l'avertissement « jamais une confirmation formelle » : seul Lean 4 peut confirmer la validité d'une preuve.",
       },
+      ...learnGlossary.fr,
     ],
     encyclopedia: [
       {
@@ -1225,6 +1256,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     },
     flow: flowTranslations.fr,
     guide: guideTranslations.fr,
+    learn: learnTranslations.fr,
     screenTour: screenTourTranslations.fr,
     tooltips: {
       libOverview:
@@ -1369,6 +1401,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       tbLocale: 'Bascule de langue FR/EN.',
       navExplorer:
         'Carte interactive d’un théorème : buts, tactiques et verdict observés par Lean.',
+      navLearn:
+        'Les Fondamentaux de Lean : un tutoriel progressif, avec exemples vérifiés par Lean et exercices corrigés.',
       navGuides:
         'Guides de mise en œuvre pour les cas qui demandent une préparation avant que Lean puisse vérifier, comme une preuve issue d’un grand projet externe.',
       navLibrary:
@@ -1395,6 +1429,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       documentation: 'Documentation',
       library: 'Library',
       guides: 'Guides',
+      learn: 'Fundamentals',
       explorer: 'Explorer',
       settings: 'Settings',
     },
@@ -1797,125 +1832,150 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     },
     glossary: [
       {
+        id: 'lean4',
         term: 'Lean 4',
         definition:
           'A programming language and proof assistant. You write mathematical statements and proofs in it, and its kernel mechanically checks that every proof is correct — with no trust in the human who wrote it.',
       },
       {
+        id: 'theorem',
         term: 'Theorem',
         definition:
           'A mathematical statement introduced by the `theorem` keyword, followed by its proof. Example: `theorem add_zero_demo (n : Nat) : n + 0 = n := by rfl` states that for every natural number n, n + 0 = n.',
       },
       {
+        id: 'proof',
         term: 'Proof',
         definition:
           "The sequence of instructions that convinces Lean a theorem holds. It is written after `:= by` (tactic mode) or directly as a term. A proof accepted by Lean's kernel is mechanically checked: that is the formal guarantee.",
       },
       {
+        id: 'tactic',
         term: 'Tactic',
         definition:
           'An instruction that transforms the goal — one small reasoning step. Examples: `rfl` ("both sides are the same by definition"), `intro` ("take an arbitrary case"), `exact h` ("hypothesis h suffices"). The proof is done when nothing is left to prove.',
       },
       {
+        id: 'goal',
         term: 'Goal',
         definition:
           'What still has to be proved at a given moment, displayed like `n + 0 = n`. The "Proof state" panel shows the goals Lean actually returned at the cursor position.',
       },
       {
+        id: 'hypothesis',
         term: 'Hypothesis',
         definition:
           'What is assumed in the proof context. In `theorem implication_demo (P Q : Prop) (hP : P) : P → Q → P`, `hP : P` is a named hypothesis: "we know P holds".',
       },
       {
+        id: 'propNat',
         term: 'Prop / Nat',
         definition:
           '`Prop` is the type of logical propositions; `Nat` is the type of natural numbers 0, 1, 2…. Lean is a typed language: every object has a type, which removes ambiguity from statements.',
       },
       {
+        id: 'mvarId',
         term: 'mvarId (metavariable)',
         definition:
           "Lean's internal identifier of a proof goal. When a tactic like `constructor` splits a goal into two subgoals, each keeps its own mvarId — this is what the app uses to draw a proof tree faithful to the engine.",
       },
       {
+        id: 'rfl',
         term: 'rfl (reflexivity)',
         definition:
           'Tactic closing a goal whose two sides are the same thing by definition. `n + 0 = n` is proved by `rfl` because adding zero on the right is defined as doing nothing.',
       },
       {
+        id: 'intro',
         term: 'intro',
         definition:
           'Tactic that "opens" an implication: to prove `P → Q`, `intro hP` assumes P holds and names it hP. In the demo project, `implication_demo` starts with `intro hP hQ`.',
       },
       {
+        id: 'exact',
         term: 'exact',
         definition:
           'Tactic that closes a goal by providing exactly the requested proof: `exact hP` finishes the branch when the goal is P and hypothesis hP is available.',
       },
       {
+        id: 'apply',
         term: 'apply',
         definition:
           'Tactic that reduces the goal using an existing theorem: `apply hPQ` turns the goal `Q` into `P` when `hPQ : P → Q`. modus_ponens_demo uses it.',
       },
       {
+        id: 'rw',
         term: 'rw (rewrite)',
         definition:
           'Rewriting tactic: `rw [Nat.zero_add]` replaces `0 + n` with `n` in the goal, using the standard-library theorem. It is the workhorse for equations.',
       },
       {
+        id: 'constructor',
         term: 'constructor',
         definition:
           'Tactic that decomposes a proof along the structure of the statement. For `P ∧ Q` ("P and Q"), `constructor` produces two subgoals: prove P, then prove Q — the and_intro_demo theorem of the demo project.',
       },
       {
+        id: 'lsp',
         term: 'LSP (Language Server Protocol)',
         definition:
           "Standard protocol between an editor and a language server. This app speaks LSP with Lean's real server (`lake env lean --server`): document synchronization, diagnostics, symbols, definitions.",
       },
       {
+        id: 'lean-rpc',
         term: 'Lean RPC ($/lean/*)',
         definition:
           'Lean-specific protocol extensions (`$/lean/plainGoal`, `$/lean/rpc/call`…) exposing rich information: interactive goals, floating messages, subexpression inspection. The app prefers them before any fallback.',
       },
       {
+        id: 'elan',
         term: 'elan',
         definition:
           "Lean's version manager: it installs and selects the right toolchain (read from lean-toolchain).",
       },
       {
+        id: 'lake',
         term: 'lake',
         definition:
           "Lean's build tool: it compiles files, manages dependencies and starts the language server (`lake env lean --server`).",
       },
       {
+        id: 'lakefile',
         term: 'Lakefile',
         definition:
           "A Lean project's configuration file (like package.json): project name, dependencies, build targets.",
       },
       {
+        id: 'mathlib',
         term: 'Mathlib',
         definition:
           "Lean's large community mathematical library (thousands of theorems). The demo project does not depend on it (minimal project); `Nat.zero_add` comes from the base standard library.",
       },
       {
+        id: 'diagnostic',
         term: 'Diagnostic',
         definition:
           'Message returned by Lean at a precise file position: error (red), warning (amber), information. They come from the real compiler, never from local parsing.',
       },
       {
+        id: 'workspace-trust',
         term: 'Workspace Trust',
         definition:
           "The app's security mechanism: Lean only starts on an approved folder. The demo project is pre-approved and isolated — no user file is modified.",
       },
       {
+        id: 'bridge',
         term: 'Bridge',
         definition:
           'The small local server (Node.js) connecting the UI to the Lean engine: loopback only, ephemeral session token, confined paths.',
       },
       {
+        id: 'ai-proposal',
         term: 'AI proposal (origin ai-proposal)',
         definition:
           'Pedagogical text generated by a free language model (OpenRouter). Always displayed with the "never a formal confirmation" warning: only Lean 4 can confirm proof validity.',
       },
+      ...learnGlossary.en,
     ],
     encyclopedia: [
       {
@@ -2123,6 +2183,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     },
     flow: flowTranslations.en,
     guide: guideTranslations.en,
+    learn: learnTranslations.en,
     screenTour: screenTourTranslations.en,
     tooltips: {
       libOverview:
@@ -2259,6 +2320,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       tbLocale: 'FR/EN language switch.',
       navExplorer: 'Interactive map of a theorem: goals, tactics and verdict observed by Lean.',
       navLibrary: 'Mathlib library: catalog of real theorems to import and verify with Lean.',
+      navLearn:
+        'Lean Fundamentals: a progressive tutorial, with examples checked by Lean and corrected exercises.',
       navGuides:
         'Implementation guides for cases that need setup before Lean can check, such as a proof from a large external project.',
       fileConfigLakefile:

@@ -25,7 +25,9 @@
     "test:security": "vitest run tests/security",
     "test:frontend": "vitest run tests/frontend",
     "test:integration": "vitest run tests/integration",
-    "spike:proof": "tsx scripts/lean-proof-spike.ts"
+    "spike:proof": "tsx scripts/lean-proof-spike.ts",
+    "tutorial:check": "tsx scripts/fundamentals/cli.ts",
+    "tutorial:export": "tsx scripts/fundamentals/export.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

@@ -26,6 +26,7 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 - [🖥️ Application de bureau](#️-application-de-bureau-debianubuntu)
 - [📐 Projet Lean de démonstration](#-projet-lean-de-démonstration)
 - [📚 Exemples Mathlib](#-exemples-mathlib)
+- [🎓 Les Fondamentaux de Lean](#-les-fondamentaux-de-lean)
 - [✅ Tests et vérifications](#-tests-et-vérifications)
 - [⚠️ Limitations connues](#️-limitations-connues)
 - [🛠️ Dépannage](#️-dépannage)
@@ -35,15 +36,15 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 
 ## 📍 État du projet
 
-| Étape                                      | Contenu                                                                                                                                                                                                                 | État |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--: |
-| 🧱 **Phase 0** — Fondation                 | Bridge Lean (`services/lean-bridge`), serveur Express + WebSocket, démonstrateur web                                                                                                                                    |  ✅  |
-| 🎞️ **Phase 1** — Visualisation & confiance | `ProofFlowVisualizer` (chronologie jouable), cycle RPC complet, suivi `fileProgress`, projets externes en lecture seule avec approbation explicite                                                                      |  ✅  |
-| 🌳 **Phase 2** — Arbres & sous-expressions | Symboles `documentSymbol`, inspection RPC `infoToInteractive` (repli `hover`), diffs de contexte, graphe ramifié `ProofTreeGraph`, visite guidée                                                                        |  ✅  |
-| 🔗 **Phase 3** — Dépendances & `mvarId`    | Dépendances réelles (`definition` + `hover`), arbre de buts par `mvarId`/case, branches interactives, état « non résolu » explicite                                                                                     |  ✅  |
-| 🎓 **Après la phase 3**                    | Assistant IA OpenRouter (`:free`), Bibliothèque Mathlib, parcours guidé, exemples progressifs, niveaux d'affichage, durcissement de sécurité                                                                            |  ✅  |
-| 🗺️ **Explorateur de validation** — v0.2.0  | Carte de ce que Lean a observé (théorème, fichier, projet), dépendances, axiomes, étapes jusqu'au noyau, exports, comparaison de versions, explications IA, widgets `ProofWidgets4`                                     |  ✅  |
-| 🆕 **Non publié** (sur `main`)             | Parcours guidé masqué par défaut (réglage dans Paramètres), fichier `MathlibDemo/Catalogue.lean` avec 18 théorèmes prêts à l'emploi, menu **Guides**, aide contextuelle sur chaque écran et recherche dans tout Mathlib |  ✅  |
+| Étape                                      | Contenu                                                                                                                                                                                                                                            | État |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--: |
+| 🧱 **Phase 0** — Fondation                 | Bridge Lean (`services/lean-bridge`), serveur Express + WebSocket, démonstrateur web                                                                                                                                                               |  ✅  |
+| 🎞️ **Phase 1** — Visualisation & confiance | `ProofFlowVisualizer` (chronologie jouable), cycle RPC complet, suivi `fileProgress`, projets externes en lecture seule avec approbation explicite                                                                                                 |  ✅  |
+| 🌳 **Phase 2** — Arbres & sous-expressions | Symboles `documentSymbol`, inspection RPC `infoToInteractive` (repli `hover`), diffs de contexte, graphe ramifié `ProofTreeGraph`, visite guidée                                                                                                   |  ✅  |
+| 🔗 **Phase 3** — Dépendances & `mvarId`    | Dépendances réelles (`definition` + `hover`), arbre de buts par `mvarId`/case, branches interactives, état « non résolu » explicite                                                                                                                |  ✅  |
+| 🎓 **Après la phase 3**                    | Assistant IA OpenRouter (`:free`), Bibliothèque Mathlib, parcours guidé, exemples progressifs, niveaux d'affichage, durcissement de sécurité                                                                                                       |  ✅  |
+| 🗺️ **Explorateur de validation** — v0.2.0  | Carte de ce que Lean a observé (théorème, fichier, projet), dépendances, axiomes, étapes jusqu'au noyau, exports, comparaison de versions, explications IA, widgets `ProofWidgets4`                                                                |  ✅  |
+| 🆕 **Non publié** (sur `main`)             | Parcours guidé masqué par défaut (réglage dans Paramètres), fichier `MathlibDemo/Catalogue.lean` avec 18 théorèmes prêts à l'emploi, menu **Guides**, aide contextuelle sur chaque écran, recherche dans tout Mathlib et tutoriel **Fondamentaux** |  ✅  |
 
 📦 Dernière version publiée : [v0.2.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), paquet Debian/Ubuntu (amd64).
 🧭 La liste complète de ce qui a été fait et de ce qui reste à faire se trouve dans [`CONTEXT.md`](CONTEXT.md). L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md).
@@ -81,10 +82,11 @@ Le contenu HTML et SVG de `ProofWidgets4` (`#html`, `HtmlDisplay`, panneaux de p
 
 ### 🎓 Apprendre
 
+- 🎓 **Les Fondamentaux de Lean** (menu **Fondamentaux**) : un tutoriel écrit progressif en 9 chapitres, de l'installation aux preuves par récurrence et à Mathlib, avec 33 exemples résolus, 10 exercices corrigés et 11 erreurs fréquentes expliquées. Chaque réponse de Lean et chaque état de preuve affichés ont été produits par Lean lui-même ; voir [Les Fondamentaux de Lean](#-les-fondamentaux-de-lean).
 - 🧭 **Parcours guidé** : un panneau d'aide en 6 étapes, déplaçable, avec surbrillance en direct et retour en arrière. Il est **masqué par défaut** ; on l'affiche dans **Paramètres → Parcours guidé**.
 - 🗺️ **Visite guidée** avec mode démo automatique (bouton boussole).
-- ❓ **Aide contextuelle sur chaque écran** : à la première visite d'un écran (Accueil, Espace de travail, Explorateur, Documentation, Bibliothèque, Guides), une petite carte propose de le découvrir en 3 à 7 étapes. Chaque étape met en évidence un élément réel de la page ; un élément pas encore affiché (Lean non connecté, Mathlib non prêt…) est signalé comme tel. Le bouton **« Aide de cet écran »** (point d'interrogation dans la barre d'outils) la relance à tout moment ; **Paramètres → Aide à la première visite d'un écran** permet de la désactiver ou de la reproposer partout.
-- 📖 **Documentation intégrée** : glossaire de 24 termes et encyclopédie Lean en 6 chapitres.
+- ❓ **Aide contextuelle sur chaque écran** : à la première visite d'un écran (Accueil, Espace de travail, Explorateur, Documentation, Fondamentaux, Bibliothèque, Guides), une petite carte propose de le découvrir en 3 à 7 étapes. Chaque étape met en évidence un élément réel de la page ; un élément pas encore affiché (Lean non connecté, Mathlib non prêt…) est signalé comme tel. Le bouton **« Aide de cet écran »** (point d'interrogation dans la barre d'outils) la relance à tout moment ; **Paramètres → Aide à la première visite d'un écran** permet de la désactiver ou de la reproposer partout.
+- 📖 **Documentation intégrée** : glossaire de 63 termes (les liens du tutoriel y mènent) et encyclopédie Lean en 6 chapitres.
 - 💬 **Infobulles bilingues** (FR/EN) sur chaque contrôle.
 - 🎚️ **Trois niveaux d'affichage** : Découverte, Intermédiaire, Expert.
 
@@ -272,6 +274,24 @@ npm run spike:proof
 
 ---
 
+## 🎓 Les Fondamentaux de Lean
+
+Le menu **Fondamentaux** est un tutoriel écrit progressif (« interactive written tutorial with worked examples ») pour apprendre Lean 4 et Mathlib 4 : public, prérequis, durée (environ 10 h), objectifs de chaque chapitre, licence MIT. Il comprend un mode **pas à pas** qui affiche le but avant chaque ligne d'une preuve, des indices et des corrigés détaillés, un suivi des exercices réussis (mémorisé dans le navigateur) et des liens vers le glossaire.
+
+Les exemples sont dans `packages/i18n/src/learnExamples.ts`. Les réponses de Lean affichées (`packages/i18n/src/learnRecorded.json`) ne sont **jamais écrites à la main** :
+
+```bash
+npm run tutorial:check                 # compile chaque exemple avec le vrai Lean et compare ses réponses
+npm run tutorial:check -- --record     # enregistre les nouvelles réponses (si tous les exemples se comportent comme prévu)
+npm run tutorial:export                # régénère le projet Lean lean/examples/fundamentals
+```
+
+Les exemples sans Mathlib utilisent la toolchain `leanprover/lean4:v4.37.0-rc2` (installée par elan) ; les exemples Mathlib utilisent la toolchain et le Mathlib compilé du projet `mathlib-demo`, en lecture seule (`LVL_MATHLIB_PROJECT` pour en choisir un autre). Rien n'est téléchargé. Quand Lean ou Mathlib change de version, `tutorial:check` signale les exemples dont la réponse a changé ; la page compare aussi la version de Lean de la session avec celle des exemples.
+
+`lean/examples/fundamentals` est un projet Lean (`lakefile.lean`, Mathlib fixé au commit vérifié) : `Fondamentaux/` contient les exemples et corrigés, `Enonces/` les énoncés d'exercices (avec `sorry`), `Erreurs/` les erreurs fréquentes. Ses fichiers sont générés : `tests/unit/fundamentals.test.ts` vérifie qu'ils restent à jour.
+
+---
+
 ## 📚 Exemples Mathlib
 
 1. 📥 Dans **Bibliothèque**, préparez Mathlib : le projet `mathlib-demo` est créé dans `LEAN_WORKSPACE_ROOT` (`~/.local/share/LeanVisualLab/workspace` pour l'application de bureau).
@@ -318,7 +338,8 @@ npm test                  # suite complète (unitaires, sécurité, frontend, in
 npm run test:unit
 npm run test:security
 npm run test:frontend
-npm run test:integration  # vrai serveur LSP Lean 4 (dépendances, chronologies, widgets)
+npm run test:integration  # vrai serveur LSP Lean 4 (dépendances, chronologies, widgets) et exemples du tutoriel
+npm run tutorial:check    # exemples du tutoriel « Fondamentaux », compilés par Lean
 ```
 
 🧪 `tests/integration` s'exécute contre un vrai `lean --server` lorsqu'il est installé, et signale les tests ignorés quand `lean` est absent. Des scénarios de navigateur (Chromium + vrai Lean) se trouvent dans `tests/e2e/`.

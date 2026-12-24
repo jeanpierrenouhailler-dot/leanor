@@ -42,6 +42,7 @@ import {
 } from './components/ScreenTour';
 import { DocsView } from './components/DocsView';
 import { GuidesView } from './components/GuidesView';
+import { LearnView } from './components/LearnView';
 import {
   ExplorerView,
   listTargets,
@@ -227,6 +228,8 @@ export function App() {
   }, [guidedWorkflowVisible]);
 
   const [activePage, setActivePage] = useState<ActivePage>('welcome');
+  // Glossary entry to show when the Documentation page opens from a link.
+  const [glossaryFocus, setGlossaryFocus] = useState<{ id: string; at: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(() => {
     try {
@@ -1921,7 +1924,10 @@ export function App() {
     >
       <TopHeader
         activePage={activePage}
-        onNavigate={setActivePage}
+        onNavigate={(page) => {
+          setGlossaryFocus(null);
+          setActivePage(page);
+        }}
         connectionState={connectionState}
         onPrimaryEngineAction={
           connectionState === 'connected' ? handleDisconnectLean : handleConnectLean
@@ -2129,7 +2135,18 @@ export function App() {
           />
         ) : null}
 
-        {activePage === 'docs' ? <DocsView t={t} /> : null}
+        {activePage === 'docs' ? <DocsView t={t} focus={glossaryFocus} /> : null}
+        {activePage === 'learn' ? (
+          <LearnView
+            t={t}
+            locale={locale}
+            sessionLeanVersion={session?.leanVersion ?? null}
+            onOpenGlossary={(id) => {
+              setGlossaryFocus({ id, at: Date.now() });
+              setActivePage('docs');
+            }}
+          />
+        ) : null}
         {activePage === 'guides' ? <GuidesView t={t} /> : null}
 
         {activePage === 'library' ? (
