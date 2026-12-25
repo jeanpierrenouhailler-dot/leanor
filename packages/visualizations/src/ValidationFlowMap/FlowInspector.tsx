@@ -121,6 +121,22 @@ export const FlowInspector: React.FC<FlowInspectorProps> = ({
     );
   };
 
+  const coverage = (flow.coverage ?? []).filter((entry) => entry.count > 0 || entry.total);
+  const covered =
+    coverage.length > 0 ? (
+      <Section title={t.coverageTitle}>
+        <ul className="list-disc pl-4 space-y-1" data-testid="map-coverage">
+          {coverage.map((entry) => (
+            <li key={entry.id}>
+              {t.coverage[entry.id]
+                .replace('{count}', String(entry.count))
+                .replace('{total}', String(entry.total ?? entry.count))}
+            </li>
+          ))}
+        </ul>
+      </Section>
+    ) : null;
+
   const limits =
     flow.limitations.length > 0 ? (
       <Section title={i.limits}>
@@ -141,6 +157,7 @@ export const FlowInspector: React.FC<FlowInspectorProps> = ({
             {i.empty}
           </p>
         </div>
+        {covered}
         {limits}
       </div>
     );
@@ -479,6 +496,7 @@ export const FlowInspector: React.FC<FlowInspectorProps> = ({
         </Section>
       ) : null}
 
+      {covered}
       {limits}
     </div>
   );

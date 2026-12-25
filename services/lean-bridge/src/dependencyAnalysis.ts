@@ -327,6 +327,9 @@ export function parseFileAnalysis(text: string, files: ProbeFile[]): FileAnalysi
           proof: uses(item.proof),
           axioms: Array.isArray(item.axioms) ? strings(item.axioms) : null,
           kernel: parseKernel(item.kernel),
+          // Older probes do not send them.
+          sourceCalls:
+            item.sourceCalls === undefined ? [] : indexes(item.sourceCalls, constants.length),
         };
       }),
       imported: imported.map((item: unknown) => {

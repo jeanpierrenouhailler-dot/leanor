@@ -620,6 +620,15 @@ describe.skipIf(!env.lean.installed)('Dependency analysis with the real Lean 4',
       expect(edges).toContainEqual(edge);
     }
     expect(edges.some(([from, to]) => from === 'N.evz' && to === 'N.ev')).toBe(true);
+    // The compiled terms of ev and od go through a fixpoint: their calls are read in the source.
+    const calls = graph.edges.filter(
+      (edge) => edge.kind === 'dependency' && edge.relation === 'called-in-source',
+    );
+    const label = (id: string) => graph.nodes.find((node) => node.id === id)!.label;
+    expect(calls.map((edge) => [label(edge.from), label(edge.to)]).sort()).toEqual([
+      ['N.ev', 'N.od'],
+      ['N.od', 'N.ev'],
+    ]);
     expect(graph.nodes.map((node) => node.label)).toContain('N.od');
     expect(graph.limitations).toContain('declarations-outside-outline');
     expect(graph.nodes.every((node) => node.status === 'validated')).toBe(true);
@@ -985,3 +994,90 @@ describe.skipIf(!env.lean.installed || !env.lake.installed)(
     }, 120_000);
   },
 );
+
+describe.skipIf(!env.lean.installed)('Special cases of Lean 4, with the real Lean 4', () => {
+  const FILE = 'Phase0Demo/Cases.lean';
+  const TEXT = [
+    'theorem withCase (p q : Prop) (hp : p) (hq : q) : p ∧ q := by',
+    '  constructor',
+    '  case left => exact hp',
+    '  case right => exact hq',
+    'theorem withRepeat (p : Prop) (hp : p) : p ∧ p ∧ p := by',
+    '  repeat (first | exact hp | constructor)',
+    'theorem compiled : 2 ^ 10 = 1024 := by native_decide',
+    'theorem term (a : Nat) : a + 0 = a := Nat.add_zero a',
+  ].join('\n');
+  let root: string;
+  let project: string;
+  let service: LocalLeanBridgeService;
+  let sessionId: string;
+
+  beforeAll(async () => {
+    ({ root, project } = copyDemo());
+    fs.writeFileSync(path.join(project, FILE), TEXT);
+    service = new LocalLeanBridgeService({ config: configFor(root), demoProjectPath: project });
+    sessionId = (await service.startSession(project)).id;
+    await service.openDocument(sessionId, FILE);
+  }, 120_000);
+
+  afterAll(async () => {
+    await service?.shutdownAll();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  const analyse = async (declarationName: string) => {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return (
+          await service.getValidationFlowWithDependencies(sessionId, FILE, {
+            declarationName,
+            occurrence: 0,
+            version: 1,
+          })
+        ).flow;
+      } catch (err) {
+        if ((err as { code?: string }).code !== 'ELABORATION_PENDING' || attempt > 120) {
+          throw err;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    }
+  };
+  const labels = (flow: ValidationFlow) =>
+    flow.nodes.filter((node) => node.kind === 'step').map((node) => node.label);
+  const verdictOf = (flow: ValidationFlow) =>
+    flow.nodes.find((node): node is ValidationNode => node.kind === 'validation')!;
+  const kernel = (flow: ValidationFlow) => flow.stages.find((s) => s.id === 'kernel')!;
+
+  it('shows the steps inside "case", the case itself being structure', async () => {
+    const flow = await analyse('withCase');
+    expect(labels(flow)).toEqual(['constructor', 'exact hp', 'exact hq']);
+    expect(verdictOf(flow).status).toBe('validated');
+  }, 60_000);
+
+  it('shows a "repeat" as one step and says its runs are merged', async () => {
+    const flow = await analyse('withRepeat');
+    expect(labels(flow)).toEqual(['repeat (first | exact hp | constructor)']);
+    expect(flow.limitations).toContain('iterations-merged');
+    expect(verdictOf(flow).status).toBe('validated');
+  }, 60_000);
+
+  it('does not present native_decide as a proof checked by the kernel alone', async () => {
+    const flow = await analyse('compiled');
+    expect(verdictOf(flow)).toMatchObject({
+      status: 'warning',
+      statusReason: 'non-standard-axioms',
+    });
+    expect((verdictOf(flow).axioms ?? []).map((axiom) => axiom.name)).toContain(
+      'Lean.ofReduceBool',
+    );
+    expect(kernel(flow).outcome).not.toBe('confirmed');
+  }, 60_000);
+
+  it('invents no step for a proof by term', async () => {
+    const flow = await analyse('term');
+    expect(labels(flow)).toEqual([]);
+    expect(flow.limitations).toContain('term-proof');
+    expect(kernel(flow)).toMatchObject({ outcome: 'confirmed', reason: 'kernel-accepted' });
+  }, 60_000);
+});

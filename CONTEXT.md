@@ -192,6 +192,14 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 - Tout est détaillé dans `docs/reports/VALIDATION_FLOW_MAP_PHASE_5_1.md`, avec ce qui reste : `mutual`, couverture, cas Lean 4, performances et cache, minimap, Windows/macOS, finition visuelle avec captures avant/après.
 - Vérifications : lint et format OK ; 416 tests unitaires, frontend et sécurité ; 59 tests d'intégration avec Lean 4.14 (5 nouveaux) ; sonde lancée aussi avec Lean 4.37.0-rc2. Non fait : paquet, application de bureau, projet Mathlib réel.
 
+### 25 décembre 2026 — Phase 5.1, priorités P1 (poussé sur `main`)
+
+- **`mutual`** : la sonde lit les arbres d'information de chaque commande (`referencesOf`, `auxName` : `auxDeclToFullName` en 4.37, nom court retrouvé en 4.14) et rend `sourceCalls`. `buildFileGraph` dessine des arêtes `called-in-source`. Les membres d'un bloc `mutual` n'ont toujours pas de carte détaillée : le serveur Lean ne les met pas dans `documentSymbol`.
+- **Couverture** : `coverage` sur `FlowGraph`, affichée par `FlowInspector` (« Ce que couvre cette carte ») ; textes `flowTranslations.coverage`.
+- **Cas Lean 4** vérifiés avec le vrai Lean (`case`, `repeat`, `native_decide`, preuve par terme). Un défaut corrigé : la limite `iterations-merged` pour `repeat` et `all_goals`. La limite `kernel-project-modules-unknown` n'est plus émise : elle s'affichait pour tout projet pas encore compilé.
+- Vérifications : 421 tests unitaires, frontend et sécurité ; 63 tests d'intégration. Pas encore vu dans le navigateur, pas de paquet.
+- Reste de la phase 5.1 : performances et cache (6), minimap (7), Windows/macOS (8), finition visuelle (9). Voir le rapport.
+
 ## 4. Environnement local du mainteneur
 
 - Debian 13, Node.js ≥ 22, elan avec Lean **4.14.0** (démo) et **4.37.0-rc2** (`mathlib-demo`), Rust/Cargo pour Tauri. `rustfmt` n'est pas installé.

@@ -1,7 +1,7 @@
 # Validation Flow Map — Phase 5.1 : corrections scientifiques restantes et finition visuelle
 
 > [!IMPORTANT]
-> **État : phase commencée, non terminée.** Ce rapport décrit ce qui a réellement été fait le 25 décembre 2026 : les priorités P0 sur le noyau et sur l'environnement Lake. Les priorités P1 et P2 et la finition visuelle ne sont **pas faites** : la section 4 donne la liste, avec la raison. Aucun résultat ci-dessous n'est annoncé sans avoir été exécuté.
+> **État : phase en cours, non terminée.** Ce rapport décrit ce qui a réellement été fait le 25 décembre 2026, en deux passes. Première passe : les priorités P0 (noyau et environnement Lake). Seconde passe : les priorités P1 sur l'analyse Lean (`mutual`, couverture, cas particuliers de Lean 4). Les performances, la minimap, les plateformes et la finition visuelle **ne sont pas faites** : la section 4 donne la liste, avec la raison. Aucun résultat ci-dessous n'est annoncé sans avoir été exécuté.
 
 ## 1. État initial constaté
 
@@ -60,19 +60,56 @@ Le code et les tests existants ont été relus. Aucun nouveau défaut n'a été 
 - élaboration non terminée : `ELABORATION_PENDING`, pas de verdict ;
 - `sorry` importé, axiome importé, erreur antérieure, `sorry` dont l'origine n'est pas établie dans le budget (`sorry-origin-unknown`) : déjà couverts.
 
+### 3.5 Blocs `mutual` (seconde passe)
+
+- **Reproduit** (Lean 4.14.0, carte d'un fichier contenant `mutual def ev … od n` / `def od … ev n` et `mutual inductive Tree … Forest`).
+  - Les relations `Tree ↔ Forest` apparaissaient.
+  - Aucune relation entre `ev` et `od` n'apparaissait : après compilation, leurs termes passent par un point fixe auxiliaire et ne se nomment plus l'un l'autre.
+- **Corrigé.**
+  - La sonde lit, pour chaque commande, les arbres d'information de l'élaborateur. Ce sont les données qu'utilise « Aller à la définition ».
+  - Un appel à un autre membre du bloc y est une variable locale du bloc. Lean 4.37 la ramène au nom complet (`auxDeclToFullName`). Lean 4.14 ne donne que le nom court, que la sonde retrouve parmi les constantes du même fichier.
+  - Chaque constante rend ses `sourceCalls` : les membres de la même commande que son source nomme et que son terme compilé ne contient pas.
+  - La carte du fichier les dessine avec une relation distincte, « appelle dans le source (bloc mutual) » (`called-in-source`, règle `reference-in-source`). Elle n'est jamais confondue avec un usage dans l'énoncé ou dans la preuve, et elle n'est pas ajoutée quand le terme montre déjà l'usage.
+  - Le texte de la limite `declarations-outside-outline` disait que ces appels n'apparaissaient pas ; il a été corrigé.
+- Vérifié avec Lean 4.14.0 et 4.37.0-rc2 : `ev → od` et `od → ev`.
+
+### 3.6 Ce que couvre chaque carte (seconde passe)
+
+Chaque carte porte une liste `coverage`, affichée dans le panneau inspecteur sous le titre « Ce que couvre cette carte », au-dessus des limites. Elle ne contient que des comptes faits sur les données reçues :
+
+- **carte du projet** : fichiers affichés sur fichiers trouvés, fichiers illisibles, fichiers dont Lean ne lit pas l'en-tête ;
+- **carte d'un fichier** : déclarations affichées sur déclarations trouvées, déclarations sans constante dans l'environnement de Lean (donc non analysées), et réponses du noyau (acceptées, refusées, indécises, sur le nombre de constantes). Hors environnement équivalent, aucune n'est comptée comme acceptée ;
+- **carte d'une déclaration** : constantes utilisées affichées sur trouvées, constantes dont l'absence de `sorry` n'a pas pu être établie.
+
+Un compte nul est masqué, sauf s'il est rapporté à un total (« 0 sur 4 » reste affiché).
+
+### 3.7 Cas particuliers de Lean 4 (seconde passe)
+
+Chaque cas a été lancé avec le vrai Lean 4.14.0 dans une copie temporaire de `phase0-demo` :
+
+| Cas                                         | Ce que montre la carte                                                                                             | Jugement                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `case left => exact hp`                     | Étapes `constructor`, `exact hp`, `exact hq` ; `case` est une structure, ses étapes internes portent les relations | Correct, déjà existant                                                             |
+| `repeat (first \| exact hp \| constructor)` | Une seule étape : Lean fusionne les états de chaque passage                                                        | **Défaut** : la carte ne le disait pas. Corrigé par la limite `iterations-merged`. |
+| `native_decide`                             | Avertissement « axiomes non standard » (`Lean.ofReduceBool`), noyau non confirmé                                   | Correct, déjà existant                                                             |
+| Preuve par terme                            | Aucune étape inventée, limite `term-proof`, noyau confirmé                                                         | Correct, déjà existant                                                             |
+| Nom inconnu, déclarations importées         | Déjà couverts par les tests existants                                                                              | —                                                                                  |
+
+Un premier essai de `repeat constructor` suivi de `all_goals exact hp` a donné une erreur. C'est le vrai comportement de Lean (`repeat` n'agit que sur le premier but) : la carte l'a correctement affiché en erreur.
+
 ## 4. Défauts non corrigés et justification
 
-| Exigence                                                                | État                          | Raison                                                                                                                                                                                                        |
-| ----------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Constantes de bibliothèques (Mathlib…) revérifiées par le noyau         | **Non fait, limite affichée** | Les revérifier revient à rejouer Mathlib entière, comme `lean4checker` : des heures de calcul et plusieurs Go de mémoire par analyse. La limite `kernel-libraries-trusted` le dit sur chaque carte concernée. |
-| Types inductifs importés du projet                                      | **Non fait, limite affichée** | Une copie renommée d'un type inductif demande de renommer tout le bloc (type, constructeurs, récurseurs). C'est compté et affiché (`kernel-imports-unchecked`).                                               |
-| 5.1 Relations réciproques des blocs `mutual`                            | Non fait                      | Pas commencé.                                                                                                                                                                                                 |
-| 5.2 Couverture des déclarations analysées                               | Non fait                      | Pas commencé.                                                                                                                                                                                                 |
-| 5.3 `native_decide`, `case`, `repeat`, preuves par terme, noms inconnus | Partiel, déjà existant        | Des tests existent déjà pour `native_decide`, les noms inconnus et les preuves par terme. Rien de nouveau.                                                                                                    |
-| 6. Benchmarks réalistes, cache, fichiers modifiés hors de l'application | Non fait                      | Pas commencé. Aucun chiffre n'est annoncé.                                                                                                                                                                    |
-| 7. Accessibilité de la minimap                                          | Non fait                      | Pas commencé.                                                                                                                                                                                                 |
-| 8. Windows et macOS                                                     | Non testé                     | Aucune machine Windows ou macOS disponible. Seul Linux (Debian 13) a été utilisé.                                                                                                                             |
-| 9. Finition visuelle, captures avant/après                              | Non fait                      | Pas commencé. Seul changement visuel : le fichier enregistré en vert, voir 5.                                                                                                                                 |
+| Exigence                                                                | État                                                   | Raison                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Constantes de bibliothèques (Mathlib…) revérifiées par le noyau         | **Non fait, limite affichée**                          | Les revérifier revient à rejouer Mathlib entière, comme `lean4checker` : des heures de calcul et plusieurs Go de mémoire par analyse. La limite `kernel-libraries-trusted` le dit sur chaque carte concernée. |
+| Types inductifs importés du projet                                      | **Non fait, limite affichée**                          | Une copie renommée d'un type inductif demande de renommer tout le bloc (type, constructeurs, récurseurs). C'est compté et affiché (`kernel-imports-unchecked`).                                               |
+| 5.1 Relations réciproques des blocs `mutual`                            | Fait (seconde passe), voir 3.5                         | Les membres d'un bloc `mutual` n'ont toujours pas de carte détaillée : le serveur Lean ne les liste pas dans le plan du fichier (`documentSymbol`).                                                           |
+| 5.2 Couverture des déclarations analysées                               | Fait pour les trois cartes, voir 3.6                   | Le nombre de déclarations Mathlib non analysées n'est pas compté : seules les bibliothèques réellement utilisées sont regroupées.                                                                             |
+| 5.3 `native_decide`, `case`, `repeat`, preuves par terme, noms inconnus | Vérifié avec le vrai Lean, un défaut corrigé, voir 3.7 | —                                                                                                                                                                                                             |
+| 6. Benchmarks réalistes, cache, fichiers modifiés hors de l'application | Non fait                                               | Pas commencé. Aucun chiffre n'est annoncé.                                                                                                                                                                    |
+| 7. Accessibilité de la minimap                                          | Non fait                                               | Pas commencé.                                                                                                                                                                                                 |
+| 8. Windows et macOS                                                     | Non testé                                              | Aucune machine Windows ou macOS disponible. Seul Linux (Debian 13) a été utilisé.                                                                                                                             |
+| 9. Finition visuelle, captures avant/après                              | Non fait                                               | Pas commencé. Seul changement visuel : le fichier enregistré en vert, voir 5.                                                                                                                                 |
 
 ## 5. Fichiers modifiés
 
@@ -93,6 +130,16 @@ Pas de changement d'architecture : même sonde, même processus, même SVG. Deux
 
 ## 7. Tests ajoutés
 
+Seconde passe :
+
+- `tests/unit/analysisEnvironment.test.ts` : 5 tests de plus (appels `mutual` lus dans le source, aucun doublon avec un usage dans le terme, résultats des sondes plus anciennes, comptes de couverture d'un fichier). Un test a été retiré avec la limite `kernel-project-modules-unknown` : elle s'affichait pour tout projet pas encore compilé, où il n'y a rien à revérifier.
+- `tests/frontend/mapCoverage.test.tsx` (2 tests) : comptes de la carte du projet et affichage dans l'inspecteur.
+- `tests/integration/validationFlow.integration.test.ts` :
+  - nouvelle suite « Special cases of Lean 4 » (4 tests : `case`, `repeat`, `native_decide`, preuve par terme) ;
+  - le test des constructeurs vérifie maintenant `ev → od` et `od → ev`.
+
+Première passe :
+
 - `tests/unit/analysisEnvironment.test.ts` (16 tests) :
   - environnement équivalent, différent ou inconnu ;
   - `debug.skipKernelTC` mis par le lakefile ;
@@ -112,6 +159,10 @@ Pas de changement d'architecture : même sonde, même processus, même SVG. Deux
 - `tests/frontend/unsavedChanges.test.tsx` : coche verte du fichier enregistré.
 
 ## 8. Tests exécutés et résultats
+
+Seconde passe : `npm run lint` OK, `npm run format:check` OK. `npx vitest run tests/unit tests/frontend tests/security` : 421 réussis sur 421. `npx vitest run tests/integration` : 7 fichiers, 63 réussis sur 63.
+
+Première passe :
 
 Commandes lancées le 25 décembre 2026 sur Debian 13, Lean 4.14.0 (projet `phase0-demo`) :
 
@@ -146,18 +197,19 @@ Seul Linux a été testé. Windows et macOS ne sont pas validés : aucune procé
 
 ## 13. État final de la Validation Flow Map
 
-| Exigence              | État       | Fichiers concernés                                                    | Correction réalisée                                                                                                                                               | Test                                  |
-| --------------------- | ---------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Fiabilité du noyau    | Partiel    | `dependencyProbe.ts`, `attachDependencies.ts`, `projectGraph.ts`      | Constantes importées du projet revérifiées ; « Non vérifié » si le contrôle peut avoir été désactivé et que le noyau n'a pas conclu ; refus sans position signalé | 16 unitaires, 5 intégration : réussis |
-| Dépendances importées | Partiel    | idem                                                                  | Projet : revérifiées. Bibliothèques : limite affichée                                                                                                             | idem                                  |
-| Environnement Lake    | Implémenté | `dependencyAnalysis.ts`, `bridgeService.ts`, `analysisEnvironment.ts` | Options `lake setup-file` appliquées, version et options comparées, acceptation retirée hors environnement équivalent                                             | réussis                               |
-| Déclarations mutual   | Absent     | —                                                                     | —                                                                                                                                                                 | —                                     |
-| Couverture Lean 4     | Inchangé   | —                                                                     | —                                                                                                                                                                 | tests existants réussis               |
-| Performances          | Absent     | —                                                                     | Seul `lake setup-file` a été mesuré                                                                                                                               | —                                     |
-| Accessibilité         | Absent     | —                                                                     | —                                                                                                                                                                 | —                                     |
-| Responsive design     | Absent     | —                                                                     | —                                                                                                                                                                 | —                                     |
-| Finition visuelle     | Absent     | —                                                                     | —                                                                                                                                                                 | —                                     |
+| Exigence              | État                                                   | Fichiers concernés                                                    | Correction réalisée                                                                                                                                               | Test                                                          |
+| --------------------- | ------------------------------------------------------ | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Fiabilité du noyau    | Partiel                                                | `dependencyProbe.ts`, `attachDependencies.ts`, `projectGraph.ts`      | Constantes importées du projet revérifiées ; « Non vérifié » si le contrôle peut avoir été désactivé et que le noyau n'a pas conclu ; refus sans position signalé | 16 unitaires, 5 intégration : réussis                         |
+| Dépendances importées | Partiel                                                | idem                                                                  | Projet : revérifiées. Bibliothèques : limite affichée                                                                                                             | idem                                                          |
+| Environnement Lake    | Implémenté                                             | `dependencyAnalysis.ts`, `bridgeService.ts`, `analysisEnvironment.ts` | Options `lake setup-file` appliquées, version et options comparées, acceptation retirée hors environnement équivalent                                             | réussis                                                       |
+| Déclarations mutual   | Implémenté (appels), partiel (pas de carte par membre) | `dependencyProbe.ts`, `dependencyAnalysis.ts`, `projectGraph.ts`      | Appels réciproques lus dans les arbres d'information, relation `called-in-source`                                                                                 | unitaires et intégration (4.14) réussis, sonde 4.37 à la main |
+| Complétude            | Implémenté                                             | `projectGraph.ts`, `attachDependencies.ts`, `FlowInspector.tsx`       | « Ce que couvre cette carte » sur les trois cartes                                                                                                                | unitaires et frontend réussis                                 |
+| Couverture Lean 4     | Vérifié, un défaut corrigé                             | `buildValidationFlow.ts`                                              | Limite `iterations-merged` pour `repeat` et `all_goals`                                                                                                           | 4 tests d'intégration réussis                                 |
+| Performances          | Absent                                                 | —                                                                     | Seul `lake setup-file` a été mesuré                                                                                                                               | —                                                             |
+| Accessibilité         | Absent                                                 | —                                                                     | —                                                                                                                                                                 | —                                                             |
+| Responsive design     | Absent                                                 | —                                                                     | —                                                                                                                                                                 | —                                                             |
+| Finition visuelle     | Absent                                                 | —                                                                     | —                                                                                                                                                                 | —                                                             |
 
 **Corrections scientifiques réellement obtenues.** Un théorème qui repose sur une déclaration importée du projet et ayant contourné le noyau n'est plus présenté comme validé. Une analyse menée avec d'autres options ou une autre version de Lean ne confirme plus rien.
 
-**À reporter.** P1 (`mutual`, couverture, cas Lean 4), performances et invalidation, minimap, plateformes, finition visuelle avec captures réelles avant/après.
+**À reporter.** Performances et invalidation (section 6), minimap et accessibilité (7), procédure Windows/macOS (8), finition visuelle avec captures réelles avant/après (9).

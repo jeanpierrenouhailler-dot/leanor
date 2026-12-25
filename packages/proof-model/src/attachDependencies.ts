@@ -95,9 +95,6 @@ export function analysisLimitations(
     if (scope.projectNotCheckedCount > 0 || scope.undecidedCount > 0) {
       out.push('kernel-imports-unchecked');
     }
-    if (!scope.projectBuild) {
-      out.push('kernel-project-modules-unknown');
-    }
   }
   return out;
 }
@@ -423,6 +420,18 @@ export function attachDependencies(
     ],
     edges: [...flow.edges.map(revise), ...edges],
     limitations: Array.from(limitations),
+    coverage: [
+      {
+        id: 'dependencies-shown',
+        count: observation.dependencies.length,
+        total: observation.dependencyCount,
+      },
+      {
+        id: 'dependencies-sorry-unknown',
+        count: observation.dependencies.filter((dependency) => dependency.usesSorry === null)
+          .length,
+      },
+    ],
     dependencies: {
       total: observation.dependencyCount,
       shown: observation.dependencies.length,

@@ -337,6 +337,30 @@ structure CommandErrors where
   parse : List Message
   /-- Errors raised while elaborating it. -/
   elaboration : List Message
+  /-- Constants the elaborator resolved in it, with the byte where they are written:
+  what Lean's server uses for "go to definition". -/
+  references : Array (Name × Nat) := #[]
+
+/-- Name of a member of a mutual block, inside the block. Recent versions map the
+local back to the full name; older ones give its short name. -/
+def auxName (lctx : LocalContext) (id : FVarId) : Option Name := firstOf%
+  (lctx.auxDeclToFullName.find? id)
+  ((lctx.find? id).bind fun d => if d.isAuxDecl then some d.userName else none)
+
+/-- Constants named in the source of a command. Inside a mutual block, a call to
+another member is elaborated as a local of the block, mapped back to its name. -/
+def referencesOf (trees : PersistentArray InfoTree) : Array (Name × Nat) :=
+  trees.foldl (init := #[]) fun acc tree => tree.foldInfo (init := acc) fun _ info acc =>
+    match info with
+    | .ofTermInfo ti =>
+      let name? := match ti.expr.consumeMData with
+        | .const n _ => some n
+        | .fvar id => auxName ti.lctx id
+        | _ => none
+      match name?, info.stx.getPos? with
+      | some n, some pos => acc.push (n, pos.byteIdx)
+      | _, _ => acc
+    | _ => acc
 
 structure Elaborated where
   /-- Environment of the imports alone. -/
@@ -401,7 +425,8 @@ partial def elaborateText (text : String) (opts : Options) : IO Elaborated := do
       let first := ctx.fileMap.toPosition start
       let own := (errorsOf parsed).filter fun m =>
         first.line < m.pos.line || (first.line == m.pos.line && first.column <= m.pos.column)
-      commands := commands.push ⟨start.byteIdx, stop.byteIdx, own, raised⟩
+      commands := commands.push ⟨start.byteIdx, stop.byteIdx, own, raised,
+        referencesOf frontend.commandState.infoState.trees⟩
   return { base, env := state.env, fileMap := ctx.fileMap, errorLines, commands }
 
 /-- Only recent versions mark the errors about unknown names. -/
@@ -543,6 +568,28 @@ def axiomsWithin (started : Nat) (n : Name) : CoreM (Option (Array Name)) := do
   if (← IO.monoMsNow) - started > axiomBudgetMs then return none
   return some (← collectAxioms n)
 
+def Position.le (a b : Position) : Bool := a.line < b.line || (a.line == b.line && a.column <= b.column)
+
+/-- Members of the same command (a mutual block) the source of a constant names,
+whereas its compiled term does not: the call goes through an auxiliary fixpoint. -/
+def sourceCalls (text : Elaborated) (ids : NameMap Nat) (n : Name) (r : DeclarationRanges)
+    (inTerms : Array Nat) : Array Nat := Id.run do
+  let start := (text.fileMap.ofPosition r.range.pos).byteIdx
+  let some command := text.commands.find? (fun c => c.start <= start && start < c.stop)
+    | return #[]
+  let mut out := #[]
+  for (m, byte) in command.references do
+    -- A short name (older versions) designates a member written in this command.
+    let resolved := if ids.contains m then some m else
+      ids.toList.find? (fun (c, _) => (toString c).endsWith ("." ++ toString m)) |>.map (·.1)
+    let some m := resolved | continue
+    if m == n then continue
+    let some i := ids.find? m | continue
+    if inTerms.contains i || out.contains i then continue
+    let pos := text.fileMap.toPosition ⟨byte⟩
+    if Position.le r.range.pos pos && Position.le pos r.range.endPos then out := out.push i
+  return out
+
 /-- Located constants of the file, with the constants of the project they use. -/
 def reportFile (files : ProjectFiles) (text : Elaborated) : CoreM (List (String × Json)) := do
   let env ← getEnv
@@ -566,6 +613,7 @@ def reportFile (files : ProjectFiles) (text : Elaborated) : CoreM (List (String 
   let mut kernelMs := 0
   for (n, info, r) in sorted do
     let mut lists := #[]
+    let mut termIds : Array Nat := #[]
     for term? in [some info.type, valueOf info] do
       let used ← match term? with | some e => usedBy n e | none => pure {}
       let mut localIds : Array Nat := #[]
@@ -584,6 +632,8 @@ def reportFile (files : ProjectFiles) (text : Elaborated) : CoreM (List (String 
             importedIds := importedIds.insert u imported.size
             imported := imported.push (u, module, file)
       lists := lists.push (Json.mkObj [("local", toJson localIds), ("imported", toJson otherIds)])
+      termIds := termIds ++ localIds
+    let calls := sourceCalls text ids n r termIds
     let axioms ← axiomsWithin started n
     if axioms.all (·.contains ${'``'}sorryAx) then anySorry := true
     let began ← IO.monoMsNow
@@ -593,7 +643,7 @@ def reportFile (files : ProjectFiles) (text : Elaborated) : CoreM (List (String 
       ("kind", toJson (kindOf env n)), ("range", position r.range),
       ("nameRange", position r.selectionRange), ("statement", lists[0]!), ("proof", lists[1]!),
       ("axioms", match axioms with | some a => toJson (a.map display) | none => Json.null),
-      ("kernel", verdictJson kernel)])
+      ("kernel", verdictJson kernel), ("sourceCalls", toJson calls)])
   let mut others := #[]
   for (n, module, file) in imported do
     -- What the file uses is free of "sorry" when the file is.

@@ -10,6 +10,7 @@ import type { KernelObservation } from './validationStages';
 import type { Diagnostic, DocumentDeclaration, DocumentPosition, DocumentRange } from './types';
 import {
   isSorryWarning,
+  type CoverageEntry,
   type DependencyEdge,
   type FlowElementBase,
   type FlowGraph,
@@ -86,6 +87,11 @@ export interface FileObservation {
     /** Null when it was not determined in time. */
     axioms: string[] | null;
     kernel: KernelObservation;
+    /**
+     * Other constants of the same command (a mutual block) that its source names
+     * but its compiled term does not: Lean's elaborator resolved them there.
+     */
+    sourceCalls?: number[];
   }>;
   /** Constants used from other files of the project. */
   imported: Array<{
@@ -240,6 +246,11 @@ export function buildProjectGraph(observation: ProjectObservation): ProjectGraph
   if (observation.files.length > files.length) {
     limitations.push('files-truncated');
   }
+  const coverage: CoverageEntry[] = [
+    { id: 'files-shown', count: files.length, total: observation.files.length },
+    { id: 'files-unreadable', count: observation.files.filter((f) => !f.readable).length },
+    { id: 'files-header-error', count: observation.files.filter((f) => f.headerError).length },
+  ];
   return {
     schemaVersion: 1,
     scope: 'project',
@@ -250,6 +261,7 @@ export function buildProjectGraph(observation: ProjectObservation): ProjectGraph
     edges,
     diagnostics: [],
     limitations,
+    coverage,
     targets,
     leanVersion: observation.leanVersion,
     capturedAt: observation.capturedAt,
@@ -486,7 +498,34 @@ export function buildFileGraph(input: FileGraphInput): ProjectGraph {
     targets[id] = { relativePath: file };
   }
 
+  // Calls between members of a mutual block, seen in the source only.
+  const calls = new Map<string, { from: string; to: string; names: Set<string> }>();
+  observation.constants.forEach((constant, index) => {
+    const from = owners[index];
+    for (const target of constant.sourceCalls ?? []) {
+      const to = owners[target] ?? null;
+      if (!from || to === null || to === from || links.has(`${from}>${to}`)) {
+        continue;
+      }
+      const entry = calls.get(`${from}>${to}`) ?? { from, to, names: new Set<string>() };
+      entry.names.add(observation.constants[target]?.name ?? '');
+      calls.set(`${from}>${to}`, entry);
+    }
+  });
+
   const statusOf = new Map(nodes.map((node) => [node.id, node]));
+  const callEdges = Array.from(calls.values()).map((item): DependencyEdge => ({
+    ...element(`edge:calls:${item.from}>${item.to}`, 'called-in-source', statusOf.get(item.to)!, {
+      direct: true,
+      rule: 'reference-in-source',
+      sources: ['leanEnvironment'],
+    }),
+    kind: 'dependency',
+    relation: 'called-in-source',
+    from: item.from,
+    to: item.to,
+    names: Array.from(item.names).sort((a, b) => a.localeCompare(b)),
+  }));
   const edges = Array.from(links.values()).map((item): DependencyEdge => {
     const relation = !item.inProof
       ? 'used-in-statement'
@@ -524,6 +563,18 @@ export function buildFileGraph(input: FileGraphInput): ProjectGraph {
     limitations.push('kernel-refused-unlocated');
   }
   limitations.push(...analysisLimitations(environment, observation.kernelScope));
+  const verdicts = (verdict: KernelObservation['verdict']) =>
+    observation.constants.filter((constant) => constant.kernel.verdict === verdict).length;
+  const coverage: CoverageEntry[] = [
+    { id: 'declarations-shown', count: shown.length, total: all.length },
+    {
+      id: 'declarations-without-constant',
+      count: shown.filter((item) => !owners.includes(item.id)).length,
+    },
+    { id: 'kernel-accepted', count: verdicts('accepted'), total: observation.constants.length },
+    { id: 'kernel-refused', count: verdicts('refused'), total: observation.constants.length },
+    { id: 'kernel-undecided', count: verdicts('unknown'), total: observation.constants.length },
+  ];
   return {
     schemaVersion: 1,
     scope: 'file',
@@ -531,7 +582,8 @@ export function buildFileGraph(input: FileGraphInput): ProjectGraph {
     documentVersion: input.documentVersion,
     freshness: 'current',
     nodes,
-    edges,
+    edges: [...edges, ...callEdges],
+    coverage,
     diagnostics,
     limitations,
     targets,

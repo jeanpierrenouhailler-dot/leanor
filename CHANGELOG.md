@@ -7,6 +7,11 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Ajouté
 
+- **Phase 5.1, priorités P1 (analyse Lean)** :
+  - Les appels réciproques d'un bloc `mutual` (`ev → od`, `od → ev`) apparaissent dans la carte du fichier, avec une relation distincte « appelle dans le source ». Ils sont lus dans les arbres d'information de l'élaborateur de Lean, car le terme compilé ne les montre plus.
+  - Chaque carte dit ce qu'elle couvre (« Ce que couvre cette carte ») : fichiers ou déclarations affichés sur trouvés, déclarations non analysées, réponses du noyau, dépendances au `sorry` indéterminé.
+  - Une tactique répétée (`repeat`, `all_goals`) est signalée comme une seule étape dont les passages sont fusionnés.
+
 - **Phase 5.1, priorités P0 (noyau et environnement Lake)** : un théorème qui repose sur une déclaration d'un autre fichier du projet compilée sans le noyau (`debug.skipKernelTC`) est désormais refusé, avec le message du noyau, au lieu d'être affiché « Validé ». Les théorèmes, définitions et axiomes importés du projet sont redonnés au noyau. La seconde vérification applique les options du lakefile (`lake setup-file`), compare sa version de Lean et ses options à celles de la session, et ne confirme plus rien hors d'un environnement équivalent. Les limites sont affichées : bibliothèques reprises de leurs fichiers compilés, types inductifs importés non revérifiés, constante refusée sans place dans le texte. Rapport : `docs/reports/VALIDATION_FLOW_MAP_PHASE_5_1.md` (phase non terminée).
 - **Fichier enregistré en vert** : dans « Fichiers du projet », le fichier ouvert s'affiche en vert avec une coche « enregistré sur le disque » quand l'éditeur contient ce qui est sur le disque, et en orange quand il ne l'est pas.
 

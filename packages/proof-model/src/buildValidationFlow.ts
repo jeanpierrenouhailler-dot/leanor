@@ -602,6 +602,10 @@ export function buildValidationFlow(input: ValidationFlowObservation): Validatio
   const visibleSteps = allSteps.filter(
     (step) => !step.folded && !(step.structural && !diagnosticsByStep.has(step)),
   );
+  if (allSteps.some((step) => step.folded)) {
+    // `repeat`, `all_goals`…: Lean merges the states of every run.
+    limitations.add('iterations-merged');
+  }
 
   const observedStatus: Pick<FlowElementBase, 'status' | 'statusReason'> =
     verdict.status === 'validated'

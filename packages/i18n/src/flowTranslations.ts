@@ -154,6 +154,7 @@ export interface FlowDictionary {
     'used-in-statement': string;
     'used-in-proof': string;
     'used-in-both': string;
+    'called-in-source': string;
     groups: string;
     imports: string;
   };
@@ -184,6 +185,7 @@ export interface FlowDictionary {
     'imports-grouped': string;
     'module-lookup': string;
     'constant-in-declaration': string;
+    'reference-in-source': string;
     'stage-from-server': string;
     'stage-from-analysis': string;
     'stage-from-kernel': string;
@@ -219,6 +221,20 @@ export interface FlowDictionary {
     'not-observable': string;
     'not-applicable': string;
   };
+  coverage: Record<
+    | 'files-shown'
+    | 'files-unreadable'
+    | 'files-header-error'
+    | 'declarations-shown'
+    | 'declarations-without-constant'
+    | 'kernel-accepted'
+    | 'kernel-refused'
+    | 'kernel-undecided'
+    | 'dependencies-shown'
+    | 'dependencies-sorry-unknown',
+    string
+  >;
+  coverageTitle: string;
   limitations: {
     'term-proof': string;
     'goals-unavailable': string;
@@ -226,6 +242,7 @@ export interface FlowDictionary {
     'unobserved-steps': string;
     'unobserved-goal-origin': string;
     'unobserved-closure': string;
+    'iterations-merged': string;
     'approximate-ranges': string;
     'dependencies-truncated': string;
     'sorry-origin-unknown': string;
@@ -717,6 +734,7 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       'used-in-statement': 'utilise dans l’énoncé',
       'used-in-proof': 'utilise dans la preuve',
       'used-in-both': 'utilise (énoncé et preuve)',
+      'called-in-source': 'appelle dans le source (bloc mutual)',
       groups: 'contient',
       imports: 'importe',
     },
@@ -761,6 +779,8 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
         'Lean a lu cet import, mais aucun fichier ne correspond dans ses chemins de recherche.',
       'constant-in-declaration':
         'Des constantes de la première déclaration utilisent des constantes de la seconde. Chacune est rattachée à une déclaration par la position que Lean lui donne.',
+      'reference-in-source':
+        'Dans un bloc « mutual », le source de la première déclaration appelle la seconde : l’élaborateur de Lean a résolu ce nom à cet endroit. Le terme compilé passe par un point fixe auxiliaire et ne le montre pas.',
       'stage-from-server': 'Déduit de l’avancement du fichier et des diagnostics du serveur Lean.',
       'stage-from-analysis':
         'Déduit d’une seconde lecture du fichier, commande par commande : Lean y sépare les erreurs de syntaxe des autres.',
@@ -798,6 +818,22 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       'not-observable': 'non observable',
       'not-applicable': 'non applicable',
     },
+    coverageTitle: 'Ce que couvre cette carte',
+    coverage: {
+      'files-shown': '{count} fichier(s) affiché(s) sur {total} trouvés dans le projet',
+      'files-unreadable': '{count} fichier(s) illisible(s)',
+      'files-header-error': '{count} fichier(s) dont Lean ne lit pas l’en-tête',
+      'declarations-shown': '{count} déclaration(s) affichée(s) sur {total}',
+      'declarations-without-constant':
+        '{count} déclaration(s) sans constante dans l’environnement de Lean (non analysées)',
+      'kernel-accepted':
+        '{count} constante(s) sur {total} acceptée(s) par la seconde vérification du noyau',
+      'kernel-refused': '{count} constante(s) sur {total} refusée(s) par le noyau',
+      'kernel-undecided': '{count} constante(s) sur {total} sans réponse du noyau (indécises)',
+      'dependencies-shown': '{count} constante(s) utilisée(s) affichée(s) sur {total}',
+      'dependencies-sorry-unknown':
+        '{count} constante(s) dont l’absence de « sorry » n’a pas pu être établie',
+    },
     limitations: {
       'term-proof': 'Preuve par terme : aucune étape intermédiaire n’est fournie.',
       'goals-unavailable':
@@ -808,6 +844,8 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       'unobserved-goal-origin':
         'L’origine de certains buts n’est pas observable (par exemple après « case … => », qui renomme le but).',
       'unobserved-closure': 'La résolution de certains buts n’est pas observable.',
+      'iterations-merged':
+        'Une tactique répétée (repeat, all_goals…) est montrée comme une seule étape : Lean fusionne les états de chaque passage, qui ne peuvent pas être distingués.',
       'approximate-ranges':
         'Lean ne donne pas les bornes exactes de certaines tactiques non documentées.',
       'dependencies-truncated':
@@ -823,7 +861,7 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       'declarations-truncated':
         'Fichier très long : seules les 400 premières déclarations sont affichées.',
       'declarations-outside-outline':
-        'Le serveur Lean ne liste pas les déclarations d’un bloc « mutual » : elles n’ont pas de carte détaillée, et leurs appels réciproques n’apparaissent pas.',
+        'Le serveur Lean ne liste pas les déclarations d’un bloc « mutual » : elles n’ont pas de carte détaillée. Leurs appels réciproques apparaissent ici, lus dans le source par l’élaborateur de Lean.',
       'kernel-undecided':
         'Pour certaines déclarations, la seconde vérification par le noyau n’a pas pu conclure.',
       'environment-not-equivalent':
@@ -1372,6 +1410,7 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       'used-in-statement': 'uses in the statement',
       'used-in-proof': 'uses in the proof',
       'used-in-both': 'uses (statement and proof)',
+      'called-in-source': 'calls in the source (mutual block)',
       groups: 'contains',
       imports: 'imports',
     },
@@ -1414,6 +1453,8 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       'module-lookup': 'Lean read this import, but no file matches it in its search paths.',
       'constant-in-declaration':
         'Constants of the first declaration use constants of the second. Each one is matched to a declaration by the position Lean gives it.',
+      'reference-in-source':
+        'In a “mutual” block, the source of the first declaration calls the second: Lean’s elaborator resolved this name there. The compiled term goes through an auxiliary fixpoint and does not show it.',
       'stage-from-server': 'Deduced from the file progress and diagnostics of the Lean server.',
       'stage-from-analysis':
         'Deduced from a second reading of the file, command by command: Lean then keeps syntax errors apart from the others.',
@@ -1451,6 +1492,22 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       'not-observable': 'not observable',
       'not-applicable': 'not applicable',
     },
+    coverageTitle: 'What this map covers',
+    coverage: {
+      'files-shown': '{count} file(s) shown out of {total} found in the project',
+      'files-unreadable': '{count} unreadable file(s)',
+      'files-header-error': '{count} file(s) whose header Lean cannot read',
+      'declarations-shown': '{count} declaration(s) shown out of {total}',
+      'declarations-without-constant':
+        '{count} declaration(s) with no constant in Lean’s environment (not analysed)',
+      'kernel-accepted': '{count} constant(s) out of {total} accepted by the second kernel check',
+      'kernel-refused': '{count} constant(s) out of {total} refused by the kernel',
+      'kernel-undecided':
+        '{count} constant(s) out of {total} without an answer from the kernel (undecided)',
+      'dependencies-shown': '{count} used constant(s) shown out of {total}',
+      'dependencies-sorry-unknown':
+        '{count} constant(s) for which the absence of “sorry” could not be established',
+    },
     limitations: {
       'term-proof': 'Term proof: no intermediate step is provided.',
       'goals-unavailable':
@@ -1460,6 +1517,8 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       'unobserved-goal-origin':
         'The origin of some goals is not observable (for example after “case … =>”, which renames the goal).',
       'unobserved-closure': 'The solution of some goals is not observable.',
+      'iterations-merged':
+        'A repeated tactic (repeat, all_goals…) is shown as one step: Lean merges the states of every run, which cannot be told apart.',
       'approximate-ranges': 'Lean does not give the exact range of some undocumented tactics.',
       'dependencies-truncated': 'Very many dependencies: only the first 500 are shown.',
       'sorry-origin-unknown':
@@ -1472,7 +1531,7 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
         'Lean does not keep some declarations, such as “example”: they appear without links.',
       'declarations-truncated': 'Very long file: only the first 400 declarations are shown.',
       'declarations-outside-outline':
-        'The Lean server does not list the declarations of a “mutual” block: they have no detailed map, and their mutual calls do not appear.',
+        'The Lean server does not list the declarations of a “mutual” block: they have no detailed map. Their mutual calls appear here, read in the source by Lean’s elaborator.',
       'kernel-undecided':
         'For some declarations, the second check by the kernel could not conclude.',
       'environment-not-equivalent':

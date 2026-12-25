@@ -246,9 +246,6 @@ describe('verdicts that rest on the second run', () => {
     expect(analysed(observe({ kernelScope: partial })).limitations).toContain(
       'kernel-imports-unchecked',
     );
-    expect(
-      analysed(observe({ kernelScope: { ...scope, projectBuild: false } })).limitations,
-    ).toContain('kernel-project-modules-unknown');
   });
 });
 
@@ -299,6 +296,19 @@ describe('file map from the second run', () => {
     expect(node(graph())).toMatchObject({ status: 'validated' });
   });
 
+  it('counts the declarations shown and the answers of the kernel', () => {
+    expect(graph().coverage).toEqual([
+      { id: 'declarations-shown', count: 1, total: 1 },
+      { id: 'declarations-without-constant', count: 0 },
+      { id: 'kernel-accepted', count: 1, total: 1 },
+      { id: 'kernel-refused', count: 0, total: 1 },
+      { id: 'kernel-undecided', count: 0, total: 1 },
+    ]);
+    // Outside the session's environment, nothing counts as accepted.
+    const other = graph({ environment: environment({ probeLeanVersion: '4.15.0' }) });
+    expect(other.coverage).toContainEqual({ id: 'kernel-undecided', count: 1, total: 1 });
+  });
+
   it('withdraws the kernel’s acceptance outside the session’s environment', () => {
     expect(graph().limitations).not.toContain('kernel-undecided');
     const other = graph({ environment: environment({ probeLeanVersion: '4.15.0' }) });
@@ -318,5 +328,61 @@ describe('file map from the second run', () => {
     expect(
       node(graph({ constants: undecided }, 'set_option debug.skipKernelTC true in\n' + TEXT)),
     ).toMatchObject({ status: 'unverified', statusReason: 'kernel-bypass-undecided' });
+  });
+});
+
+describe('calls between the members of a mutual block', () => {
+  const at = (line: number) => ({
+    start: { line, character: 0 },
+    end: { line: line + 2, character: 10 },
+  });
+  const member = (name: string, line: number, sourceCalls: number[], proof: number[] = []) => ({
+    name,
+    kind: 'def' as const,
+    position: { line, character: 4 },
+    range: at(line),
+    statement: { local: [], imported: [] },
+    proof: { local: proof, imported: [] },
+    axioms: [],
+    kernel: { verdict: 'accepted' as const },
+    sourceCalls,
+  });
+  const graphOf = (constants: FileObservation['constants']) =>
+    buildFileGraph({
+      relativePath: 'M.lean',
+      documentVersion: 1,
+      documentText: 'mutual\n'.repeat(12),
+      declarations: [],
+      diagnostics: [],
+      observation: {
+        leanVersion: '4.14.0',
+        capturedAt: '2026-01-01T00:00:00.000Z',
+        constants,
+        imported: [],
+      },
+    });
+
+  it('draws the calls Lean resolved in the source, apart from uses in the terms', () => {
+    const graph = graphOf([member('ev', 1, [1]), member('od', 4, [0]), member('z', 8, [], [0])]);
+    const relations = graph.edges.map((edge) =>
+      edge.kind === 'dependency' ? `${edge.from}>${edge.to}:${edge.relation}` : '',
+    );
+    expect(relations.sort()).toEqual([
+      'constant:ev>constant:od:called-in-source',
+      'constant:od>constant:ev:called-in-source',
+      'constant:z>constant:ev:used-in-proof',
+    ]);
+  });
+
+  it('adds no call where the term already shows the use, nor from older probes', () => {
+    const shown = graphOf([member('ev', 1, [1], [1]), member('od', 4, [])]);
+    expect(shown.edges.map((edge) => edge.kind === 'dependency' && edge.relation)).toEqual([
+      'used-in-proof',
+    ]);
+    const older = graphOf([
+      { ...member('ev', 1, []), sourceCalls: undefined },
+      member('od', 4, []),
+    ]);
+    expect(older.edges).toEqual([]);
   });
 });

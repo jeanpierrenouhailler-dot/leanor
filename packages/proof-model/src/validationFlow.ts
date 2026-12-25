@@ -58,6 +58,7 @@ export type FlowRule =
   | 'imports-grouped'
   | 'module-lookup'
   | 'constant-in-declaration'
+  | 'reference-in-source'
   | 'stage-from-server'
   | 'stage-from-analysis'
   | 'stage-from-kernel'
@@ -359,7 +360,12 @@ export interface ProofEdge extends FlowEdgeBase {
   relation: ProofEdgeRelation;
 }
 export type DependencyEdgeRelation =
-  'used-in-statement' | 'used-in-proof' | 'used-in-both' | 'groups';
+  | 'used-in-statement'
+  | 'used-in-proof'
+  | 'used-in-both'
+  /** Named in the source of a mutual member, not in its compiled term. */
+  | 'called-in-source'
+  | 'groups';
 export interface DependencyEdge extends FlowEdgeBase {
   kind: 'dependency';
   relation: DependencyEdgeRelation;
@@ -381,6 +387,7 @@ export type FlowLimitation =
   | 'unobserved-steps'
   | 'unobserved-goal-origin'
   | 'unobserved-closure'
+  | 'iterations-merged'
   | 'approximate-ranges'
   | 'dependencies-truncated'
   | 'sorry-origin-unknown'
@@ -399,6 +406,30 @@ export type FlowLimitation =
   | 'kernel-project-modules-unknown'
   | 'kernel-refused-unlocated';
 
+/** What a map counts, so that the reader knows what it does and does not show. */
+export type CoverageItem =
+  /** Files of the project shown, out of those found. */
+  | 'files-shown'
+  | 'files-unreadable'
+  | 'files-header-error'
+  /** Declarations of the file shown, out of those Lean or its outline reported. */
+  | 'declarations-shown'
+  | 'declarations-without-constant'
+  /** Declarations whose kernel check: accepted, refused, undecided. */
+  | 'kernel-accepted'
+  | 'kernel-refused'
+  | 'kernel-undecided'
+  /** Constants used by the declaration shown, out of those found. */
+  | 'dependencies-shown'
+  | 'dependencies-sorry-unknown';
+
+export interface CoverageEntry {
+  id: CoverageItem;
+  count: number;
+  /** For "count out of total". */
+  total?: number;
+}
+
 /** What every map has in common, whatever its scope. */
 export interface FlowGraph {
   freshness: 'current' | 'stale';
@@ -406,6 +437,8 @@ export interface FlowGraph {
   edges: FlowEdge[];
   diagnostics: Diagnostic[];
   limitations: FlowLimitation[];
+  /** What the map counts; absent until something was analysed. */
+  coverage?: CoverageEntry[];
   /** Only on the map of one declaration. */
   stages?: FlowStage[];
 }
