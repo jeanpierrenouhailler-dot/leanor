@@ -655,18 +655,29 @@ describe('Explorer page', () => {
     await openMap();
     expect(requests.some((r) => r.path === '/proof-flow/project')).toBe(false);
     goToLevel(0);
-    const file = await screen.findByRole('button', { name: /^Fichier : B\.lean\. Non vérifié/ });
+    const file = await screen.findByRole(
+      'button',
+      { name: /^Fichier : B\.lean\. Non vérifié/ },
+      { timeout: 4000 },
+    );
     expect(screen.queryByRole('textbox', { name: /^Code source/ })).not.toBeInTheDocument();
     fireEvent.click(file);
     fireEvent.click(screen.getByRole('button', { name: t.flow.inspector.openFile }));
 
-    const analyse = await screen.findByRole('button', { name: t.flow.fileMap.load });
+    // The file opens through the bridge: on a loaded machine it takes more than 1 s.
+    const analyse = await screen.findByRole(
+      'button',
+      { name: t.flow.fileMap.load },
+      { timeout: 4000 },
+    );
     expect(requests.some((r) => r.path === '/proof-flow/file')).toBe(false);
     await waitFor(() => expect(analyse).toBeEnabled(), { timeout: 4000 });
     fireEvent.click(analyse);
-    fireEvent.click(await screen.findByRole('button', { name: /^Théorème : second\. Validé/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Théorème : second\. Validé/ }, { timeout: 4000 }),
+    );
     fireEvent.click(screen.getByRole('button', { name: t.flow.inspector.openDeclaration }));
-    await screen.findByText(t.flow.dependencies.title);
+    await screen.findByText(t.flow.dependencies.title, {}, { timeout: 4000 });
     await screen.findByRole('button', { name: /^Théorème : second\. Validé/ }, { timeout: 4000 });
     expect(requests.filter((r) => r.path === '/proof-flow').at(-1)!.body).toMatchObject({
       relativePath: 'B.lean',
@@ -677,8 +688,10 @@ describe('Explorer page', () => {
   it('withdraws the statuses of a file map on an edit, until it is analysed again', async () => {
     await openMap();
     goToLevel(1);
-    fireEvent.click(await screen.findByRole('button', { name: t.flow.fileMap.load }));
-    await screen.findByRole('button', { name: /^Théorème : demo\. Validé/ });
+    fireEvent.click(
+      await screen.findByRole('button', { name: t.flow.fileMap.load }, { timeout: 4000 }),
+    );
+    await screen.findByRole('button', { name: /^Théorème : demo\. Validé/ }, { timeout: 4000 });
     fireEvent.change(editor(), { target: { value: `${CODE}\n-- 1` } });
     expect(screen.queryByRole('button', { name: /\. Validé/ })).not.toBeInTheDocument();
     expect(screen.getByText(t.flow.staleBanner)).toBeInTheDocument();

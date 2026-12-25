@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Square,
   Trash2,
+  X,
   XCircle,
 } from 'lucide-react';
 import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
@@ -103,6 +104,11 @@ export interface WorkbenchViewProps {
   onRenameProject: (newName: string) => void;
   onDeleteProject: () => void;
   onSaveDocument: () => void;
+  /** The editor text differs from the file on disk (defaults to `activeDocument.isDirty`). */
+  hasUnsavedChanges?: boolean;
+  /** A theorem was just added to the editor by the library: tell that it is not saved. */
+  importNotice?: { name: string; file: string } | null;
+  onDismissImportNotice?: () => void;
   onOpenDemoProject: () => void;
   onInspectExternalProject: (projectPath: string) => void;
   onRequestTrustApproval: () => void;
@@ -159,6 +165,9 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   onRenameProject,
   onDeleteProject,
   onSaveDocument,
+  hasUnsavedChanges,
+  importNotice,
+  onDismissImportNotice,
   onOpenDemoProject,
   onInspectExternalProject,
   onRequestTrustApproval,
@@ -229,8 +238,17 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
     );
   }, [availableProjects, project, projectSearch]);
 
-  const canSaveDocument = Boolean(
-    project && !project.isIsolatedDemo && activeDocument && activeDocument.isDirty,
+  const unsaved = Boolean(activeDocument && (hasUnsavedChanges ?? activeDocument.isDirty));
+  const canSaveDocument = Boolean(project && !project.isIsolatedDemo && unsaved);
+  const unsavedBadge = (
+    <span
+      role="status"
+      title={t.unsaved.badgeTip}
+      className="inline-flex items-center gap-1 rounded-full border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200"
+    >
+      <span className="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+      {t.unsaved.badge}
+    </span>
   );
 
   const staticExplanation = useMemo(() => {
@@ -481,6 +499,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                         }
                       />
                     </span>
+                    {canSaveDocument ? unsavedBadge : null}
                     {project.isIsolatedDemo ? null : (
                       <>
                         <span className="inline-flex items-center gap-1">
@@ -549,6 +568,14 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                                 />
                               )}
                               <span className="truncate font-mono">{file.relativePath}</span>
+                              {isSelected && unsaved ? (
+                                <span
+                                  className="shrink-0 w-2 h-2 rounded-full bg-amber-500"
+                                  role="img"
+                                  aria-label={t.unsaved.fileMark}
+                                  title={t.unsaved.fileMark}
+                                />
+                              ) : null}
                               {!isLeanFile ? (
                                 <span className="shrink-0 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                   {t.project.configBadge}
@@ -711,6 +738,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                     </Button>
                     <InfoTip text={t.tooltips.edSync} side="bottom" />
                   </span>
+                  {unsaved && !project?.isIsolatedDemo ? unsavedBadge : null}
                   {verification && !isConfigDocument ? (
                     <VerificationBadge
                       verification={verification}
@@ -729,6 +757,35 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           />
 
           <div className="p-4 flex-1 flex flex-col space-y-3">
+            {importNotice && activeDocument?.relativePath === importNotice.file && unsaved ? (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-100 leading-relaxed"
+              >
+                <Save className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                <span className="flex-1">
+                  {t.unsaved.importNotice
+                    .replace('{name}', importNotice.name)
+                    .replace('{file}', importNotice.file)}
+                </span>
+                {canSaveDocument ? (
+                  <Button variant="secondary" size="sm" onClick={() => onSaveDocument()}>
+                    <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.actions.saveDocument}</span>
+                  </Button>
+                ) : null}
+                {onDismissImportNotice ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={onDismissImportNotice}
+                    aria-label={t.unsaved.dismiss}
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
             {activeDocument && isConfigFilePath(activeDocument.relativePath) ? (
               <StaticExampleNotice
                 title={t.tooltips.fileConfigNoticeTitle}
@@ -796,7 +853,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                   </span>
                   <span className="inline-flex items-center gap-1">
                     {t.editor.versionLabel} {activeDocument.version} ·{' '}
-                    {activeDocument.isDirty ? t.editor.unsavedChanges : t.editor.synced}
+                    {unsaved ? t.editor.unsavedChanges : t.editor.synced}
                     <InfoTip text={t.tooltips.edVersion} />
                   </span>
                 </div>

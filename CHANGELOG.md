@@ -7,6 +7,8 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Ajouté
 
+- **Modifications non enregistrées signalées et protégées** (Espace de travail) : une pastille « Non enregistré » près du bouton « Enregistrer » et dans l'éditeur, un point orange sur le fichier dans la liste, et « Non enregistré » / « Enregistré » sous l'éditeur (au lieu de « Modifié localement » / « Synchronisé LSP »). Après un rapatriement depuis la Bibliothèque, un message dit que le théorème a été ajouté au fichier mais pas enregistré, avec un bouton « Enregistrer ». Avant d'ouvrir un autre fichier ou projet, de fermer, renommer ou recharger le projet, ou de fermer la fenêtre de l'application de bureau, l'application demande « Enregistrer et continuer », « Continuer sans enregistrer » ou « Annuler » ; dans un navigateur, quitter la page demande confirmation.
+
 - **Index alphabétique des théorèmes** (Bibliothèque) : les 192 589 théorèmes et lemmes de Mathlib présents sur l'ordinateur, rangés par lettre puis par sujet. Seul l'alphabet est affiché au départ ; une lettre ouvre ses sujets (filtrables), un sujet ses théorèmes, 50 à la fois. Le sujet est l'espace de noms qui contient directement le théorème (`Nat.Prime.two_le` → P › Prime, avec `Int.Prime`, `PNat.Prime`…). Chaque théorème peut être lu dans sa source ou rapatrié dans l'éditeur, et un sujet peut être envoyé à la recherche plein texte. Nouvelle étape dans l'aide de l'écran. Nouvelles routes `POST /api/bridge/mathlib/alphabet`, `…/alphabet/letter` et `…/alphabet/topic`.
 
 - **Exemples Mathlib prêts à l'emploi** : le projet `mathlib-demo` contient désormais `MathlibDemo/Catalogue.lean`, qui rassemble les 18 théorèmes de la Bibliothèque. Pour chacun : le `#check` de l'énoncé Mathlib et un théorème nommé `exemple_…` qui l'utilise (visible dans les déclarations, la chronologie et l'Explorateur). Le fichier est écrit à la préparation de Mathlib, ou une seule fois pour un projet déjà prêt s'il manque ; un fichier existant n'est jamais écrasé. La page Bibliothèque propose un bouton « Ouvrir les exemples ». Les 18 théorèmes ont été vérifiés par Lean 4.37.0-rc2 avec Mathlib, sans erreur ni avertissement.
@@ -24,6 +26,8 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Modifié
 
+- **Taille des fichiers** : après « Enregistrer », la taille affichée dans « Fichiers du projet » est celle du fichier enregistré (elle restait l'ancienne).
+- **Tests de l'Explorateur** : les attentes de deux tests qui échouaient parfois sur une machine chargée passent de 1 à 4 s.
 - **Bibliothèque** : la ligne de résultat (nom, nature, fichier, énoncé, source, rapatriement) est partagée par la recherche et l'index alphabétique ; l'aide de l'écran passe à 6 étapes.
 - **Barre de navigation** : avec un septième menu, la barre complète s'affiche à partir de 1280 px de large ; en dessous, la rangée défilante prend le relais (elle débordait de la fenêtre à 1024 px).
 - **Glossaire** : la définition de Lean 4 nomme ses auteurs (Leonardo de Moura, la Lean FRO et la communauté).

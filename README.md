@@ -120,6 +120,12 @@ Le menu **Guides** explique comment préparer un cas complexe avant que Lean pui
 
 - 📋 Liste filtrable de tous les projets de `LEAN_WORKSPACE_ROOT`.
 - 💾 Enregistrement du fichier courant (projets utilisateur approuvés), renommage et suppression avec confirmation.
+- 🟠 **« Non enregistré »** : tant que le texte de l'éditeur diffère du fichier sur le disque, une pastille l'indique près de « Enregistrer » et dans l'éditeur, un point orange marque le fichier dans la liste, et la ligne sous l'éditeur dit « Non enregistré » ou « Enregistré ». Après « Enregistrer », la taille du fichier se met à jour dans la liste.
+- ❓ **Rien ne se perd sans prévenir** : ouvrir un autre fichier ou un autre projet, fermer ou renommer le projet, recharger le fichier, ou fermer la fenêtre de l'application demande d'abord « Enregistrer et continuer », « Continuer sans enregistrer » ou « Annuler ».
+
+> [!IMPORTANT]
+> 💾 **Synchroniser n'est pas enregistrer.** « Rapatrier dans l'éditeur » ajoute le théorème au texte de l'éditeur, et « Synchroniser avec Lean » le fait vérifier par Lean : aucun des deux n'écrit sur le disque. Seul **« Enregistrer »** écrit le fichier ; un message le rappelle après chaque rapatriement.
+
 - 🔒 **Ouverture non destructive** : le projet de démonstration est protégé (`trusted-demo`) ; les projets externes s'ouvrent en lecture seule, et une approbation explicite est demandée avant toute session ou écriture.
 
 ### 🖥️ Application de bureau
@@ -410,6 +416,7 @@ npm run tutorial:check    # exemples du tutoriel « Fondamentaux », compilés p
 | 📚 Bibliothèque : « Mathlib non installé » en web | Lancez `npm run dev` avec `LEAN_WORKSPACE_ROOT` sur le dossier qui contient `mathlib-demo`              |
 | 🔤 Index ou recherche : « sources introuvables »  | Préparez Mathlib dans la Bibliothèque : l'index lit `mathlib-demo/.lake/packages/mathlib/Mathlib/`      |
 | ⏳ Recherche par forme : « Lean cherche… » long   | Normal la première fois dans une session (plusieurs minutes) ; les suivantes prennent quelques secondes |
+| 💾 Théorème vérifié mais pas sur le disque        | Cliquez sur **Enregistrer** : rapatrier et synchroniser n'écrivent rien dans le fichier                 |
 | 🎓 Fondamentaux : « version différente »          | La session utilise une autre version de Lean que les exemples ; lancez `npm run tutorial:check`         |
 | 🖥️ Bureau : échec de chargement `libstdc++.so.6`  | Lancez le binaire avec `env -u LD_LIBRARY_PATH -u LD_PRELOAD` (environnement pollué par le bureau hôte) |
 

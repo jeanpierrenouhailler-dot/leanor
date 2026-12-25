@@ -121,6 +121,22 @@ export interface TranslationDictionary {
     synced: string;
     noFileSelected: string;
   };
+  unsaved: {
+    badge: string;
+    badgeTip: string;
+    savedLabel: string;
+    fileMark: string;
+    importNotice: string;
+    dismiss: string;
+    modalTitle: string;
+    modalBody: string;
+    modalBodyClosing: string;
+    modalReadOnly: string;
+    save: string;
+    discard: string;
+    saveAndClose: string;
+    discardAndClose: string;
+  };
   proof: {
     authorityBannerLean: string;
     authorityBannerStatic: string;
@@ -621,9 +637,30 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Ce code est celui du fichier sur disque. Sans session Lean active, aucune compilation ni preuve formelle n’est exécutée.',
       cursorLabel: 'Curseur',
       versionLabel: 'Version',
-      unsavedChanges: 'Modifié localement',
-      synced: 'Synchronisé LSP',
+      unsavedChanges: 'Non enregistré',
+      synced: 'Enregistré',
       noFileSelected: 'Sélectionnez un fichier Lean dans le panneau de gauche.',
+    },
+    unsaved: {
+      badge: 'Non enregistré',
+      badgeTip:
+        'Le texte de l’éditeur diffère du fichier sur le disque. « Synchroniser avec Lean » le fait vérifier sans l’enregistrer ; « Enregistrer » l’écrit dans le fichier.',
+      savedLabel: 'Enregistré',
+      fileMark: 'modifié, non enregistré',
+      importNotice:
+        '« {name} » a été ajouté à la fin de {file}. Lean le vérifie, mais le fichier n’est pas encore enregistré : cliquez sur « Enregistrer » pour le garder.',
+      dismiss: 'Fermer ce message',
+      modalTitle: 'Modifications non enregistrées',
+      modalBody:
+        'Le fichier {file} a été modifié dans l’éditeur et n’est pas enregistré. Si vous continuez sans enregistrer, ces modifications seront perdues.',
+      modalBodyClosing:
+        'Le fichier {file} a été modifié dans l’éditeur et n’est pas enregistré. Si vous fermez sans enregistrer, ces modifications seront perdues.',
+      modalReadOnly:
+        'Le projet de démonstration est en lecture seule : ses fichiers ne peuvent pas être enregistrés.',
+      save: 'Enregistrer et continuer',
+      discard: 'Continuer sans enregistrer',
+      saveAndClose: 'Enregistrer et fermer',
+      discardAndClose: 'Fermer sans enregistrer',
     },
     proof: {
       authorityBannerLean: 'Source formelle : réponse directe du serveur Lean 4',
@@ -1348,7 +1385,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       wbProjectSearch:
         "Recherche et ouvre un projet de l'espace de travail. Le projet isolé de démonstration reste toujours disponible.",
       wbProjectSave:
-        "Écrit le contenu de l'éditeur dans le fichier du projet sur le disque (projet utilisateur approuvé uniquement ; le projet de démonstration reste non destructif).",
+        "Écrit le contenu de l'éditeur dans le fichier du projet sur le disque (projet utilisateur approuvé uniquement ; le projet de démonstration reste non destructif). Rapatrier un théorème ou synchroniser avec Lean n'enregistre rien : seul ce bouton écrit le fichier.",
       wbProjectRename:
         "Renomme le dossier du projet dans l'espace de travail. Fermez d'abord la session Lean et l'approbation sera à refaire (chemin nouveau).",
       wbProjectDelete:
@@ -1393,7 +1430,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         "Statut de vérification du document : vert = vérifié par Lean 4, rouge = erreurs. Cliquez pour ouvrir le détail en bas de l'écran.",
       edCursor:
         "Position du curseur (ligne:colonne). L'état de preuve est interrogé à cette position.",
-      edVersion: 'Version du document côté LSP et état de synchronisation avec le serveur Lean.',
+      edVersion:
+        'Version du document côté LSP, et « Enregistré » ou « Non enregistré » selon que le texte de l’éditeur est celui du fichier sur le disque.',
       edStaticNotice:
         "Aucune session Lean active : l'affichage est un exemple statique explicite, rien n'est présenté comme vérifié.",
       psPanel:
@@ -1580,9 +1618,29 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'This code is the file on disk. Without an active Lean session, no formal compilation or proof checking is performed.',
       cursorLabel: 'Cursor',
       versionLabel: 'Version',
-      unsavedChanges: 'Modified locally',
-      synced: 'LSP synced',
+      unsavedChanges: 'Not saved',
+      synced: 'Saved',
       noFileSelected: 'Select a Lean file from the project panel.',
+    },
+    unsaved: {
+      badge: 'Not saved',
+      badgeTip:
+        'The editor text differs from the file on disk. “Sync with Lean” has it checked without saving it; “Save” writes it to the file.',
+      savedLabel: 'Saved',
+      fileMark: 'changed, not saved',
+      importNotice:
+        '“{name}” was added at the end of {file}. Lean checks it, but the file is not saved yet: click “Save” to keep it.',
+      dismiss: 'Close this message',
+      modalTitle: 'Unsaved changes',
+      modalBody:
+        'The file {file} was changed in the editor and is not saved. If you go on without saving, these changes will be lost.',
+      modalBodyClosing:
+        'The file {file} was changed in the editor and is not saved. If you close without saving, these changes will be lost.',
+      modalReadOnly: 'The demonstration project is read-only: its files cannot be saved.',
+      save: 'Save and continue',
+      discard: 'Continue without saving',
+      saveAndClose: 'Save and close',
+      discardAndClose: 'Close without saving',
     },
     proof: {
       authorityBannerLean: 'Formal source: direct response from Lean 4 server',
@@ -2301,7 +2359,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       wbProjectSearch:
         'Search and open a project from the workspace. The isolated demo project is always available.',
       wbProjectSave:
-        'Writes the editor content to the project file on disk (approved user projects only; the demo project stays non-destructive).',
+        'Writes the editor content to the project file on disk (approved user projects only; the demo project stays non-destructive). Importing a theorem or syncing with Lean saves nothing: only this button writes the file.',
       wbProjectRename:
         'Renames the project folder inside the workspace. Close the Lean session first; trust must be approved again for the new path.',
       wbProjectDelete:
@@ -2344,7 +2402,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Document verification status: green = verified by Lean 4, red = errors. Click to open the details at the bottom of the screen.',
       edCursor: 'Cursor position (line:column). The proof state is queried at this position.',
       edVersion:
-        'Document version on the LSP side and synchronization status with the Lean server.',
+        'Document version on the LSP side, and “Saved” or “Not saved” depending on whether the editor text is the file on disk.',
       edStaticNotice:
         'No active Lean session: the display is an explicit static example, nothing is presented as verified.',
       psPanel:

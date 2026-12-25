@@ -61,6 +61,7 @@ import { WelcomeScreen } from './components/WelcomeScreen';
 import { WorkbenchView } from './components/WorkbenchView';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { WorkspaceTrustModal } from './components/WorkspaceTrustModal';
+import { UnsavedChangesModal } from './components/UnsavedChangesModal';
 
 const STORAGE_LOCALE_KEY = 'lvl.locale';
 const STORAGE_THEME_KEY = 'lvl.theme';
@@ -189,6 +190,16 @@ function toSyncPoint(sessionId: string, document: Document): LeanSyncPoint {
     version: document.version,
     content: document.content,
   };
+}
+
+/** Calls a command of the desktop shell; does nothing in a browser. */
+function tauriInvoke(command: string, args?: Record<string, unknown>): Promise<unknown> {
+  const internals = (
+    window as unknown as {
+      __TAURI_INTERNALS__?: { invoke: (cmd: string, args?: unknown) => Promise<unknown> };
+    }
+  ).__TAURI_INTERNALS__;
+  return internals ? internals.invoke(command, args).catch(() => undefined) : Promise.resolve();
 }
 
 export function App() {
@@ -331,6 +342,20 @@ export function App() {
   const [pendingMathlibFile, setPendingMathlibFile] = useState<string | null>(null);
   const [verification, setVerification] = useState<VerificationResult | null>(null);
   const [logs, setLogs] = useState<BridgeLogRecord[]>([]);
+  // Text of the open file as it is on disk: read when the file is opened,
+  // replaced when it is saved. The editor differs from it until saved.
+  const [savedFile, setSavedFile] = useState<{
+    rootPath: string;
+    relativePath: string;
+    content: string;
+  } | null>(null);
+  // A theorem the library just added to the editor, not saved yet.
+  const [importNotice, setImportNotice] = useState<{ name: string; file: string } | null>(null);
+  // Question asked before an action that would drop unsaved changes.
+  const [leavePrompt, setLeavePrompt] = useState<{
+    closing: boolean;
+    resolve: (go: boolean) => void;
+  } | null>(null);
 
   const [trustModalOpen, setTrustModalOpen] = useState(false);
   const [pendingTrustProject, setPendingTrustProject] = useState<Project | null>(null);
@@ -769,6 +794,8 @@ export function App() {
           }
           setActiveDocument(res.document);
           setEditorContent(res.document.content);
+          setSavedFile({ rootPath: proj.rootPath, relativePath, content: res.document.content });
+          setImportNotice(null);
           setLeanSync(toSyncPoint(activeSession.id, res.document));
           setDiagnostics(res.diagnostics);
           setVerification(latestVerdict(activeSession.id, res.verification));
@@ -807,6 +834,8 @@ export function App() {
           }
           setActiveDocument(doc);
           setEditorContent(doc.content);
+          setSavedFile({ rootPath: proj.rootPath, relativePath, content: doc.content });
+          setImportNotice(null);
           setDiagnostics([]);
           setProofSnapshot(
             createUnavailableProofSnapshot({
@@ -956,6 +985,8 @@ export function App() {
     setProject(null);
     setActiveDocument(null);
     setEditorContent('');
+    setSavedFile(null);
+    setImportNotice(null);
     setDiagnostics([]);
     setDeclarations([]);
     setSelectedDeclarationId(null);
@@ -1052,28 +1083,107 @@ export function App() {
     session,
   ]);
 
-  const handleSaveDocument = useCallback(async () => {
+  /** Writes the editor text to the file; true once it is on disk. */
+  const handleSaveDocument = useCallback(async (): Promise<boolean> => {
     if (!project || !activeDocument || project.isIsolatedDemo) {
-      return;
+      return false;
     }
     setConnectionError(null);
+    const content = editorContent;
     try {
       const saved = await bridge.saveProjectFile(
         project.rootPath,
         activeDocument.relativePath,
-        editorContent,
+        content,
       );
       setActiveDocument((prev) =>
         prev && prev.relativePath === saved.relativePath
           ? { ...saved, version: prev.version, isDirty: false }
           : prev,
       );
+      setSavedFile({ rootPath: project.rootPath, relativePath: saved.relativePath, content });
+      setImportNotice(null);
+      // The file list shows the size on disk: it changes with the save.
+      const sizeBytes = new TextEncoder().encode(content).length;
+      setProject((prev) =>
+        prev && prev.rootPath === project.rootPath
+          ? {
+              ...prev,
+              files: prev.files.map((file) =>
+                file.relativePath === saved.relativePath ? { ...file, sizeBytes } : file,
+              ),
+            }
+          : prev,
+      );
       await refreshAvailableProjects();
       await refreshLogs();
+      return true;
     } catch (err) {
       setConnectionError(err instanceof Error ? err.message : 'Unable to save file');
+      return false;
     }
   }, [activeDocument, bridge, editorContent, project, refreshAvailableProjects, refreshLogs]);
+
+  const hasUnsavedChanges = Boolean(
+    project &&
+    activeDocument &&
+    savedFile &&
+    savedFile.rootPath === project.rootPath &&
+    savedFile.relativePath === activeDocument.relativePath &&
+    savedFile.content !== editorContent,
+  );
+  const hasUnsavedChangesRef = useRef(false);
+  hasUnsavedChangesRef.current = hasUnsavedChanges;
+
+  /**
+   * Resolves true when the action may replace the editor's text: nothing is
+   * unsaved, or the user saved or chose to drop the changes.
+   */
+  const confirmLeaveDocument = useCallback(
+    (closing = false): Promise<boolean> =>
+      hasUnsavedChangesRef.current
+        ? new Promise<boolean>((resolve) => setLeavePrompt({ closing, resolve }))
+        : Promise.resolve(true),
+    [],
+  );
+  const confirmLeaveRef = useRef(confirmLeaveDocument);
+  confirmLeaveRef.current = confirmLeaveDocument;
+
+  /** Runs an action that replaces the editor's text once the user agrees. */
+  const guarded = useCallback(
+    (action: () => unknown) => {
+      void confirmLeaveDocument().then((go) => {
+        if (go) void action();
+      });
+    },
+    [confirmLeaveDocument],
+  );
+
+  // A browser asks before leaving a page with unsaved changes.
+  useEffect(() => {
+    if (!hasUnsavedChanges || '__TAURI_INTERNALS__' in window) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  // The desktop shell keeps the window open while there are unsaved changes
+  // and asks the page (`lvl:close-requested`) what to do.
+  useEffect(() => {
+    void tauriInvoke('set_unsaved_changes', { unsaved: hasUnsavedChanges });
+  }, [hasUnsavedChanges]);
+  useEffect(() => {
+    const onCloseRequested = () => {
+      void confirmLeaveRef.current(true).then((go) => {
+        if (go) void tauriInvoke('close_main_window');
+      });
+    };
+    window.addEventListener('lvl:close-requested', onCloseRequested);
+    return () => window.removeEventListener('lvl:close-requested', onCloseRequested);
+  }, []);
 
   const handleConnectLean = useCallback(async () => {
     setConnectionError(null);
@@ -1548,15 +1658,23 @@ export function App() {
       }
       setImportingId(entry.id);
       try {
-        setActivePage('workbench');
         if (project?.rootPath !== mathlibStatus.projectPath) {
+          // Opening mathlib-demo replaces the editor's text.
+          if (!(await confirmLeaveRef.current())) {
+            return;
+          }
+          setActivePage('workbench');
           setPendingMathlibImport(entry);
           await handleInspectExternalProject(mathlibStatus.projectPath);
         } else if (activeDocument) {
+          setActivePage('workbench');
           const next = insertMathlibSnippet(editorContent, entry);
           setEditorContent(next);
           setActiveDocument((prev) => (prev ? { ...prev, isDirty: true } : prev));
+          setImportNotice({ name: entry.id, file: activeDocument.relativePath });
           await syncDocumentContent(next);
+        } else {
+          setActivePage('workbench');
         }
       } finally {
         setImportingId(null);
@@ -1608,14 +1726,19 @@ export function App() {
     if (mathlibStatus?.state !== 'ready' || !mathlibStatus.projectPath || !file) {
       return;
     }
+    if (activeDocument?.relativePath !== file || project?.rootPath !== mathlibStatus.projectPath) {
+      if (!(await confirmLeaveRef.current())) {
+        return;
+      }
+    }
     setActivePage('workbench');
     if (project?.rootPath !== mathlibStatus.projectPath) {
       setPendingMathlibFile(file);
       await handleInspectExternalProject(mathlibStatus.projectPath);
-    } else {
+    } else if (activeDocument?.relativePath !== file) {
       await selectFile(project, file, session);
     }
-  }, [handleInspectExternalProject, mathlibStatus, project, selectFile, session]);
+  }, [activeDocument, handleInspectExternalProject, mathlibStatus, project, selectFile, session]);
 
   // Opens the catalog file once the mathlib-demo project has been inspected.
   useEffect(() => {
@@ -1646,6 +1769,7 @@ export function App() {
     const next = insertMathlibSnippet(editorContent, entry);
     setEditorContent(next);
     setActiveDocument((prev) => (prev ? { ...prev, isDirty: true } : prev));
+    setImportNotice({ name: entry.id, file: activeDocument.relativePath });
     void syncDocumentContent(next).finally(() => setImportingId(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingMathlibImport, activeDocument, project, mathlibStatus]);
@@ -2015,10 +2139,12 @@ export function App() {
             onOpenSettings={() => setSettingsOpen(true)}
             onOpenWorkbench={() => setActivePage('workbench')}
             onOpenDocs={() => setActivePage('docs')}
-            onOpenDemoAndWorkbench={() => {
-              void handleOpenDemoProject();
-              setActivePage('workbench');
-            }}
+            onOpenDemoAndWorkbench={() =>
+              guarded(() => {
+                void handleOpenDemoProject();
+                setActivePage('workbench');
+              })
+            }
             t={t}
           />
         ) : null}
@@ -2029,10 +2155,13 @@ export function App() {
             connectionError={connectionError}
             project={project}
             availableProjects={availableProjects}
-            onOpenProjectPath={(p) => void handleInspectExternalProject(p)}
-            onRenameProject={(newName) => void handleRenameProject(newName)}
+            onOpenProjectPath={(p) => guarded(() => handleInspectExternalProject(p))}
+            onRenameProject={(newName) => guarded(() => handleRenameProject(newName))}
             onDeleteProject={() => void handleDeleteProject()}
             onSaveDocument={() => void handleSaveDocument()}
+            hasUnsavedChanges={hasUnsavedChanges}
+            importNotice={importNotice}
+            onDismissImportNotice={() => setImportNotice(null)}
             activeDocument={activeDocument}
             editorContent={editorContent}
             cursorPos={cursorPos}
@@ -2051,18 +2180,18 @@ export function App() {
             logs={logs}
             locale={locale}
             t={t}
-            onOpenDemoProject={() => void handleOpenDemoProject()}
-            onInspectExternalProject={(p) => void handleInspectExternalProject(p)}
+            onOpenDemoProject={() => guarded(() => handleOpenDemoProject())}
+            onInspectExternalProject={(p) => guarded(() => handleInspectExternalProject(p))}
             onRequestTrustApproval={() => {
               if (project) {
                 setPendingTrustProject(project);
                 setTrustModalOpen(true);
               }
             }}
-            onCloseProject={() => void handleCloseProject()}
+            onCloseProject={() => guarded(() => handleCloseProject())}
             onSelectFile={(rel) => {
-              if (project) {
-                void selectFile(project, rel, session);
+              if (project && rel !== activeDocument?.relativePath) {
+                guarded(() => selectFile(project, rel, session));
               }
             }}
             onSelectDeclaration={(decl) => void handleSelectDeclaration(decl)}
@@ -2078,7 +2207,7 @@ export function App() {
               });
             }}
             onSyncDocument={() => void handleSyncDocument()}
-            onResetDocument={() => void handleResetDocument()}
+            onResetDocument={() => guarded(() => handleResetDocument())}
             onConnectLean={() => void handleConnectLean()}
             onDisconnectLean={() => void handleDisconnectLean()}
             onRefreshEnvironment={() => void refreshEnvironment()}
@@ -2123,11 +2252,11 @@ export function App() {
             hasSession={session !== null}
             canConnect={connectionState === 'ready' || connectionState === 'error'}
             mapViews={explorerMapViews}
-            onOpenDemoProject={() => void handleOpenDemoProject('Phase0Demo/Basic.lean')}
+            onOpenDemoProject={() => guarded(() => handleOpenDemoProject('Phase0Demo/Basic.lean'))}
             onConnectLean={() => void handleConnectLean()}
             onSelectFile={(relativePath) => {
-              if (project) {
-                void selectFile(project, relativePath, session);
+              if (project && relativePath !== activeDocument?.relativePath) {
+                guarded(() => selectFile(project, relativePath, session));
               }
             }}
             onSelectTarget={setExplorerTarget}
@@ -2203,6 +2332,26 @@ export function App() {
         t={t}
       />
 
+      <UnsavedChangesModal
+        open={leavePrompt !== null}
+        fileName={activeDocument?.relativePath ?? ''}
+        canSave={Boolean(project && !project.isIsolatedDemo)}
+        closing={leavePrompt?.closing ?? false}
+        onSave={() => {
+          const prompt = leavePrompt;
+          setLeavePrompt(null);
+          void handleSaveDocument().then((saved) => prompt?.resolve(saved));
+        }}
+        onDiscard={() => {
+          leavePrompt?.resolve(true);
+          setLeavePrompt(null);
+        }}
+        onCancel={() => {
+          leavePrompt?.resolve(false);
+          setLeavePrompt(null);
+        }}
+        t={t}
+      />
       <WorkspaceTrustModal
         project={pendingTrustProject}
         open={trustModalOpen}

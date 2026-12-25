@@ -1,10 +1,11 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::webview::{DownloadEvent, WebviewWindowBuilder};
-use tauri::{Manager, RunEvent, Url};
+use tauri::{Manager, RunEvent, Url, WindowEvent};
 
 struct BridgeProcessState {
     child: Mutex<Option<Child>>,
@@ -17,6 +18,31 @@ struct DesktopBridgeStatus {
     port: u16,
     managed_process_running: bool,
 }
+
+/// Set by the page while the editor holds changes that are not saved to disk.
+struct UnsavedChangesState(AtomicBool);
+
+#[tauri::command]
+fn set_unsaved_changes(unsaved: bool, state: tauri::State<'_, UnsavedChangesState>) {
+    state.0.store(unsaved, Ordering::SeqCst);
+}
+
+/// Closes the main window once the page has asked the user (save or drop the changes).
+#[tauri::command]
+fn close_main_window(app: tauri::AppHandle, state: tauri::State<'_, UnsavedChangesState>) {
+    state.0.store(false, Ordering::SeqCst);
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.close();
+    }
+}
+
+/// Whether closing must wait for the page's answer: true while changes are unsaved.
+fn must_ask_before_closing(state: &UnsavedChangesState) -> bool {
+    state.0.load(Ordering::SeqCst)
+}
+
+/// Script run in the page when the user closes a window with unsaved changes.
+const CLOSE_REQUESTED_SCRIPT: &str = "window.dispatchEvent(new Event('lvl:close-requested'));";
 
 #[tauri::command]
 fn get_bridge_status(state: tauri::State<'_, BridgeProcessState>) -> DesktopBridgeStatus {
@@ -274,6 +300,19 @@ pub fn run() {
             child: Mutex::new(None),
             port: bridge_port,
         })
+        .manage(UnsavedChangesState(AtomicBool::new(false)))
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let state = window.state::<UnsavedChangesState>();
+                if must_ask_before_closing(&state) {
+                    // The page shows its own question, then calls close_main_window.
+                    api.prevent_close();
+                    if let Some(webview) = window.app_handle().get_webview_window(window.label()) {
+                        let _ = webview.eval(CLOSE_REQUESTED_SCRIPT);
+                    }
+                }
+            }
+        })
         .setup(move |app| {
             let resource_dir = app.path().resource_dir().ok();
             let state = app.state::<BridgeProcessState>();
@@ -283,7 +322,11 @@ pub fn run() {
             open_main_window(app)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_bridge_status])
+        .invoke_handler(tauri::generate_handler![
+            get_bridge_status,
+            set_unsaved_changes,
+            close_main_window
+        ])
         .build(tauri::generate_context!())
         .expect("error while building Lean Visual Lab Desktop");
 
@@ -302,6 +345,15 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn asks_before_closing_only_with_unsaved_changes() {
+        let state = UnsavedChangesState(AtomicBool::new(false));
+        assert!(!must_ask_before_closing(&state));
+        state.0.store(true, Ordering::SeqCst);
+        assert!(must_ask_before_closing(&state));
+        assert!(CLOSE_REQUESTED_SCRIPT.contains("lvl:close-requested"));
+    }
 
     #[test]
     fn saves_only_files_made_by_the_page() {
