@@ -245,6 +245,7 @@ describe('attachDependencies', () => {
 describe('parseProbeResult', () => {
   it('accepts a declaration unknown to Lean', () => {
     expect(parseProbeResult('{"lean":"4","errorLines":[3],"target":null,"command":null}')).toEqual({
+      run: { leanVersion: '4', appliedOptions: [] },
       errorLines: [3],
       command: null,
       observation: null,

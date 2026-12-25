@@ -126,6 +126,7 @@ export interface TranslationDictionary {
     badgeTip: string;
     savedLabel: string;
     fileMark: string;
+    fileSavedMark: string;
     importNotice: string;
     dismiss: string;
     modalTitle: string;
@@ -647,6 +648,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'Le texte de l’éditeur diffère du fichier sur le disque. « Synchroniser avec Lean » le fait vérifier sans l’enregistrer ; « Enregistrer » l’écrit dans le fichier.',
       savedLabel: 'Enregistré',
       fileMark: 'modifié, non enregistré',
+      fileSavedMark: 'enregistré sur le disque',
       importNotice:
         '« {name} » a été ajouté à la fin de {file}. Lean le vérifie, mais le fichier n’est pas encore enregistré : cliquez sur « Enregistrer » pour le garder.',
       dismiss: 'Fermer ce message',
@@ -1628,6 +1630,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
         'The editor text differs from the file on disk. “Sync with Lean” has it checked without saving it; “Save” writes it to the file.',
       savedLabel: 'Saved',
       fileMark: 'changed, not saved',
+      fileSavedMark: 'saved on disk',
       importNotice:
         '“{name}” was added at the end of {file}. Lean checks it, but the file is not saved yet: click “Save” to keep it.',
       dismiss: 'Close this message',

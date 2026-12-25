@@ -1,4 +1,9 @@
 import type { DocumentRange } from './types';
+import {
+  mentionsSkipKernel,
+  type AnalysisEnvironment,
+  type KernelScope,
+} from './analysisEnvironment';
 import { sliceDocumentRange } from './buildValidationFlow';
 import type {
   DependencyEdge,
@@ -8,6 +13,7 @@ import type {
   FlowNodeBase,
   FlowRule,
   FlowUsage,
+  FlowLimitation,
   LeanConstantKind,
   ValidationFlow,
 } from './validationFlow';
@@ -49,7 +55,64 @@ export interface DependencyObservation {
   dependencyCount: number;
   dependencies: ObservedDependency[];
   capturedAt: string;
+  /** How far the kernel check reached for imported constants; absent from older runs. */
+  kernelScope?: KernelScope | null;
+  /** What the run shares with the Lean session; absent from older runs. */
+  environment?: AnalysisEnvironment;
 }
+
+/**
+ * The observation as it may be presented. The kernel's acceptance only stands
+ * when the run had the session's Lean and options: otherwise it is undecided. A
+ * refusal stands: the term really fails for this Lean.
+ */
+export function trustedObservation(observation: DependencyObservation): DependencyObservation {
+  const { environment, kernel } = observation;
+  if (environment && environment.status !== 'equivalent' && kernel.verdict === 'accepted') {
+    return { ...observation, kernel: { verdict: 'unknown' } };
+  }
+  return observation;
+}
+
+/** Limitations the run itself brings, whatever the declaration. */
+export function analysisLimitations(
+  environment: AnalysisEnvironment | undefined,
+  scope: KernelScope | null | undefined,
+): FlowLimitation[] {
+  const out: FlowLimitation[] = [];
+  if (environment?.status === 'different') {
+    out.push('environment-not-equivalent');
+  } else if (environment?.status === 'unknown') {
+    out.push('environment-unknown');
+  }
+  if (environment?.kernelSkippedByLake) {
+    out.push('kernel-skipped-by-lake');
+  }
+  if (scope) {
+    if (scope.libraryConstants > 0) {
+      out.push('kernel-libraries-trusted');
+    }
+    if (scope.projectNotCheckedCount > 0 || scope.undecidedCount > 0) {
+      out.push('kernel-imports-unchecked');
+    }
+    if (!scope.projectBuild) {
+      out.push('kernel-project-modules-unknown');
+    }
+  }
+  return out;
+}
+
+/**
+ * A declaration whose kernel check stayed undecided where the check may have been
+ * turned off is not presented as accepted.
+ */
+export const kernelMayBeBypassed = (
+  kernel: KernelObservation,
+  documentText: string,
+  environment: AnalysisEnvironment | undefined,
+): boolean =>
+  kernel.verdict === 'unknown' &&
+  (mentionsSkipKernel(documentText) || environment?.kernelSkippedByLake === true);
 
 export const SORRY_AXIOM = 'sorryAx';
 export const STANDARD_AXIOMS: ReadonlySet<string> = new Set([
@@ -88,13 +151,23 @@ function dependencyStatus(dependency: ObservedDependency): Status {
  * acceptances are revised: an error, a local `sorry` or an unfinished elaboration
  * says the same with or without the axioms.
  */
-function revisedVerdict(current: Status, observation: DependencyObservation): Status {
+function revisedVerdict(
+  current: Status,
+  observation: DependencyObservation,
+  documentText: string,
+): Status {
   const { axioms, kernel, name } = observation;
   if (kernel.verdict === 'refused' && current.status !== 'error') {
     return {
       status: 'error',
       statusReason: kernel.constant === name ? 'kernel-refused' : 'kernel-refused-dependency',
     };
+  }
+  if (
+    current.status === 'validated' &&
+    kernelMayBeBypassed(kernel, documentText, observation.environment)
+  ) {
+    return { status: 'unverified', statusReason: 'kernel-bypass-undecided' };
   }
   const neighbours =
     current.statusReason === 'prior-problems' || current.statusReason === 'adjacent-error';
@@ -126,13 +199,14 @@ const relationOf = (usages: FlowUsage[]): DependencyEdgeRelation => {
  */
 export function attachDependencies(
   flow: ValidationFlow,
-  observation: DependencyObservation,
+  observed: DependencyObservation,
   documentText: string,
 ): ValidationFlow {
+  const observation = trustedObservation(observed);
   const lines = documentText.split('\n');
   const root = flow.nodes.find((node) => node.id === flow.rootNodeId)!;
   const before: Status = { status: root.status, statusReason: root.statusReason };
-  const verdict = revisedVerdict(before, observation);
+  const verdict = revisedVerdict(before, observation, documentText);
 
   const element = (
     id: string,
@@ -311,6 +385,9 @@ export function attachDependencies(
   if (observation.dependencies.some((dependency) => dependency.usesSorry === null)) {
     limitations.add('sorry-origin-unknown');
   }
+  for (const limitation of analysisLimitations(observation.environment, observation.kernelScope)) {
+    limitations.add(limitation);
+  }
 
   return {
     ...flow,
@@ -366,7 +443,11 @@ export function attachAnalysis(
   const { command, observation } = analysis;
   return {
     ...(observation ? attachDependencies(flow, observation, documentText) : flow),
-    stages: analysedStages(flow.stages, command, observation ? termOf(observation) : null),
+    stages: analysedStages(
+      flow.stages,
+      command,
+      observation ? termOf(trustedObservation(observation)) : null,
+    ),
   };
 }
 

@@ -127,6 +127,8 @@ export interface FlowDictionary {
     'kernel-refused': string;
     'kernel-refused-dependency': string;
     'dependency-refused-by-kernel': string;
+    'kernel-bypass-undecided': string;
+    'kernel-refused-unlocated': string;
   };
   lifecycles: {
     transformed: string;
@@ -234,6 +236,13 @@ export interface FlowDictionary {
     'declarations-truncated': string;
     'declarations-outside-outline': string;
     'kernel-undecided': string;
+    'environment-not-equivalent': string;
+    'environment-unknown': string;
+    'kernel-skipped-by-lake': string;
+    'kernel-libraries-trusted': string;
+    'kernel-imports-unchecked': string;
+    'kernel-project-modules-unknown': string;
+    'kernel-refused-unlocated': string;
   };
   inspector: {
     technicalDetails: string;
@@ -679,6 +688,10 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
         'Cette déclaration repose sur une autre, que le noyau de Lean refuse.',
       'dependency-refused-by-kernel':
         'Le noyau de Lean refuse cette déclaration, ou une autre dont elle dépend.',
+      'kernel-bypass-undecided':
+        'Non vérifié : le contrôle du noyau peut avoir été désactivé (debug.skipKernelTC) et la seconde vérification par le noyau n’a pas pu conclure.',
+      'kernel-refused-unlocated':
+        'Le noyau de Lean refuse une constante de ce fichier qui n’a pas de place dans le texte (ajoutée par une commande).',
     },
     lifecycles: {
       transformed: 'Remplacé par d’autres buts',
@@ -813,6 +826,20 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
         'Le serveur Lean ne liste pas les déclarations d’un bloc « mutual » : elles n’ont pas de carte détaillée, et leurs appels réciproques n’apparaissent pas.',
       'kernel-undecided':
         'Pour certaines déclarations, la seconde vérification par le noyau n’a pas pu conclure.',
+      'environment-not-equivalent':
+        'La seconde vérification n’a pas tourné dans le même environnement que la session Lean (autre version de Lean ou options Lake non appliquées) : ce qu’elle accepte n’est pas présenté comme confirmé. Relancez la session Lean.',
+      'environment-unknown':
+        'Impossible d’établir que la seconde vérification a tourné dans le même environnement que la session Lean (options Lake ou version illisibles) : ce qu’elle accepte n’est pas présenté comme confirmé.',
+      'kernel-skipped-by-lake':
+        'Le lakefile désactive le contrôle du noyau (debug.skipKernelTC) : seule la seconde vérification par le noyau compte.',
+      'kernel-libraries-trusted':
+        'Les constantes des bibliothèques (Lean, Mathlib…) sont reprises de leurs fichiers compilés, sans nouvelle vérification par le noyau.',
+      'kernel-imports-unchecked':
+        'Certaines constantes importées des autres fichiers du projet n’ont pas pu être revérifiées par le noyau (types inductifs, délai dépassé, code compilé).',
+      'kernel-project-modules-unknown':
+        'Dossier de compilation Lake introuvable : les constantes importées sont toutes traitées comme venant de bibliothèques, sans nouvelle vérification.',
+      'kernel-refused-unlocated':
+        'Le noyau de Lean refuse une constante de ce fichier qui n’a pas de place dans le texte (ajoutée par une commande) : voir les journaux techniques.',
     },
     inspector: {
       technicalDetails: 'Détails techniques',
@@ -1316,6 +1343,10 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
         'This declaration relies on another one that Lean’s kernel refuses.',
       'dependency-refused-by-kernel':
         'Lean’s kernel refuses this declaration, or another one it depends on.',
+      'kernel-bypass-undecided':
+        'Not verified: the kernel check may have been turned off (debug.skipKernelTC) and the second check by the kernel could not conclude.',
+      'kernel-refused-unlocated':
+        'Lean’s kernel refuses a constant of this file that has no place in the text (added by a command).',
     },
     lifecycles: {
       transformed: 'Replaced by other goals',
@@ -1444,6 +1475,20 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
         'The Lean server does not list the declarations of a “mutual” block: they have no detailed map, and their mutual calls do not appear.',
       'kernel-undecided':
         'For some declarations, the second check by the kernel could not conclude.',
+      'environment-not-equivalent':
+        'The second check did not run in the same environment as the Lean session (another Lean version, or Lake options not applied): what it accepts is not presented as confirmed. Restart the Lean session.',
+      'environment-unknown':
+        'It cannot be established that the second check ran in the same environment as the Lean session (Lake options or version unreadable): what it accepts is not presented as confirmed.',
+      'kernel-skipped-by-lake':
+        'The lakefile turns the kernel check off (debug.skipKernelTC): only the second check by the kernel counts.',
+      'kernel-libraries-trusted':
+        'Constants of libraries (Lean, Mathlib…) are taken from their compiled files, without a new check by the kernel.',
+      'kernel-imports-unchecked':
+        'Some constants imported from the project’s other files could not be checked again by the kernel (inductive types, time limit, compiled code).',
+      'kernel-project-modules-unknown':
+        'Lake’s build folder was not found: every imported constant is treated as coming from a library, without a new check.',
+      'kernel-refused-unlocated':
+        'Lean’s kernel refuses a constant of this file that has no place in the text (added by a command): see the technical logs.',
     },
     inspector: {
       technicalDetails: 'Technical details',

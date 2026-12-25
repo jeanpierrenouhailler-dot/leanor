@@ -124,9 +124,23 @@ inductive Verdict where
   | accepted | unknown
   | refused (constant : Name) (text : String)
 
+/-- Imported constants met while checking: those of the project's own modules that
+were given again to the kernel, those that could not be, and those of libraries. -/
+structure ImportScope where
+  checked : NameSet := {}
+  notChecked : NameSet := {}
+  undecided : NameSet := {}
+  library : NameSet := {}
+
 structure KernelState where
   env : KEnv
   verdicts : NameMap Verdict := {}
+  /-- Real path of the project's build folder, where Lake writes its modules. -/
+  build : Option String := none
+  modules : NameMap Bool := {}
+  imported : NameMap Verdict := {}
+  scope : ImportScope := {}
+  importMs : Nat := 0
 
 /-- Inductive types, constructors and recursors enter the kernel as one block. -/
 def blockOf (env : Environment) (n : Name) : Name :=
@@ -162,6 +176,89 @@ def confirmRefusal (env : Environment) (info : ConstantInfo) : IO Verdict := do
     let text ← errorText e
     return .refused info.name (text.replace (toString copy) (toString info.name))
 
+/-! ## Imported constants
+
+The replay covers the constants of the file. Those of the project's other modules
+come from compiled files, which may have been built with debug.skipKernelTC: their
+theorems, definitions and axioms are given again to the kernel, as copies. Those of
+libraries (Lean, Mathlib…) are taken as compiled: they are counted, not checked. -/
+
+def importBudgetMs : Nat := 20000
+
+def realPathOf (p : System.FilePath) : IO (Option String) := do
+  try return some (← IO.FS.realPath p).toString catch _ => return none
+
+/-- The build folder Lake uses for the project run from the current folder. -/
+def projectBuild : IO (Option String) := do realPathOf ((← IO.currentDir) / ".lake" / "build")
+
+/-- A module compiled in the project's own build folder, not in a package's. -/
+def isProjectModule (state : IO.Ref KernelState) (module : Name) : IO Bool := do
+  let s ← state.get
+  if let some known := s.modules.find? module then return known
+  let answer ← match s.build with
+    | none => pure false
+    | some build =>
+      try
+        match ← realPathOf (← findOLean module) with
+        | some real => pure (real.startsWith (build ++ "/"))
+        | none => pure false
+      catch _ => pure false
+  state.modify fun s => { s with modules := s.modules.insert module answer }
+  return answer
+
+/-- The kernel's answer on a copy of a constant, in the complete environment; none
+for what cannot be copied (inductive types, constructors, recursors). -/
+def copyVerdict (env : Environment) (info : ConstantInfo) : IO (Option Verdict) := do
+  let copy := info.name ++ ${'`'}lvlCopy
+  let decl? : Option Declaration := match info with
+    | .thmInfo v => some (.thmDecl { v with name := copy, all := [copy] })
+    | .defnInfo v => some (.defnDecl { v with name := copy, all := [copy] })
+    | .opaqueInfo v => some (.opaqueDecl { v with name := copy, all := [copy] })
+    | .axiomInfo v => some (.axiomDecl { v with name := copy })
+    | _ => none
+  let some decl := decl? | return none
+  match addChecked env decl with
+  | .ok _ => return some .accepted
+  | .error e =>
+    unless isTypingError e do return some .unknown
+    let text ← errorText e
+    return some (.refused info.name (text.replace (toString copy) (toString info.name)))
+
+/-- Verdict on an imported constant and the project constants it relies on. -/
+partial def importedVerdict (env : Environment) (state : IO.Ref KernelState) (n : Name) :
+    IO Verdict := do
+  if let some known := (← state.get).imported.find? n then return known
+  let some idx := env.getModuleIdxFor? n | return .accepted
+  let module := env.header.moduleNames[idx.toNat]!
+  unless ← isProjectModule state module do
+    state.modify fun s => { s with scope.library := s.scope.library.insert n }
+    return .accepted
+  -- Provisional, against cycles.
+  state.modify fun s => { s with imported := s.imported.insert n .accepted }
+  let some info := env.find? n | return .unknown
+  let began ← IO.monoMsNow
+  let own ← if (← state.get).importMs > importBudgetMs then pure (some Verdict.unknown)
+    else if info.isUnsafe || info.isPartial then pure none
+    else copyVerdict env info
+  let spent := (← IO.monoMsNow) - began
+  state.modify fun s => { s with importMs := s.importMs + spent }
+  match own with
+  | none => state.modify fun s => { s with scope.notChecked := s.scope.notChecked.insert n }
+  | some .accepted => state.modify fun s => { s with scope.checked := s.scope.checked.insert n }
+  | some .unknown => state.modify fun s => { s with scope.undecided := s.scope.undecided.insert n }
+  | some (.refused ..) => state.modify fun s => { s with scope.checked := s.scope.checked.insert n }
+  let mut verdict := own.getD .accepted
+  if verdict matches .accepted then
+    for u in info.getUsedConstantsAsSet.toList do
+      if u == n then continue
+      let next ← importedVerdict env state u
+      if next matches .refused .. then
+        verdict := next
+        break
+      if next matches .unknown then verdict := .unknown
+  state.modify fun s => { s with imported := s.imported.insert n verdict }
+  return verdict
+
 /-- Verdict on a constant of the file and all those it relies on in the file. Each
 one is checked once per run. -/
 def kernelVerdict (env : Environment) (state : IO.Ref KernelState) (n : Name) : IO Verdict := do
@@ -176,9 +273,11 @@ def kernelVerdict (env : Environment) (state : IO.Ref KernelState) (n : Name) : 
       continue
     let members := membersOf env block
     let mut used : NameSet := {}
+    let mut imports : NameSet := {}
     for info in members do
       for u in info.getUsedConstantsAsSet.toList do
-        if !isImported env u && env.contains u && blockOf env u != block then
+        if isImported env u then imports := imports.insert u
+        else if env.contains u && blockOf env u != block then
           used := used.insert (blockOf env u)
     let missing := used.toList.filter (!known.contains ·)
     if !missing.isEmpty && !opened.contains block then
@@ -199,6 +298,15 @@ def kernelVerdict (env : Environment) (state : IO.Ref KernelState) (n : Name) : 
       catch _ => match members with
         | [info] => confirmRefusal env info
         | _ => pure .unknown
+    -- What the block takes from the project's other modules.
+    let mut verdict := verdict
+    if verdict matches .accepted then
+      for u in imports.toList do
+        let next ← importedVerdict env state u
+        if next matches .refused .. then
+          verdict := next
+          break
+        if next matches .unknown then verdict := .unknown
     state.modify fun s => { s with verdicts := s.verdicts.insert block verdict }
   return ((← state.get).verdicts.find? root).getD .unknown
 
@@ -207,6 +315,18 @@ def verdictJson : Verdict → Json
   | .unknown => Json.mkObj [("verdict", "unknown")]
   | .refused constant text => Json.mkObj [("verdict", "refused"),
       ("constant", toJson (display constant)), ("text", toJson text)]
+
+def namesJson (names : NameSet) : Json :=
+  toJson ((names.toList.take 20).map display)
+
+def scopeJson (s : KernelState) : Json :=
+  Json.mkObj [("projectBuild", toJson s.build.isSome),
+    ("projectChecked", toJson s.scope.checked.toList.length),
+    ("projectNotChecked", namesJson s.scope.notChecked),
+    ("projectNotCheckedCount", toJson s.scope.notChecked.toList.length),
+    ("undecided", namesJson s.scope.undecided),
+    ("undecidedCount", toJson s.scope.undecided.toList.length),
+    ("libraryConstants", toJson s.scope.library.toList.length)]
 
 /-! ## Elaboration, one command at a time -/
 
@@ -228,15 +348,37 @@ structure Elaborated where
 
 def errorsOf (log : MessageLog) : List Message := log.toList.filter (·.severity matches .error)
 
+/-- Options Lake gives the file (leanOptions of the lakefile), as lake setup-file
+reports them; none when the bridge could not read them. -/
+def readOptions : IO (Options × List String) := do
+  let some file ← IO.getEnv "LVL_PROBE_OPTIONS" | return ({}, [])
+  let json ← IO.ofExcept (Json.parse (← IO.FS.readFile file))
+  -- A list of {name, value}: read the same way by every version of Lean.
+  let entries := (json.getArr?).toOption.getD #[]
+  let mut opts : Options := {}
+  let mut names := []
+  for entry in entries do
+    let some key := (entry.getObjValAs? String "name").toOption | continue
+    let name := key.toName
+    match entry.getObjValD "value" with
+    | .bool b => opts := opts.insert name (.ofBool b)
+    | .str v => opts := opts.insert name (.ofString v)
+    | .num v =>
+      if v.exponent == 0 && v.mantissa >= 0 then opts := opts.insert name (.ofNat v.mantissa.toNat)
+      else continue
+    | _ => continue
+    names := key :: names
+  return (opts, names.reverse)
+
 /-- What Lean's own command line does, keeping apart what it merges: the messages
 of the parser and those of the elaborator. -/
-partial def elaborateText (text : String) : IO Elaborated := do
+partial def elaborateText (text : String) (opts : Options) : IO Elaborated := do
   let ctx := Parser.mkInputContext text "<input>"
   let (header, parserState, messages) ← Parser.parseHeader ctx
-  let (base, messages) ← processHeader header {} messages ctx
+  let (base, messages) ← processHeader header opts messages ctx
   let mut errorLines := errorsOf messages |>.map (·.pos.line - 1)
   let mut commands := #[]
-  let mut state := { Command.mkState base {} {} with infoState.enabled := true }
+  let mut state := { Command.mkState base {} opts with infoState.enabled := true }
   let mut parser := parserState
   let mut finished := false
   while !finished do
@@ -303,9 +445,11 @@ def report (text : Elaborated) (line character : Nat) (name : String) : CoreM Js
   let env ← getEnv
   let some target ← findTarget env line character name | return Json.null
   let some info := env.find? target | return Json.null
-  let state ← IO.mkRef { env := kernelEnv text.base : KernelState }
+  let state ← IO.mkRef { env := kernelEnv text.base, build := ← projectBuild : KernelState }
   let kernel ← kernelVerdict env state target
   let refused := (← state.get).verdicts.toList.foldl (init := ({} : NameSet)) fun acc (n, verdict) =>
+    if verdict matches .refused .. then acc.insert n else acc
+  let refused := (← state.get).imported.toList.foldl (init := refused) fun acc (n, verdict) =>
     if verdict matches .refused .. then acc.insert n else acc
   let statement ← usedBy target info.type refused
   let proof ← match valueOf info with | some v => usedBy target v refused | none => pure {}
@@ -324,13 +468,14 @@ def report (text : Elaborated) (line character : Nat) (name : String) : CoreM Js
     deps := deps.push (Json.mkObj [("name", toJson (display n)), ("kind", toJson (kindOf env n)),
       ("module", toJson module), ("inStatement", toJson (statement.contains n)),
       ("inProof", toJson (proof.contains n)), ("usesSorry", toJson usesSorry),
-      ("refused", toJson (refused.contains (blockOf env n))),
+      ("refused", toJson (refused.contains (blockOf env n) || refused.contains n)),
       ("range", match range with | some r => position r.range | none => Json.null),
       ("signature", toJson (← signatureOf n))])
   return Json.mkObj [("name", toJson (display target)), ("kind", toJson (kindOf env target)),
     ("hasValue", toJson (valueOf info).isSome), ("axioms", toJson (axioms.toList.map display)),
     ("incompleteStatement", toJson (statement.contains ${'``'}sorryAx)),
     ("incompleteProof", toJson (proof.contains ${'``'}sorryAx)), ("kernel", verdictJson kernel),
+    ("kernelScope", scopeJson (← state.get)),
     ("dependencyCount", toJson all.length), ("dependencies", Json.arr deps)]
 
 /-- Files of the project, identified by their real path. -/
@@ -338,9 +483,6 @@ structure ProjectFiles where
   sources : System.SearchPath
   texts : Array (String × Option String)
   byPath : Std.HashMap String Nat
-
-def realPathOf (p : System.FilePath) : IO (Option String) := do
-  try return some (← IO.FS.realPath p).toString catch _ => return none
 
 def readRequest (request : String) : IO ProjectFiles := do
   let json ← IO.ofExcept (Json.parse (← IO.FS.readFile request))
@@ -420,7 +562,7 @@ def reportFile (files : ProjectFiles) (text : Elaborated) : CoreM (List (String 
   let mut importedIds : NameMap Nat := {}
   let mut constants := #[]
   let mut anySorry := false
-  let state ← IO.mkRef { env := kernelEnv text.base : KernelState }
+  let state ← IO.mkRef { env := kernelEnv text.base, build := ← projectBuild : KernelState }
   let mut kernelMs := 0
   for (n, info, r) in sorted do
     let mut lists := #[]
@@ -460,18 +602,33 @@ def reportFile (files : ProjectFiles) (text : Elaborated) : CoreM (List (String 
       else pure (some false)
     others := others.push (Json.mkObj [("name", toJson (display n)),
       ("module", toJson (toString module)), ("file", toJson file), ("usesSorry", toJson usesSorry)])
-  return [("constants", Json.arr constants), ("imported", Json.arr others)]
+  -- Constants of the file with no place in it (added by a command, generated): a
+  -- refusal of the kernel there is reported even when nothing located uses them.
+  let mut hidden := #[]
+  for (n, _) in env.constants.map₂.toList do
+    if kernelMs > kernelBudgetMs || hidden.size >= 20 then break
+    if (← findDeclarationRanges? n).isSome then continue
+    let began ← IO.monoMsNow
+    let verdict ← kernelVerdict env state n
+    kernelMs := kernelMs + ((← IO.monoMsNow) - began)
+    if let .refused constant text := verdict then
+      if constant == n then
+        hidden := hidden.push (Json.mkObj [("constant", toJson (display n)), ("text", toJson text)])
+  return [("constants", Json.arr constants), ("imported", Json.arr others),
+    ("hiddenRefusals", Json.arr hidden), ("kernelScope", scopeJson (← state.get))]
 
 /-- Elaborates the text, then writes what the given action reads in the result. -/
 unsafe def elaborate (input output : String)
     (action : Elaborated → CoreM (List (String × Json))) : IO Unit := do
   enableInitializersExecution
-  let text ← elaborateText (← IO.FS.readFile input)
+  let (opts, optionNames) ← readOptions
+  let text ← elaborateText (← IO.FS.readFile input) opts
   let coreCtx : Core.Context :=
-    { fileName := "<input>", fileMap := text.fileMap, maxHeartbeats := 0 }
+    { fileName := "<input>", fileMap := text.fileMap, maxHeartbeats := 0, options := opts }
   let (fields, _) ← (action text).toIO coreCtx { env := text.env }
   IO.FS.writeFile output (Json.mkObj ([("lean", toJson Lean.versionString),
-    ("errorLines", toJson text.errorLines)] ++ fields)).compress
+    ("errorLines", toJson text.errorLines),
+    ("options", toJson optionNames)] ++ fields)).compress
 
 unsafe def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)

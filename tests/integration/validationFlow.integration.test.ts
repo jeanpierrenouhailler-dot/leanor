@@ -864,3 +864,124 @@ describe.skipIf(!env.lean.installed)('Validation stages with the real Lean 4', (
     }
   }, 120_000);
 });
+
+describe.skipIf(!env.lean.installed || !env.lake.installed)(
+  'Kernel check of imported constants and Lake options, with the real Lean 4',
+  () => {
+    const FILE = 'Phase0Demo/UsesBypass.lean';
+    const TEXT = [
+      'import Phase0Demo.Bypass',
+      'theorem viaImported : False := fake',
+      'theorem viaSound : True := sound',
+      // An error with autoImplicit = false only: the probe must apply the lakefile's options.
+      'theorem implicitName (h : x = x) : True := trivial',
+    ].join('\n');
+    let root: string;
+    let project: string;
+    let service: LocalLeanBridgeService;
+    let sessionId: string;
+
+    beforeAll(async () => {
+      ({ root, project } = copyDemo());
+      fs.appendFileSync(
+        path.join(project, 'lakefile.toml'),
+        'leanOptions = { autoImplicit = false }\n',
+      );
+      fs.writeFileSync(
+        path.join(project, 'Phase0Demo/Bypass.lean'),
+        [
+          'import Lean',
+          'open Lean in',
+          'set_option debug.skipKernelTC true in',
+          'run_cmd Elab.Command.liftCoreM <| addDecl <| .thmDecl {',
+          '  name := `fake, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro }',
+          'theorem sound : True := trivial',
+        ].join('\n'),
+      );
+      fs.writeFileSync(path.join(project, FILE), TEXT);
+      // The compiled module holds `fake`, which the kernel never saw.
+      execFileSync(env.lake.path!, ['build', 'Phase0Demo.Bypass'], { cwd: project });
+      service = new LocalLeanBridgeService({ config: configFor(root), demoProjectPath: project });
+      sessionId = (await service.startSession(project)).id;
+      await service.openDocument(sessionId, FILE);
+      await service.openDocument(sessionId, 'Phase0Demo/Bypass.lean');
+    }, 300_000);
+
+    afterAll(async () => {
+      await service?.shutdownAll();
+      fs.rmSync(root, { recursive: true, force: true });
+    });
+
+    async function settled<T>(run: () => Promise<T>): Promise<T> {
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          return await run();
+        } catch (err) {
+          if ((err as { code?: string }).code !== 'ELABORATION_PENDING' || attempt > 120) {
+            throw err;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+      }
+    }
+    const analyse = async (declarationName: string) =>
+      (
+        await settled(() =>
+          service.getValidationFlowWithDependencies(sessionId, FILE, {
+            declarationName,
+            occurrence: 0,
+            version: 1,
+          }),
+        )
+      ).flow;
+    const verdictOf = (flow: ValidationFlow) =>
+      flow.nodes.find((node): node is ValidationNode => node.kind === 'validation')!;
+
+    it('refuses a proof resting on an imported declaration that bypassed the kernel', async () => {
+      const flow = await analyse('viaImported');
+      expect(verdictOf(flow)).toMatchObject({
+        status: 'error',
+        statusReason: 'kernel-refused-dependency',
+      });
+      expect(flow.stages.find((s) => s.id === 'kernel')).toMatchObject({
+        outcome: 'failed',
+        constantName: 'fake',
+      });
+      // Same Lean, same options as the session: the run's answer stands.
+      expect(flow.limitations).not.toContain('environment-not-equivalent');
+      expect(flow.limitations).not.toContain('environment-unknown');
+    }, 120_000);
+
+    it('confirms a sound imported proof, and says libraries were taken as compiled', async () => {
+      const flow = await analyse('viaSound');
+      expect(verdictOf(flow).status).toBe('validated');
+      expect(flow.stages.find((s) => s.id === 'kernel')).toMatchObject({
+        outcome: 'confirmed',
+        reason: 'kernel-accepted',
+      });
+      expect(flow.limitations).toContain('kernel-libraries-trusted');
+    }, 120_000);
+
+    it('applies the lakefile options, so both runs report the same errors', async () => {
+      const flow = await analyse('implicitName');
+      expect(verdictOf(flow).status).toBe('error');
+    }, 120_000);
+
+    it('marks the declarations of a file map that use the bypassed constant', async () => {
+      const { graph } = await settled(() => service.getFileGraph(sessionId, FILE, 1));
+      const node = (label: string) => graph.nodes.find((n) => n.label === label)!;
+      expect(node('viaImported')).toMatchObject({
+        status: 'error',
+        statusReason: 'kernel-refused-dependency',
+      });
+      expect(node('viaSound').status).toBe('validated');
+    }, 120_000);
+
+    it('reports a refused constant that has no place in its own file', async () => {
+      const { graph } = await settled(() =>
+        service.getFileGraph(sessionId, 'Phase0Demo/Bypass.lean', 1),
+      );
+      expect(graph.limitations).toContain('kernel-refused-unlocated');
+    }, 120_000);
+  },
+);

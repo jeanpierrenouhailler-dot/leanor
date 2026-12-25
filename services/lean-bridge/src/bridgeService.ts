@@ -22,13 +22,18 @@ import {
   deriveVerificationResultFromDiagnostics,
   buildFileGraph,
   buildProjectGraph,
+  describeEnvironment,
+  type AnalysisEnvironment,
+  type LakeOption,
 } from '@lvl/proof-model';
 import {
   analyseDependencies,
   analyseFile,
+  readLakeOptions,
   readProjectImports,
   type ProbeOutcome,
   type ProbeParams,
+  type ProbeRun,
 } from './dependencyAnalysis';
 import {
   detectLeanEnvironment,
@@ -1105,17 +1110,32 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
         409,
       );
     }
-    const result = await this.runAnalysis(sessionId, flow.declaration.name, signal, (params) =>
-      analyseDependencies({
-        ...params,
-        content: doc.content,
-        position: flow.declaration.selectionRange.start,
-        declarationName: flow.declaration.name,
-      }),
+    const { value: result, lakeOptions } = await this.runAnalysis(
+      sessionId,
+      flow.declaration.name,
+      signal,
+      (params) =>
+        analyseDependencies({
+          ...params,
+          content: doc.content,
+          position: flow.declaration.selectionRange.start,
+          declarationName: flow.declaration.name,
+        }),
+      relativePath,
     );
     LocalLeanBridgeService.assertCurrentDocument(rec, relativePath, doc);
     LocalLeanBridgeService.assertSameErrors(rec, doc, result.errorLines);
-    return { flow: attachAnalysis(flow, result, doc.content) };
+    const environment = LocalLeanBridgeService.environmentOf(rec, result.run, lakeOptions);
+    return {
+      flow: attachAnalysis(
+        flow,
+        {
+          ...result,
+          observation: result.observation && { ...result.observation, environment },
+        },
+        doc.content,
+      ),
+    };
   }
 
   /** Map of the project's files, from the imports Lean reads in their headers. */
@@ -1129,8 +1149,12 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       // Unsaved edits live in the session: they are what the reader sees.
       text: rec.documents.get(relativePath)?.content ?? null,
     }));
-    const result = await this.runAnalysis(sessionId, 'project imports', signal, (params) =>
-      readProjectImports({ ...params, files }),
+    const { value: result } = await this.runAnalysis(
+      sessionId,
+      'project imports',
+      signal,
+      (params) => readProjectImports({ ...params, files }),
+      null,
     );
     return {
       graph: buildProjectGraph({ ...result, capturedAt: new Date().toISOString() }),
@@ -1191,11 +1215,23 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       relativePath: file,
       text: null,
     }));
-    const result = await this.runAnalysis(sessionId, relativePath, signal, (params) =>
-      analyseFile({ ...params, content: doc.content, files }),
+    const { value: result, lakeOptions } = await this.runAnalysis(
+      sessionId,
+      relativePath,
+      signal,
+      (params) => analyseFile({ ...params, content: doc.content, files }),
+      relativePath,
     );
     LocalLeanBridgeService.assertCurrentDocument(rec, relativePath, doc);
     LocalLeanBridgeService.assertSameErrors(rec, doc, result.errorLines);
+    const environment = LocalLeanBridgeService.environmentOf(rec, result.run, lakeOptions);
+    for (const refusal of result.observation.hiddenRefusals ?? []) {
+      this.appendLog(
+        'warn',
+        'process',
+        `The kernel refuses '${refusal.constant}', which has no place in ${relativePath}.`,
+      );
+    }
     return {
       graph: buildFileGraph({
         relativePath,
@@ -1203,14 +1239,47 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
         documentText: doc.content,
         declarations,
         diagnostics: rec.client.getDiagnostics(doc.uri),
-        observation: result.observation,
+        observation: { ...result.observation, environment },
       }),
     };
   }
 
+  /** What the second run shared with the session: same Lean, same options? */
+  private static environmentOf(
+    rec: ActiveSessionRecord,
+    run: ProbeRun,
+    lakeOptions: LakeOption[] | null,
+  ): AnalysisEnvironment {
+    return describeEnvironment({
+      sessionLeanVersion: rec.session.leanVersion ?? null,
+      probeLeanVersion: run.leanVersion,
+      lakeOptions,
+      appliedOptions: run.appliedOptions,
+    });
+  }
+
+  /** Options Lake gives a file of the session's project; none without Lake. */
+  private lakeOptionsFor(
+    rec: ActiveSessionRecord,
+    relativePath: string,
+    signal: AbortSignal,
+  ): Promise<LakeOption[] | null> {
+    if (rec.leanArgs[0] !== 'env' || rec.project.lakefileKind === 'none') {
+      return Promise.resolve([]);
+    }
+    return readLakeOptions({
+      projectRoot: rec.project.rootPath,
+      lakeExecutable: rec.executable,
+      file: path.join(rec.project.rootPath, relativePath),
+      timeoutMs: this.config.dependencyTimeoutMs ?? DEPENDENCY_TIMEOUT_MS,
+      signal,
+    });
+  }
+
   /**
-   * The second run ignores the options of the lakefile: the same errors, at the
-   * same places, are required before its answer is attached to this document.
+   * The second run applies the options Lake gives the file, as the server does;
+   * the same errors, at the same places, are still required before its answer is
+   * attached to this document.
    */
   private static assertSameErrors(
     rec: ActiveSessionRecord,
@@ -1240,7 +1309,9 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     subject: string,
     signal: AbortSignal | undefined,
     start: (params: ProbeParams) => Promise<ProbeOutcome<T>>,
-  ): Promise<T> {
+    /** File whose Lake options the run applies; null for a run that elaborates nothing. */
+    optionsOf: string | null,
+  ): Promise<{ value: T; lakeOptions: LakeOption[] | null }> {
     const rec = this.requireSession(sessionId);
     // Trust may have been revoked while the session was running.
     if (!this.trustRegistry.isTrusted(rec.project.rootPath)) {
@@ -1263,13 +1334,20 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     }
     signal?.addEventListener('abort', abort, { once: true });
 
-    const run = start({
-      projectRoot: rec.project.rootPath,
-      executable: rec.executable,
-      leanArgs: rec.leanArgs,
-      timeoutMs: this.config.dependencyTimeoutMs ?? DEPENDENCY_TIMEOUT_MS,
-      signal: controller.signal,
-    });
+    let lakeOptions: LakeOption[] | null = [];
+    const run = (async () => {
+      if (optionsOf !== null) {
+        lakeOptions = await this.lakeOptionsFor(rec, optionsOf, controller.signal);
+      }
+      return start({
+        projectRoot: rec.project.rootPath,
+        executable: rec.executable,
+        leanArgs: rec.leanArgs,
+        timeoutMs: this.config.dependencyTimeoutMs ?? DEPENDENCY_TIMEOUT_MS,
+        signal: controller.signal,
+        lakeOptions,
+      });
+    })();
     const analysis: RunningAnalysis = {
       sessionId,
       controller,
@@ -1298,7 +1376,7 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
         422,
       );
     }
-    return outcome.result;
+    return { value: outcome.result, lakeOptions };
   }
 
   /**

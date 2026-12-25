@@ -1,5 +1,11 @@
 import { sliceDocumentRange } from './buildValidationFlow';
-import { SORRY_AXIOM, STANDARD_AXIOMS } from './attachDependencies';
+import {
+  SORRY_AXIOM,
+  STANDARD_AXIOMS,
+  analysisLimitations,
+  kernelMayBeBypassed,
+} from './attachDependencies';
+import type { AnalysisEnvironment, KernelScope } from './analysisEnvironment';
 import type { KernelObservation } from './validationStages';
 import type { Diagnostic, DocumentDeclaration, DocumentPosition, DocumentRange } from './types';
 import {
@@ -88,6 +94,10 @@ export interface FileObservation {
     relativePath: string;
     usesSorry: boolean | null;
   }>;
+  /** Constants of the file with no place in it that the kernel refuses. */
+  hiddenRefusals?: Array<{ constant: string; text: string }>;
+  kernelScope?: KernelScope | null;
+  environment?: AnalysisEnvironment;
 }
 
 type Status = Pick<FlowElementBase, 'status' | 'statusReason'>;
@@ -269,7 +279,20 @@ export interface FileGraphInput {
  * for `mutual` blocks, are taken from Lean's environment. Pure.
  */
 export function buildFileGraph(input: FileGraphInput): ProjectGraph {
-  const { relativePath, observation, diagnostics } = input;
+  const { relativePath, diagnostics } = input;
+  // The kernel's acceptance stands only for the session's Lean and options.
+  const environment = input.observation.environment;
+  const observation: FileObservation =
+    environment && environment.status !== 'equivalent'
+      ? {
+          ...input.observation,
+          constants: input.observation.constants.map((constant) =>
+            constant.kernel.verdict === 'accepted'
+              ? { ...constant, kernel: { verdict: 'unknown' as const } }
+              : constant,
+          ),
+        }
+      : input.observation;
   const element = elementFactory(input.documentVersion, observation.capturedAt);
   const lines = input.documentText.split('\n');
   interface Item {
@@ -355,6 +378,13 @@ export function buildFileGraph(input: FileGraphInput): ProjectGraph {
       }
       if (Array.from(axioms).some((name) => !STANDARD_AXIOMS.has(name))) {
         return { status: 'warning', statusReason: 'non-standard-axioms' };
+      }
+      if (
+        own.some((constant) =>
+          kernelMayBeBypassed(constant.kernel, input.documentText, environment),
+        )
+      ) {
+        return { status: 'unverified', statusReason: 'kernel-bypass-undecided' };
       }
       return own.some((constant) => constant.axioms === null)
         ? { status: 'unverified', statusReason: 'dependency-sorry-unknown' }
@@ -490,6 +520,10 @@ export function buildFileGraph(input: FileGraphInput): ProjectGraph {
   if (observation.constants.some((constant) => constant.kernel.verdict === 'unknown')) {
     limitations.push('kernel-undecided');
   }
+  if ((observation.hiddenRefusals ?? []).length > 0) {
+    limitations.push('kernel-refused-unlocated');
+  }
+  limitations.push(...analysisLimitations(environment, observation.kernelScope));
   return {
     schemaVersion: 1,
     scope: 'file',

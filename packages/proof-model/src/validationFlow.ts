@@ -111,6 +111,8 @@ export type FlowStatusReason =
   | 'dependency-refused-by-kernel'
   | 'kernel-refused'
   | 'kernel-refused-dependency'
+  | 'kernel-bypass-undecided'
+  | 'kernel-refused-unlocated'
   | 'non-standard-axiom'
   | 'grouping'
   | 'grouping-reservation'
@@ -388,7 +390,14 @@ export type FlowLimitation =
   | 'declarations-without-constant'
   | 'declarations-truncated'
   | 'declarations-outside-outline'
-  | 'kernel-undecided';
+  | 'kernel-undecided'
+  | 'environment-not-equivalent'
+  | 'environment-unknown'
+  | 'kernel-skipped-by-lake'
+  | 'kernel-libraries-trusted'
+  | 'kernel-imports-unchecked'
+  | 'kernel-project-modules-unknown'
+  | 'kernel-refused-unlocated';
 
 /** What every map has in common, whatever its scope. */
 export interface FlowGraph {

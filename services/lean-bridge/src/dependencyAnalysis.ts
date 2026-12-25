@@ -9,6 +9,8 @@ import type {
   DocumentRange,
   FileObservation,
   KernelObservation,
+  KernelScope,
+  LakeOption,
   LeanConstantKind,
   ObservedDependency,
   ObservedError,
@@ -25,6 +27,7 @@ const PROBE_FILE = 'DependencyProbe.lean';
 const INPUT_FILE = 'Input.lean';
 const REQUEST_FILE = 'request.json';
 const RESULT_FILE = 'result.json';
+const OPTIONS_FILE = 'options.json';
 
 const CONSTANT_KINDS: ReadonlySet<string> = new Set<LeanConstantKind>([
   'theorem',
@@ -45,12 +48,21 @@ export interface ProbeParams {
   leanArgs: string[];
   timeoutMs: number;
   signal: AbortSignal;
+  /** Options Lake gives the file, applied by the probe as Lean's server does. */
+  lakeOptions?: LakeOption[] | null;
 }
 
 /** A result, or the output of a run that yielded none, for the log. */
 export type ProbeOutcome<T> = { result: T; failure: null } | { result: null; failure: string };
 
+/** Names of the options the probe applied, and its Lean version. */
+export interface ProbeRun {
+  leanVersion: string;
+  appliedOptions: string[];
+}
+
 export interface DeclarationAnalysis {
+  run: ProbeRun;
   /** 0-based lines of the errors Lean reported while elaborating the text again. */
   errorLines: number[];
   /** Errors of the command holding the declaration; null when it was not found. */
@@ -60,6 +72,7 @@ export interface DeclarationAnalysis {
 }
 
 export interface FileAnalysis {
+  run: ProbeRun;
   errorLines: number[];
   observation: FileObservation;
 }
@@ -100,6 +113,30 @@ function parseKernel(value: unknown): KernelObservation {
   }
   throw unexpected();
 }
+
+const count = (value: unknown): number =>
+  Number.isInteger(value) && Number(value) >= 0 ? Number(value) : 0;
+
+/** Reach of the kernel check over imported constants; null from older probes. */
+export function parseKernelScope(value: unknown): KernelScope | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  return {
+    projectBuild: value.projectBuild === true,
+    projectChecked: count(value.projectChecked),
+    projectNotChecked: strings(value.projectNotChecked),
+    projectNotCheckedCount: count(value.projectNotCheckedCount),
+    undecided: strings(value.undecided),
+    undecidedCount: count(value.undecidedCount),
+    libraryConstants: count(value.libraryConstants),
+  };
+}
+
+const runOf = (data: Record<string, unknown>): ProbeRun => ({
+  leanVersion: String(data.lean),
+  appliedOptions: strings(data.options),
+});
 
 function parseErrors(value: unknown): ObservedError[] {
   if (!Array.isArray(value)) {
@@ -162,7 +199,7 @@ export function parseProbeResult(text: string): DeclarationAnalysis {
   const errorLines = data.errorLines.map(Number);
   const command = parseCommand(data.command);
   if (data.target === null) {
-    return { errorLines, command, observation: null };
+    return { run: runOf(data), errorLines, command, observation: null };
   }
   if (!isRecord(data.target) || !Array.isArray(data.target.dependencies)) {
     throw unexpected();
@@ -177,6 +214,7 @@ export function parseProbeResult(text: string): DeclarationAnalysis {
     throw unexpected();
   }
   return {
+    run: runOf(data),
     errorLines,
     command,
     observation: {
@@ -190,6 +228,7 @@ export function parseProbeResult(text: string): DeclarationAnalysis {
       dependencyCount: Number(data.target.dependencyCount),
       dependencies: dependencies as ObservedDependency[],
       capturedAt: new Date().toISOString(),
+      kernelScope: parseKernelScope(data.target.kernelScope),
     },
   };
 }
@@ -258,10 +297,20 @@ export function parseFileAnalysis(text: string, files: ProbeFile[]): FileAnalysi
       imported: indexes(value.imported, imported.length),
     };
   };
+  const hiddenRefusals = Array.isArray(data.hiddenRefusals)
+    ? data.hiddenRefusals.flatMap((item: unknown) =>
+        isRecord(item) && typeof item.constant === 'string'
+          ? [{ constant: item.constant, text: String(item.text ?? '') }]
+          : [],
+      )
+    : [];
   return {
+    run: runOf(data),
     errorLines: data.errorLines.map(Number),
     observation: {
       leanVersion: String(data.lean),
+      hiddenRefusals,
+      kernelScope: parseKernelScope(data.kernelScope),
       capturedAt: new Date().toISOString(),
       constants: constants.map((item: unknown) => {
         const range = isRecord(item) ? parseRange(item.range) : null;
@@ -313,7 +362,10 @@ async function runProbe<T>(
   try {
     const pathOf = (name: string) => path.join(dir, name);
     const output = pathOf(RESULT_FILE);
-    const files = { ...inputs, [PROBE_FILE]: DEPENDENCY_PROBE_SOURCE };
+    const files: Record<string, string> = { ...inputs, [PROBE_FILE]: DEPENDENCY_PROBE_SOURCE };
+    if (params.lakeOptions && params.lakeOptions.length > 0) {
+      files[OPTIONS_FILE] = JSON.stringify(params.lakeOptions);
+    }
     for (const [name, text] of Object.entries(files)) {
       fs.writeFileSync(pathOf(name), text, { mode: 0o600 });
     }
@@ -329,6 +381,10 @@ async function runProbe<T>(
         detached: OWN_PROCESS_GROUP,
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
+        env:
+          OPTIONS_FILE in files
+            ? { ...process.env, LVL_PROBE_OPTIONS: pathOf(OPTIONS_FILE) }
+            : process.env,
       });
       const kill = () => killProcessTree(child, 'SIGKILL');
       const timer = setTimeout(() => {
@@ -443,3 +499,71 @@ export const readProjectImports = (
     (pathOf) => ['imports', pathOf(REQUEST_FILE), pathOf(RESULT_FILE)],
     (text) => parseHeaders(text, params.files),
   );
+
+const isOptionValue = (value: unknown): value is LakeOption['value'] =>
+  typeof value === 'boolean' || typeof value === 'string' || Number.isInteger(value);
+
+/** Options in the answer of `lake setup-file`: `setupOptions` before Lake 5, `options` since. */
+export function parseLakeSetup(stdout: string): LakeOption[] | null {
+  const line = stdout
+    .split(/\r?\n/)
+    .map((item) => item.trim())
+    .reverse()
+    .find((item) => item.startsWith('{'));
+  if (!line) {
+    return null;
+  }
+  try {
+    const data: unknown = JSON.parse(line);
+    if (!isRecord(data)) {
+      return null;
+    }
+    const options = data.setupOptions ?? data.options ?? {};
+    if (!isRecord(options) || Array.isArray(options)) {
+      return null;
+    }
+    return Object.entries(options).flatMap(([name, value]) =>
+      isOptionValue(value) ? [{ name, value }] : [],
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Options Lake gives a file, as Lean's server reads them when it opens it. Lake may
+ * build the file's imports first, as the server does. Null when Lake does not answer.
+ */
+export async function readLakeOptions(params: {
+  projectRoot: string;
+  lakeExecutable: string;
+  file: string;
+  timeoutMs: number;
+  signal: AbortSignal;
+}): Promise<LakeOption[] | null> {
+  const args = ['setup-file', params.file];
+  assertSafeProcessArgs(args);
+  return new Promise((resolve) => {
+    let out = '';
+    const child = spawn(params.lakeExecutable, args, {
+      cwd: params.projectRoot,
+      shell: false,
+      detached: OWN_PROCESS_GROUP,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const kill = () => killProcessTree(child, 'SIGKILL');
+    const timer = setTimeout(kill, params.timeoutMs);
+    params.signal.addEventListener('abort', kill, { once: true });
+    child.stdout.on('data', (chunk: Buffer) => {
+      out = (out + chunk.toString('utf8')).slice(-MAX_LOG_CHARS);
+    });
+    const done = (code: number | null) => {
+      clearTimeout(timer);
+      params.signal.removeEventListener('abort', kill);
+      resolve(code === 0 ? parseLakeSetup(out) : null);
+    };
+    child.on('error', () => done(null));
+    child.on('close', done);
+  });
+}

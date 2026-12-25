@@ -93,6 +93,9 @@ describe('unsaved state in the workbench', () => {
     renderWorkbench({ hasUnsavedChanges: false });
     expect(screen.queryByText(u.badge)).not.toBeInTheDocument();
     expect(screen.queryByRole('img', { name: u.fileMark })).not.toBeInTheDocument();
+    // The open file is marked as saved, in green.
+    expect(screen.getByRole('img', { name: u.fileSavedMark })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /A\.lean/ })).toHaveClass('text-emerald-700');
     expect(screen.getByRole('button', { name: t.actions.saveDocument })).toBeDisabled();
     expect(screen.getByText(new RegExp(`· ${t.editor.synced}$`))).toBeInTheDocument();
   });
@@ -103,6 +106,7 @@ describe('unsaved state in the workbench', () => {
     expect(screen.getAllByText(u.badge)).toHaveLength(2);
     expect(screen.getByRole('img', { name: u.fileMark })).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`· ${t.editor.unsavedChanges}$`))).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: u.fileSavedMark })).not.toBeInTheDocument();
     const save = screen.getByRole('button', { name: t.actions.saveDocument });
     expect(save).toBeEnabled();
     fireEvent.click(save);
@@ -142,6 +146,7 @@ describe('unsaved state in the workbench', () => {
     expect(screen.queryByText(u.badge)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: t.actions.saveDocument })).toBeDisabled();
     expect(screen.getByRole('img', { name: u.fileMark })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: u.fileSavedMark })).not.toBeInTheDocument();
   });
 });
 

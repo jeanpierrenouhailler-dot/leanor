@@ -537,6 +537,14 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                   <ul className="space-y-1">
                     {project.files.map((file) => {
                       const isSelected = activeDocument?.relativePath === file.relativePath;
+                      // The open file of a user project: green once the editor holds what is
+                      // on disk, amber while it has unsaved changes.
+                      const savedState =
+                        isSelected && !project.isIsolatedDemo
+                          ? unsaved
+                            ? 'unsaved'
+                            : 'saved'
+                          : null;
                       const isLeanFile = file.extension === '.lean';
                       const configTip = isLeanFile
                         ? t.tooltips.wbFileEntry
@@ -548,11 +556,15 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                             onClick={() => onSelectFile(file.relativePath)}
                             title={configTip}
                             className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-colors cursor-pointer ${
-                              isSelected
-                                ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-medium'
-                                : isLeanFile
-                                  ? 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                              savedState === 'saved'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-medium ring-1 ring-emerald-200 dark:ring-emerald-800'
+                                : savedState === 'unsaved'
+                                  ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-medium ring-1 ring-amber-200 dark:ring-amber-800'
+                                  : isSelected
+                                    ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-medium'
+                                    : isLeanFile
+                                      ? 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                      : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                             }`}
                           >
                             <span className="flex items-center gap-2 min-w-0">
@@ -568,6 +580,15 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                                 />
                               )}
                               <span className="truncate font-mono">{file.relativePath}</span>
+                              {savedState === 'saved' ? (
+                                <CheckCircle2
+                                  className="shrink-0 w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                                  role="img"
+                                  aria-label={t.unsaved.fileSavedMark}
+                                >
+                                  <title>{t.unsaved.fileSavedMark}</title>
+                                </CheckCircle2>
+                              ) : null}
                               {isSelected && unsaved ? (
                                 <span
                                   className="shrink-0 w-2 h-2 rounded-full bg-amber-500"
@@ -582,7 +603,13 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                                 </span>
                               ) : null}
                             </span>
-                            <span className="text-[11px] text-slate-400 font-mono tabular-nums shrink-0">
+                            <span
+                              className={`text-[11px] font-mono tabular-nums shrink-0 ${
+                                savedState === 'saved'
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-slate-400'
+                              }`}
+                            >
                               {file.sizeBytes}B
                             </span>
                           </button>
