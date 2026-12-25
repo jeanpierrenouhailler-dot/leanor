@@ -20,7 +20,7 @@ import {
   type LeanSyncPoint,
 } from '../../apps/web/src/useValidationFlow';
 import { useFlowDependencies } from '../../apps/web/src/useFlowDependencies';
-import { useProjectGraph } from '../../apps/web/src/useProjectGraph';
+import { projectMapRevision, useProjectGraph } from '../../apps/web/src/useProjectGraph';
 import { DependencyBar } from '../../apps/web/src/components/DependencyBar';
 import { flowTranslations, getDictionary } from '@lvl/i18n';
 import {
@@ -982,6 +982,27 @@ describe('useProjectGraph', () => {
     expect(result.current).toMatchObject({ phase: 'idle', graph: { freshness: 'stale' } });
     rerender({ ...props, subject: 'other', revision: 2 });
     expect(result.current.graph).toBeNull();
+  });
+
+  it('gives the project map a new revision after a sync or a save, not otherwise', () => {
+    const files = [{ relativePath: 'A.lean', sizeBytes: 12 }];
+    const at = projectMapRevision('s', { relativePath: 'A.lean', version: 2 }, files);
+    expect(projectMapRevision('s', { relativePath: 'A.lean', version: 2 }, [...files])).toBe(at);
+    // Lean got another text of a file: its imports may differ.
+    expect(projectMapRevision('s', { relativePath: 'A.lean', version: 3 }, files)).not.toBe(at);
+    // Saved (another size), added or removed file.
+    expect(
+      projectMapRevision('s', { relativePath: 'A.lean', version: 2 }, [
+        { relativePath: 'A.lean', sizeBytes: 40 },
+      ]),
+    ).not.toBe(at);
+    expect(
+      projectMapRevision('s', { relativePath: 'A.lean', version: 2 }, [
+        ...files,
+        { relativePath: 'B.lean', sizeBytes: 1 },
+      ]),
+    ).not.toBe(at);
+    expect(projectMapRevision(null, null, files)).toBeNull();
   });
 
   it('reports a refusal and the end of the session', async () => {

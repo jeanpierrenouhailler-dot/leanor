@@ -23,6 +23,7 @@ import {
   buildFileGraph,
   buildProjectGraph,
   describeEnvironment,
+  PROJECT_CONFIG_FILES,
   type AnalysisEnvironment,
   type LakeOption,
 } from '@lvl/proof-model';
@@ -83,8 +84,37 @@ interface ActiveSessionRecord {
   executable: string;
   /** Arguments leading to the `lean` command (`env lean` behind Lake). */
   leanArgs: string[];
+  /**
+   * Size and modification time of the project's sources and Lake files when Lean
+   * last opened each document: its imports were read then, not since.
+   */
+  importStamps?: Map<string, ProjectStamp>;
   /** Last Mathlib `#find` sent to the hidden document of this session. */
   patternSearch?: { uri: string; version: number; pattern: string; startedAt: number };
+}
+
+/** Path → "size:mtime" of the files that decide what Lean reads for a document. */
+type ProjectStamp = Map<string, string>;
+
+function stampProject(root: string): ProjectStamp {
+  const stamp: ProjectStamp = new Map();
+  for (const relativePath of [...PROJECT_CONFIG_FILES, ...listLeanSources(root)]) {
+    try {
+      const stat = fs.statSync(path.join(root, relativePath));
+      stamp.set(relativePath, `${stat.size}:${stat.mtimeMs}`);
+    } catch {
+      // Absent: compared as such.
+    }
+  }
+  return stamp;
+}
+
+/** Files added, removed or changed between two stamps, except the document itself. */
+function changedFiles(before: ProjectStamp, after: ProjectStamp, own: string): string[] {
+  const names = new Set([...before.keys(), ...after.keys()]);
+  return Array.from(names)
+    .filter((name) => name !== own && before.get(name) !== after.get(name))
+    .sort((a, b) => a.localeCompare(b));
 }
 
 /** Event stream of one page, identified by the id it generated when loading. */
@@ -734,6 +764,7 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
 
     rec.documents.set(relativePath, document);
     rec.session.lastActivityAt = document.updatedAt;
+    LocalLeanBridgeService.stampImports(rec, relativePath);
     rec.client.openDocument(document.uri, document.content, document.version);
     const diagnostics = await rec.client.waitForDiagnostics(document.uri, 2500);
     const verification = this.verificationOf(rec, document);
@@ -780,6 +811,7 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
         `No LSP activity for ${relativePath} after update — the worker likely dropped the file; re-opening it to recover.`,
       );
       rec.client.invalidateDocumentState(document.uri);
+      LocalLeanBridgeService.stampImports(rec, relativePath);
       rec.client.openDocument(document.uri, content, version);
       diagnostics = await rec.client.waitForDiagnostics(document.uri, 2500);
     }
@@ -1125,7 +1157,12 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     );
     LocalLeanBridgeService.assertCurrentDocument(rec, relativePath, doc);
     LocalLeanBridgeService.assertSameErrors(rec, doc, result.errorLines);
-    const environment = LocalLeanBridgeService.environmentOf(rec, result.run, lakeOptions);
+    const environment = LocalLeanBridgeService.environmentOf(
+      rec,
+      result.run,
+      lakeOptions,
+      relativePath,
+    );
     return {
       flow: attachAnalysis(
         flow,
@@ -1224,7 +1261,12 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     );
     LocalLeanBridgeService.assertCurrentDocument(rec, relativePath, doc);
     LocalLeanBridgeService.assertSameErrors(rec, doc, result.errorLines);
-    const environment = LocalLeanBridgeService.environmentOf(rec, result.run, lakeOptions);
+    const environment = LocalLeanBridgeService.environmentOf(
+      rec,
+      result.run,
+      lakeOptions,
+      relativePath,
+    );
     for (const refusal of result.observation.hiddenRefusals ?? []) {
       this.appendLog(
         'warn',
@@ -1244,17 +1286,28 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
     };
   }
 
-  /** What the second run shared with the session: same Lean, same options? */
+  /** Lean reads a document's imports when it opens it: what the project was then. */
+  private static stampImports(rec: ActiveSessionRecord, relativePath: string): void {
+    rec.importStamps ??= new Map();
+    rec.importStamps.set(relativePath, stampProject(rec.project.rootPath));
+  }
+
+  /** What the second run shared with the session: same Lean, options and files? */
   private static environmentOf(
     rec: ActiveSessionRecord,
     run: ProbeRun,
     lakeOptions: LakeOption[] | null,
+    relativePath: string,
   ): AnalysisEnvironment {
+    const opened = rec.importStamps?.get(relativePath);
     return describeEnvironment({
       sessionLeanVersion: rec.session.leanVersion ?? null,
       probeLeanVersion: run.leanVersion,
       lakeOptions,
       appliedOptions: run.appliedOptions,
+      changedSinceOpen: opened
+        ? changedFiles(opened, stampProject(rec.project.rootPath), relativePath)
+        : [],
     });
   }
 

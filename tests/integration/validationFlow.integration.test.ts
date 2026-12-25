@@ -986,6 +986,42 @@ describe.skipIf(!env.lean.installed || !env.lake.installed)(
       expect(node('viaSound').status).toBe('validated');
     }, 120_000);
 
+    it('confirms nothing once an import or the lakefile changed since Lean opened the file', async () => {
+      const bypass = path.join(project, 'Phase0Demo/Bypass.lean');
+      fs.appendFileSync(bypass, '\n-- edited outside the session\n');
+      let flow = await analyse('viaSound');
+      expect(flow.limitations).toEqual(
+        expect.arrayContaining(['project-changed-since-open', 'environment-not-equivalent']),
+      );
+      expect(flow.stages.find((s) => s.id === 'kernel')!.outcome).not.toBe('confirmed');
+
+      // Reopened, Lean reads its imports again: the run's answer stands again.
+      await service.openDocument(sessionId, FILE);
+      flow = (
+        await settled(() =>
+          service.getValidationFlowWithDependencies(sessionId, FILE, {
+            declarationName: 'viaSound',
+            occurrence: 0,
+            version: 2,
+          }),
+        )
+      ).flow;
+      expect(flow.limitations).not.toContain('project-changed-since-open');
+      expect(flow.stages.find((s) => s.id === 'kernel')).toMatchObject({ outcome: 'confirmed' });
+
+      fs.appendFileSync(path.join(project, 'lakefile.toml'), '# edited\n');
+      flow = (
+        await settled(() =>
+          service.getValidationFlowWithDependencies(sessionId, FILE, {
+            declarationName: 'viaSound',
+            occurrence: 0,
+            version: 2,
+          }),
+        )
+      ).flow;
+      expect(flow.limitations).toContain('project-changed-since-open');
+    }, 240_000);
+
     it('reports a refused constant that has no place in its own file', async () => {
       const { graph } = await settled(() =>
         service.getFileGraph(sessionId, 'Phase0Demo/Bypass.lean', 1),

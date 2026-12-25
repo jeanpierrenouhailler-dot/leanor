@@ -1,7 +1,7 @@
 # Validation Flow Map — Phase 5.1 : corrections scientifiques restantes et finition visuelle
 
 > [!IMPORTANT]
-> **État : phase en cours, non terminée.** Ce rapport décrit ce qui a réellement été fait le 25 décembre 2026, en deux passes. Première passe : les priorités P0 (noyau et environnement Lake). Seconde passe : les priorités P1 sur l'analyse Lean (`mutual`, couverture, cas particuliers de Lean 4). Les performances, la minimap, les plateformes et la finition visuelle **ne sont pas faites** : la section 4 donne la liste, avec la raison. Aucun résultat ci-dessous n'est annoncé sans avoir été exécuté.
+> **État : phase en cours, non terminée.** Ce rapport décrit ce qui a réellement été fait le 25 décembre 2026, en trois passes. Première passe : les priorités P0 (noyau et environnement Lake). Seconde passe : les priorités P1 sur l'analyse Lean (`mutual`, couverture, cas particuliers de Lean 4). Troisième passe : performances, invalidation des cartes et fichiers modifiés hors de l'application (section 6 du cahier des charges, voir 3.8 et 9). La minimap, les plateformes et la finition visuelle **ne sont pas faites** : la section 4 donne la liste, avec la raison. Aucun résultat ci-dessous n'est annoncé sans avoir été exécuté.
 
 ## 1. État initial constaté
 
@@ -97,6 +97,30 @@ Chaque cas a été lancé avec le vrai Lean 4.14.0 dans une copie temporaire de 
 
 Un premier essai de `repeat constructor` suivi de `all_goals exact hp` a donné une erreur. C'est le vrai comportement de Lean (`repeat` n'agit que sur le premier but) : la carte l'a correctement affiché en erreur.
 
+### 3.8 Performances, invalidation et fichiers modifiés hors de l'application (troisième passe)
+
+**Audit.** Le bridge ne garde en cache que la description de l'environnement Lean. Chaque carte est recalculée à la demande. Le frontend garde la dernière carte reçue et la marque « plus à jour » quand sa clé change :
+
+| Carte                | Clé avant cette passe                     | Ce qui la rendait périmée            | Ce qui ne la rendait pas périmée                                          |
+| -------------------- | ----------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| Déclaration          | point de synchronisation (version, texte) | toute modification du fichier ouvert | un import, le lakefile ou `lean-toolchain` modifiés sur le disque         |
+| Fichier              | idem                                      | idem                                 | idem                                                                      |
+| Projet               | identifiant de la session seul            | rien, sauf une nouvelle session      | une synchronisation avec Lean, un enregistrement, un fichier ajouté       |
+| Fichier de l'éditeur | —                                         | —                                    | une modification sur le disque par un autre programme : rien ne le disait |
+
+Quatre défauts, tous corrigés :
+
+1. **Projet Mathlib : aucune acceptation du noyau** (défaut introduit par la première passe). Avec Lake 5 (Lean 4.37), `lake setup-file` sur un fichier qui importe Mathlib répond 7 740 796 octets : il liste chaque fichier compilé importé. Le bridge n'en gardait que les 2 000 derniers caractères. Le JSON devenait illisible, les options étaient déclarées « non lues », l'environnement « inconnu », et toute acceptation du noyau devenait « indécise ». Mesure avant correction, sur `MathlibDemo/Catalogue.lean` : `kernel-undecided` pour `exemple_mul_comm`. Après : `kernel-accepted`. Correction : la réponse est lue en entier, jusqu'à 128 Mo (`MAX_SETUP_BYTES`). Au-delà, les options sont déclarées non lues, ce qui ne valide rien.
+2. **Import ou configuration modifiés sur le disque depuis l'ouverture du fichier.** Lean lit les imports d'un fichier quand il l'ouvre, pas après. La seconde vérification, elle, les lit au moment de l'analyse. Les deux lectures pouvaient donc porter sur des projets différents sans que rien le dise. Correction : à chaque ouverture d'un fichier par Lean, le bridge note la taille et la date de modification des sources du projet et de `lakefile.lean`, `lakefile.toml`, `lean-toolchain` et `lake-manifest.json`. À l'analyse, il compare. Un changement rend l'environnement « différent » (`project-config-changed` ou `sources-changed`), l'acceptation du noyau n'est plus confirmée, et la limite `project-changed-since-open` demande de rouvrir le fichier. Rouvrir le fichier, ou le recharger, remet l'état à zéro (test d'intégration).
+3. **Carte du projet jamais périmée.** Sa clé était l'identifiant de la session. Elle lit pourtant les fichiers du disque et le texte envoyé à Lean. Constaté à la lecture du code. Correction : `projectMapRevision` (session, dernier texte synchronisé, liste et tailles des fichiers). Vérifié dans Chromium : après l'ajout de `import Phase0Demo.ProgressiveExamples` dans `Basic.lean`, synchronisé sans enregistrer, la carte s'est rechargée seule et montre la chaîne `Phase0Demo → Basic → ProgressiveExamples`.
+4. **Fichier ouvert modifié par un autre programme.** L'éditeur gardait l'ancienne version sans rien dire, et c'est elle que Lean vérifiait. Correction : l'application relit le fichier quand la fenêtre revient au premier plan, puis toutes les 5 s si la page est visible. Si le texte du disque diffère de celui lu ou enregistré, un bandeau rouge le dit, avec « Recharger depuis le disque » et « Garder la version de l'éditeur ». Avec des modifications non enregistrées, le bandeau prévient que recharger les perd. Vérifié dans Chromium : bandeau apparu en moins de 6 s après une modification faite en ligne de commande, rechargement correct, console sans erreur.
+
+Non fait dans cette passe :
+
+- **Pas de cache des résultats de la sonde.** Chaque carte relance une élaboration complète (voir 9 : deux demandes de suite prennent le même temps). Une clé sûre existe maintenant (texte, empreinte du projet, options, version de Lean), mais un cache faux validerait un résultat périmé : il n'est pas ajouté sans l'accord du mainteneur.
+- Un fichier supprimé ou renommé sur le disque pendant qu'il est ouvert n'est pas signalé par le bandeau : la lecture échoue et l'application se tait. La liste des fichiers se met à jour au prochain rechargement du projet.
+- Les temps de mise en page et de rendu du SVG n'ont pas été mesurés séparément.
+
 ## 4. Défauts non corrigés et justification
 
 | Exigence                                                                | État                                                   | Raison                                                                                                                                                                                                        |
@@ -106,7 +130,7 @@ Un premier essai de `repeat constructor` suivi de `all_goals exact hp` a donné 
 | 5.1 Relations réciproques des blocs `mutual`                            | Fait (seconde passe), voir 3.5                         | Les membres d'un bloc `mutual` n'ont toujours pas de carte détaillée : le serveur Lean ne les liste pas dans le plan du fichier (`documentSymbol`).                                                           |
 | 5.2 Couverture des déclarations analysées                               | Fait pour les trois cartes, voir 3.6                   | Le nombre de déclarations Mathlib non analysées n'est pas compté : seules les bibliothèques réellement utilisées sont regroupées.                                                                             |
 | 5.3 `native_decide`, `case`, `repeat`, preuves par terme, noms inconnus | Vérifié avec le vrai Lean, un défaut corrigé, voir 3.7 | —                                                                                                                                                                                                             |
-| 6. Benchmarks réalistes, cache, fichiers modifiés hors de l'application | Non fait                                               | Pas commencé. Aucun chiffre n'est annoncé.                                                                                                                                                                    |
+| 6. Benchmarks réalistes, cache, fichiers modifiés hors de l'application | Fait en partie (troisième passe), voir 3.8 et 9        | Quatre défauts corrigés. Pas de cache des résultats de la sonde ; rendu SVG non mesuré à part ; fichier supprimé ou renommé pendant qu'il est ouvert non signalé.                                             |
 | 7. Accessibilité de la minimap                                          | Non fait                                               | Pas commencé.                                                                                                                                                                                                 |
 | 8. Windows et macOS                                                     | Non testé                                              | Aucune machine Windows ou macOS disponible. Seul Linux (Debian 13) a été utilisé.                                                                                                                             |
 | 9. Finition visuelle, captures avant/après                              | Non fait                                               | Pas commencé. Seul changement visuel : le fichier enregistré en vert, voir 5.                                                                                                                                 |
@@ -119,6 +143,13 @@ Un premier essai de `repeat constructor` suivi de `all_goals exact hp` a donné 
 - `packages/proof-model/src/analysisEnvironment.ts` (nouveau) : `describeEnvironment`, `KernelScope`, `LakeOption`.
 - `packages/proof-model/src/attachDependencies.ts`, `projectGraph.ts`, `validationFlow.ts`, `index.ts` : `trustedObservation`, `analysisLimitations`, `kernelMayBeBypassed`, nouveaux statuts et nouvelles limites.
 - `packages/i18n/src/flowTranslations.ts` : textes FR/EN des 2 statuts et des 7 limites.
+- Troisième passe :
+  - `services/lean-bridge/src/dependencyAnalysis.ts` : réponse de `lake setup-file` lue en entier (`MAX_SETUP_BYTES`).
+  - `services/lean-bridge/src/bridgeService.ts` : empreinte du projet à l'ouverture d'un fichier (`stampProject`, `stampImports`), fichiers changés depuis (`changedFiles`), transmis à `describeEnvironment`.
+  - `packages/proof-model/src/analysisEnvironment.ts` : `changedSinceOpen`, différences `project-config-changed` et `sources-changed`, `PROJECT_CONFIG_FILES`.
+  - `packages/proof-model/src/attachDependencies.ts`, `validationFlow.ts`, `packages/i18n/src/flowTranslations.ts` : limite `project-changed-since-open`.
+  - `apps/web/src/useProjectGraph.ts` (`projectMapRevision`) et `apps/web/src/App.tsx` : clé de la carte du projet ; surveillance du fichier ouvert sur le disque.
+  - `apps/web/src/components/WorkbenchView.tsx`, `packages/i18n/src/translations.ts` : bandeau « modifié sur le disque ».
 - Sans lien avec la phase, à la demande du mainteneur : `apps/web/src/components/WorkbenchView.tsx` et `packages/i18n/src/translations.ts`. Le fichier ouvert s'affiche en vert avec une coche « enregistré sur le disque » quand il est enregistré, et en orange quand il ne l'est pas.
 
 ## 6. Architecture
@@ -129,6 +160,13 @@ Pas de changement d'architecture : même sonde, même processus, même SVG. Deux
 - l'observation porte deux champs facultatifs, `environment` et `kernelScope`, absents des résultats plus anciens.
 
 ## 7. Tests ajoutés
+
+Troisième passe :
+
+- `tests/unit/analysisEnvironment.test.ts` : 2 tests. L'environnement devient « différent » quand une source ou la configuration a changé. Une réponse de Lake de plus de 3 Mo est lue en entier (faux exécutable `lake` ; le test échoue si la limite de lecture est remise à 2 000 octets, vérifié).
+- `tests/frontend/unsavedChanges.test.tsx` : 3 tests sur le fichier modifié hors de l'application (bandeau puis rechargement ; avertissement avec modifications non enregistrées puis « Garder la version de l'éditeur » ; silence après un enregistrement fait par l'application).
+- `tests/frontend/validationExplorer.test.tsx` : 1 test de `projectMapRevision`.
+- `tests/integration/validationFlow.integration.test.ts` : 1 test avec le vrai Lean 4.14. `Bypass.lean` modifié sur le disque → limite `project-changed-since-open`, noyau non confirmé ; fichier rouvert → confirmé ; `lakefile.toml` modifié → limite de nouveau.
 
 Seconde passe :
 
@@ -160,6 +198,8 @@ Première passe :
 
 ## 8. Tests exécutés et résultats
 
+Troisième passe : `npm run lint` OK, `npm run format:check` OK, `npm run build` et `npm run build:bridge` OK. `npx vitest run tests/unit tests/frontend tests/security` : 427 réussis sur 427. `npx vitest run tests/integration` : 7 fichiers, 64 réussis sur 64. L'empreinte des fichiers de `mathlib-demo` (hors `.lake`) est identique avant et après. Essai dans Chromium (serveur de test sur le port 3100, projet copié dans un dossier temporaire, serveur arrêté et copie supprimée ensuite) : fichier enregistré en vert, bandeau « modifié sur le disque », rechargement, section « Ce que couvre cette carte », carte du projet rechargée après une synchronisation.
+
 Seconde passe : `npm run lint` OK, `npm run format:check` OK. `npx vitest run tests/unit tests/frontend tests/security` : 421 réussis sur 421. `npx vitest run tests/integration` : 7 fichiers, 63 réussis sur 63.
 
 Première passe :
@@ -178,7 +218,23 @@ Non exécutés : `cargo test` (rien n'a changé côté Rust), construction du pa
 
 ## 9. Benchmarks
 
-Seul `lake setup-file` a été mesuré : 137 à 146 ms sur 3 essais, petit projet compilé. Aucun autre chiffre : les mesures de la section 6 du cahier des charges restent à faire.
+Mesures du 25 décembre 2026, Debian 13, 16 fils d'exécution, 30 Gio de mémoire. Elles ont été prises au niveau du bridge (`LocalLeanBridgeService`, sans navigateur), une fois chacune, avec le vrai Lean. Le pic de mémoire additionne les processus lancés par la mesure (serveur Lean, workers, sonde, Lake), relevés toutes les 200 ms : c'est un ordre de grandeur.
+
+| Projet (Lean)                                                                  | Ouverture + élaboration | Carte du fichier (2 essais)           | Carte du projet   | Carte d'une déclaration (2 essais) | Pic mémoire |
+| ------------------------------------------------------------------------------ | ----------------------- | ------------------------------------- | ----------------- | ---------------------------------- | ----------- |
+| `phase0-demo` copié, 4 fichiers (4.14)                                         | 2,94 s                  | 2,54 s / 2,56 s (4 nœuds)             | 2,26 s (4 nœuds)  | —                                  | 1,32 Gio    |
+| 20 fichiers en chaîne, 30 à 60 théorèmes chacun (4.14), dernier fichier        | 4,27 s                  | 3,63 s / 3,62 s (62 nœuds, 60 arêtes) | 2,23 s (21 nœuds) | 2,72 s / 2,78 s (81 nœuds)         | 1,36 Gio    |
+| 20 blocs `mutual` dans un fichier (4.14)                                       | 3,43 s                  | 2,74 s / 2,73 s (60 nœuds, 60 arêtes) | 2,24 s            | 2,63 s / 2,67 s (17 nœuds)         | 1,32 Gio    |
+| `mathlib-demo`, `Catalogue.lean`, `import Mathlib` (4.37.0-rc2), lecture seule | 10,84 s                 | 6,26 s / 6,43 s (18 nœuds)            | 1,57 s (3 nœuds)  | 6,22 s / 6,17 s (20 nœuds)         | 13,45 Gio   |
+
+`lake setup-file` seul : 137 à 146 ms sur un petit projet (première passe).
+
+Ce que montrent ces chiffres :
+
+- Le second essai prend le même temps que le premier : il n'y a pas de cache, chaque carte relance l'élaboration complète du fichier par la sonde (voir 3.8).
+- Avec Mathlib, la sonde charge Mathlib dans son propre processus, en plus du serveur Lean : d'où les 13 Gio. Sur une machine de 16 Go, analyser un fichier Mathlib pendant que le serveur tourne peut manquer de mémoire. Ce n'est pas corrigé.
+- Le projet de 20 fichiers en chaîne et les 20 blocs `mutual` ne posent pas de problème de temps. La mise en page et le rendu du SVG n'ont pas été chronométrés séparément ; ils ne sont compris dans aucun de ces chiffres.
+- Aucun projet aux nombreuses branches de preuve n'a été mesuré à part.
 
 ## 10. Captures avant/après
 
@@ -197,19 +253,21 @@ Seul Linux a été testé. Windows et macOS ne sont pas validés : aucune procé
 
 ## 13. État final de la Validation Flow Map
 
-| Exigence              | État                                                   | Fichiers concernés                                                    | Correction réalisée                                                                                                                                               | Test                                                          |
-| --------------------- | ------------------------------------------------------ | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Fiabilité du noyau    | Partiel                                                | `dependencyProbe.ts`, `attachDependencies.ts`, `projectGraph.ts`      | Constantes importées du projet revérifiées ; « Non vérifié » si le contrôle peut avoir été désactivé et que le noyau n'a pas conclu ; refus sans position signalé | 16 unitaires, 5 intégration : réussis                         |
-| Dépendances importées | Partiel                                                | idem                                                                  | Projet : revérifiées. Bibliothèques : limite affichée                                                                                                             | idem                                                          |
-| Environnement Lake    | Implémenté                                             | `dependencyAnalysis.ts`, `bridgeService.ts`, `analysisEnvironment.ts` | Options `lake setup-file` appliquées, version et options comparées, acceptation retirée hors environnement équivalent                                             | réussis                                                       |
-| Déclarations mutual   | Implémenté (appels), partiel (pas de carte par membre) | `dependencyProbe.ts`, `dependencyAnalysis.ts`, `projectGraph.ts`      | Appels réciproques lus dans les arbres d'information, relation `called-in-source`                                                                                 | unitaires et intégration (4.14) réussis, sonde 4.37 à la main |
-| Complétude            | Implémenté                                             | `projectGraph.ts`, `attachDependencies.ts`, `FlowInspector.tsx`       | « Ce que couvre cette carte » sur les trois cartes                                                                                                                | unitaires et frontend réussis                                 |
-| Couverture Lean 4     | Vérifié, un défaut corrigé                             | `buildValidationFlow.ts`                                              | Limite `iterations-merged` pour `repeat` et `all_goals`                                                                                                           | 4 tests d'intégration réussis                                 |
-| Performances          | Absent                                                 | —                                                                     | Seul `lake setup-file` a été mesuré                                                                                                                               | —                                                             |
-| Accessibilité         | Absent                                                 | —                                                                     | —                                                                                                                                                                 | —                                                             |
-| Responsive design     | Absent                                                 | —                                                                     | —                                                                                                                                                                 | —                                                             |
-| Finition visuelle     | Absent                                                 | —                                                                     | —                                                                                                                                                                 | —                                                             |
+| Exigence              | État                                                   | Fichiers concernés                                                                                | Correction réalisée                                                                                                                                               | Test                                                          |
+| --------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Fiabilité du noyau    | Partiel                                                | `dependencyProbe.ts`, `attachDependencies.ts`, `projectGraph.ts`                                  | Constantes importées du projet revérifiées ; « Non vérifié » si le contrôle peut avoir été désactivé et que le noyau n'a pas conclu ; refus sans position signalé | 16 unitaires, 5 intégration : réussis                         |
+| Dépendances importées | Partiel                                                | idem                                                                                              | Projet : revérifiées. Bibliothèques : limite affichée                                                                                                             | idem                                                          |
+| Environnement Lake    | Implémenté                                             | `dependencyAnalysis.ts`, `bridgeService.ts`, `analysisEnvironment.ts`                             | Options `lake setup-file` appliquées, version et options comparées, acceptation retirée hors environnement équivalent                                             | réussis                                                       |
+| Déclarations mutual   | Implémenté (appels), partiel (pas de carte par membre) | `dependencyProbe.ts`, `dependencyAnalysis.ts`, `projectGraph.ts`                                  | Appels réciproques lus dans les arbres d'information, relation `called-in-source`                                                                                 | unitaires et intégration (4.14) réussis, sonde 4.37 à la main |
+| Complétude            | Implémenté                                             | `projectGraph.ts`, `attachDependencies.ts`, `FlowInspector.tsx`                                   | « Ce que couvre cette carte » sur les trois cartes                                                                                                                | unitaires et frontend réussis                                 |
+| Couverture Lean 4     | Vérifié, un défaut corrigé                             | `buildValidationFlow.ts`                                                                          | Limite `iterations-merged` pour `repeat` et `all_goals`                                                                                                           | 4 tests d'intégration réussis                                 |
+| Performances          | Partiel                                                | `dependencyAnalysis.ts`, `bridgeService.ts`, `useProjectGraph.ts`, `App.tsx`, `WorkbenchView.tsx` | Mesures réelles (9) ; réponse de Lake lue en entier ; cartes invalidées après une modification d'import, de configuration, de synchronisation ou sur le disque    | 7 tests ajoutés, réussis ; Chromium                           |
+| Accessibilité         | Absent                                                 | —                                                                                                 | —                                                                                                                                                                 | —                                                             |
+| Responsive design     | Absent                                                 | —                                                                                                 | —                                                                                                                                                                 | —                                                             |
+| Finition visuelle     | Absent                                                 | —                                                                                                 | —                                                                                                                                                                 | —                                                             |
 
 **Corrections scientifiques réellement obtenues.** Un théorème qui repose sur une déclaration importée du projet et ayant contourné le noyau n'est plus présenté comme validé. Une analyse menée avec d'autres options ou une autre version de Lean ne confirme plus rien.
 
-**À reporter.** Performances et invalidation (section 6), minimap et accessibilité (7), procédure Windows/macOS (8), finition visuelle avec captures réelles avant/après (9).
+**Troisième passe.** Une carte n'est plus présentée comme à jour quand le projet a changé sur le disque, quand un import a été synchronisé, ou quand le fichier ouvert a été modifié par un autre programme. Les projets Mathlib retrouvent la confirmation du noyau, que la première passe leur avait retirée par erreur.
+
+**À reporter.** Cache des résultats de la sonde (avec l'accord du mainteneur), minimap et accessibilité (7), procédure Windows/macOS (8), finition visuelle avec captures réelles avant/après (9).

@@ -400,6 +400,7 @@ export type FlowLimitation =
   | 'kernel-undecided'
   | 'environment-not-equivalent'
   | 'environment-unknown'
+  | 'project-changed-since-open'
   | 'kernel-skipped-by-lake'
   | 'kernel-libraries-trusted'
   | 'kernel-imports-unchecked'

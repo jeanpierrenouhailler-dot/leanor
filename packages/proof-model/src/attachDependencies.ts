@@ -80,6 +80,11 @@ export function analysisLimitations(
   scope: KernelScope | null | undefined,
 ): FlowLimitation[] {
   const out: FlowLimitation[] = [];
+  if (
+    environment?.differences.some((d) => d === 'project-config-changed' || d === 'sources-changed')
+  ) {
+    out.push('project-changed-since-open');
+  }
   if (environment?.status === 'different') {
     out.push('environment-not-equivalent');
   } else if (environment?.status === 'unknown') {

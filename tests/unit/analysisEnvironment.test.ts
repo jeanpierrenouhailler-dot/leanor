@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   attachAnalysis,
@@ -15,6 +18,7 @@ import {
   parseKernelScope,
   parseLakeSetup,
   parseProbeResult,
+  readLakeOptions,
 } from '../../services/lean-bridge/src/dependencyAnalysis';
 
 const SESSION = 'Lean (version 4.14.0, x86_64-unknown-linux-gnu, commit 410fab72, Release)';
@@ -52,6 +56,17 @@ describe('environment of the second run', () => {
     expect(environment({ sessionLeanVersion: null }).status).toBe('unknown');
   });
 
+  it('is different once a source or the configuration changed since Lean opened the file', () => {
+    expect(environment({ changedSinceOpen: ['P/Low.lean'] })).toMatchObject({
+      status: 'different',
+      differences: ['sources-changed'],
+    });
+    expect(environment({ changedSinceOpen: ['lakefile.toml'] }).differences).toEqual([
+      'project-config-changed',
+    ]);
+    expect(environment({ changedSinceOpen: [] }).status).toBe('equivalent');
+  });
+
   it('notices a lakefile that turns the kernel check off', () => {
     const skip = [{ name: 'debug.skipKernelTC', value: true }];
     expect(
@@ -72,6 +87,40 @@ describe('answers of Lake and of the probe', () => {
       ),
     ).toEqual([{ name: 'maxHeartbeats', value: 400000 }]);
     expect(parseLakeSetup('{"paths":{}}')).toEqual([]);
+  });
+
+  it('reads the whole answer of Lake, megabytes long with Mathlib', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lvl-lake-'));
+    try {
+      // A stand-in for lake: one JSON line of 3 MB, as Lake 5 writes for Mathlib.
+      const lake = path.join(dir, 'lake');
+      const imports = JSON.stringify(
+        Object.fromEntries(
+          Array.from({ length: 60000 }, (_, i) => [
+            `Mathlib.M${i}`,
+            [`/x/.lake/packages/mathlib/M${i}.olean`],
+          ]),
+        ),
+      );
+      fs.writeFileSync(
+        path.join(dir, 'answer.json'),
+        `{"importArts":${imports},"options":{"autoImplicit":false}}\n`,
+      );
+      fs.writeFileSync(lake, `#!/bin/sh\ncat "${path.join(dir, 'answer.json')}"\n`, {
+        mode: 0o755,
+      });
+      expect(fs.statSync(path.join(dir, 'answer.json')).size).toBeGreaterThan(3_000_000);
+      const options = await readLakeOptions({
+        projectRoot: dir,
+        lakeExecutable: lake,
+        file: path.join(dir, 'A.lean'),
+        timeoutMs: 10000,
+        signal: new AbortController().signal,
+      });
+      expect(options).toEqual([{ name: 'autoImplicit', value: false }]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('never reads an unclear answer of Lake as "no option"', () => {

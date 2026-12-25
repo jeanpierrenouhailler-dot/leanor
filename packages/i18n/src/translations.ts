@@ -128,6 +128,10 @@ export interface TranslationDictionary {
     fileMark: string;
     fileSavedMark: string;
     importNotice: string;
+    diskChanged: string;
+    diskChangedUnsaved: string;
+    reloadFromDisk: string;
+    keepEditorVersion: string;
     dismiss: string;
     modalTitle: string;
     modalBody: string;
@@ -649,6 +653,12 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       savedLabel: 'Enregistré',
       fileMark: 'modifié, non enregistré',
       fileSavedMark: 'enregistré sur le disque',
+      diskChanged:
+        '{file} a été modifié sur le disque, en dehors de l’application. L’éditeur montre encore l’ancienne version, et c’est elle que Lean vérifie.',
+      diskChangedUnsaved:
+        '{file} a été modifié sur le disque, en dehors de l’application, alors que l’éditeur a des modifications non enregistrées. Recharger les perd ; garder la version de l’éditeur puis enregistrer écrase celle du disque.',
+      reloadFromDisk: 'Recharger depuis le disque',
+      keepEditorVersion: 'Garder la version de l’éditeur',
       importNotice:
         '« {name} » a été ajouté à la fin de {file}. Lean le vérifie, mais le fichier n’est pas encore enregistré : cliquez sur « Enregistrer » pour le garder.',
       dismiss: 'Fermer ce message',
@@ -1631,6 +1641,12 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       savedLabel: 'Saved',
       fileMark: 'changed, not saved',
       fileSavedMark: 'saved on disk',
+      diskChanged:
+        '{file} was changed on disk, outside the application. The editor still shows the previous version, and that is what Lean checks.',
+      diskChangedUnsaved:
+        '{file} was changed on disk, outside the application, while the editor has unsaved changes. Reloading drops them; keeping the editor version then saving overwrites the one on disk.',
+      reloadFromDisk: 'Reload from disk',
+      keepEditorVersion: 'Keep the editor version',
       importNotice:
         '“{name}” was added at the end of {file}. Lean checks it, but the file is not saved yet: click “Save” to keep it.',
       dismiss: 'Close this message',

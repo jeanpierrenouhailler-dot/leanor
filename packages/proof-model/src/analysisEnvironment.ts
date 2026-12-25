@@ -22,7 +22,11 @@ export type EnvironmentDifference =
   /** Lake did not say which options it gives the file. */
   | 'options-unread'
   /** Lake gives options the probe did not apply. */
-  | 'options-not-applied';
+  | 'options-not-applied'
+  /** The lakefile, lean-toolchain or lake-manifest.json changed since Lean opened the file. */
+  | 'project-config-changed'
+  /** Another source of the project changed on disk since Lean opened the file. */
+  | 'sources-changed';
 
 export interface AnalysisEnvironment {
   /** As `lean --version` answered for the session, e.g. "Lean (version 4.14.0, …)". */
@@ -33,6 +37,8 @@ export interface AnalysisEnvironment {
   lakeOptions: LakeOption[] | null;
   /** Names of the options the probe applied. */
   appliedOptions: string[];
+  /** Project files changed on disk since Lean opened the analysed file. */
+  changedSinceOpen: string[];
   status: 'equivalent' | 'different' | 'unknown';
   differences: EnvironmentDifference[];
   /** The lakefile turns the kernel check off (`debug.skipKernelTC`). */
@@ -57,6 +63,15 @@ export interface KernelScope {
 
 export const SKIP_KERNEL_OPTION = 'debug.skipKernelTC';
 
+/** Files that decide how Lake builds and Lean elaborates the project. */
+export const PROJECT_CONFIG_FILES: readonly string[] = [
+  'lakefile.lean',
+  'lakefile.toml',
+  'lean-toolchain',
+  'lake-manifest.json',
+];
+const isProjectConfig = (file: string) => PROJECT_CONFIG_FILES.includes(file);
+
 const versionOf = (session: string): string | null =>
   /version ([^,\s)]+)/.exec(session)?.[1] ?? null;
 
@@ -65,7 +80,10 @@ export function describeEnvironment(input: {
   probeLeanVersion: string;
   lakeOptions: LakeOption[] | null;
   appliedOptions: string[];
+  /** Paths changed since the session opened the file; omitted when not followed. */
+  changedSinceOpen?: string[];
 }): AnalysisEnvironment {
+  const changed = input.changedSinceOpen ?? [];
   const differences: EnvironmentDifference[] = [];
   let unknown = false;
   const session = input.sessionLeanVersion ? versionOf(input.sessionLeanVersion) : null;
@@ -84,11 +102,22 @@ export function describeEnvironment(input: {
       differences.push('options-not-applied');
     }
   }
+  if (changed.some(isProjectConfig)) {
+    differences.push('project-config-changed');
+  }
+  if (changed.some((file) => !isProjectConfig(file))) {
+    differences.push('sources-changed');
+  }
   const different = differences.some(
-    (difference) => difference === 'lean-version' || difference === 'options-not-applied',
+    (difference) =>
+      difference === 'lean-version' ||
+      difference === 'options-not-applied' ||
+      difference === 'project-config-changed' ||
+      difference === 'sources-changed',
   );
   return {
     ...input,
+    changedSinceOpen: changed,
     status: different ? 'different' : unknown ? 'unknown' : 'equivalent',
     differences,
     kernelSkippedByLake: (input.lakeOptions ?? []).some(

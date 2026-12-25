@@ -200,6 +200,14 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 - Vérifications : 421 tests unitaires, frontend et sécurité ; 63 tests d'intégration. Pas encore vu dans le navigateur, pas de paquet.
 - Reste de la phase 5.1 : performances et cache (6), minimap (7), Windows/macOS (8), finition visuelle (9). Voir le rapport.
 
+### 25 décembre 2026 — Phase 5.1, section 6 : performances et invalidation (non commité)
+
+- **Mesures** au niveau du bridge, avec le vrai Lean, sur une copie de `phase0-demo`, un projet de 20 fichiers en chaîne, 20 blocs `mutual` et `mathlib-demo` en lecture seule (empreinte des fichiers vérifiée identique) : 2,2 à 3,6 s par carte sur les petits projets, 6,2 s sur `Catalogue.lean`, 13,4 Gio de pic avec Mathlib (la sonde charge Mathlib une seconde fois). Pas de cache : deux demandes de suite prennent le même temps.
+- **Défaut de la première passe corrigé** : `readLakeOptions` gardait 2 000 caractères d'une réponse de 7,7 Mo (Lake 5 avec Mathlib), donc noyau « indécis » partout sur `mathlib-demo`.
+- **Invalidation** : empreinte du projet (taille, date) prise à chaque ouverture d'un fichier par Lean (`stampImports`), comparée à l'analyse ; limite `project-changed-since-open`. Carte du projet : clé `projectMapRevision`. Fichier ouvert modifié sur le disque : bandeau (`unsaved.diskChanged`), relu au retour de la fenêtre et toutes les 5 s.
+- Vérifications : 427 tests unitaires, frontend et sécurité ; 64 tests d'intégration ; essai dans Chromium (port 3100, copie temporaire, supprimée). Pas de paquet reconstruit.
+- Reste : cache de la sonde (à décider), minimap (7), Windows/macOS (8), finition visuelle (9).
+
 ## 4. Environnement local du mainteneur
 
 - Debian 13, Node.js ≥ 22, elan avec Lean **4.14.0** (démo) et **4.37.0-rc2** (`mathlib-demo`), Rust/Cargo pour Tauri. `rustfmt` n'est pas installé.

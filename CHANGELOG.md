@@ -7,6 +7,12 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Ajouté
 
+- **Phase 5.1, performances et cartes à jour** :
+  - Un fichier ouvert modifié par un autre programme est signalé par un bandeau, avec « Recharger depuis le disque » et « Garder la version de l'éditeur ». L'application relit le fichier quand sa fenêtre revient au premier plan, puis toutes les 5 secondes.
+  - Si un import, le lakefile, `lean-toolchain` ou `lake-manifest.json` a changé sur le disque depuis que Lean a ouvert le fichier, la seconde vérification ne confirme plus rien et demande de rouvrir le fichier.
+  - La carte du projet est rechargée après une synchronisation avec Lean, un enregistrement ou un fichier ajouté. Avant, elle restait celle du début de la session.
+  - Mesures réelles des temps d'analyse et de la mémoire sur quatre projets, dont `mathlib-demo` (rapport, section 9).
+
 - **Phase 5.1, priorités P1 (analyse Lean)** :
   - Les appels réciproques d'un bloc `mutual` (`ev → od`, `od → ev`) apparaissent dans la carte du fichier, avec une relation distincte « appelle dans le source ». Ils sont lus dans les arbres d'information de l'élaborateur de Lean, car le terme compilé ne les montre plus.
   - Chaque carte dit ce qu'elle couvre (« Ce que couvre cette carte ») : fichiers ou déclarations affichés sur trouvés, déclarations non analysées, réponses du noyau, dépendances au `sorry` indéterminé.
@@ -31,6 +37,10 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 - **Les Fondamentaux de Lean** (nouveau menu « Fondamentaux ») : un tutoriel écrit progressif pour apprendre Lean 4 et Mathlib 4, en 9 chapitres (introduction et prérequis, installation avec l'espace disque et la mémoire mesurés, premiers pas, fondamentaux du langage, preuves, Mathlib, exercices, aller plus loin, erreurs fréquentes). 33 exemples résolus, 10 exercices progressifs avec indice et corrigé détaillé, 11 erreurs fréquentes avec le message exact de Lean, un mode « pas à pas » qui montre l'état de la preuve avant chaque ligne, un suivi des exercices réussis, et des liens vers le glossaire. Toutes les réponses de Lean affichées ont été produites par Lean 4.37.0-rc2 (et Mathlib `dee8aeb`) ; la page compare la version de la session Lean avec celle des exemples. Aide contextuelle de l'écran en 5 étapes.
 - **Vérification et mise à jour du tutoriel** : `npm run tutorial:check` compile chaque exemple avec le vrai Lean et signale tout écart avec les réponses affichées ; `-- --record` enregistre les nouvelles réponses ; `npm run tutorial:export` régénère le projet Lean `lean/examples/fundamentals` (avec `lakefile.lean`). Un test d'intégration fait la même vérification.
 - **Glossaire enrichi** : 39 nouveaux termes (Type, univers, def, #eval, simp, omega, induction, Prop et Type, ∀, ∃, noyau, autoImplicit, Lean 3…), chacun avec un identifiant stable ; les termes du tutoriel y mènent directement, l'entrée visée étant mise en évidence. Le code des définitions est affiché comme du code.
+
+### Corrigé
+
+- Sur un projet Mathlib avec Lean 4.37, aucune preuve n'obtenait la confirmation du noyau : la réponse de `lake setup-file` (près de 8 Mo) était tronquée, les options du lakefile passaient pour illisibles et l'environnement pour inconnu. La réponse est maintenant lue en entier.
 
 ### Modifié
 

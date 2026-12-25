@@ -31,6 +31,25 @@ interface UseProjectGraphOptions {
  * Loads the map of a project or of a file. Leaving the map, or any change of
  * what it describes, cancels the request and discards its answer.
  */
+/**
+ * Revision of what the project map reads: the files of the project (a save, a new
+ * or removed file changes their list or sizes) and the last text synced with Lean,
+ * which the map takes for the open file. Null without a session.
+ */
+export function projectMapRevision(
+  sessionId: string | null,
+  lastSync: { relativePath: string; version: number } | null,
+  files: ReadonlyArray<{ relativePath: string; sizeBytes?: number }>,
+): string | null {
+  return sessionId === null
+    ? null
+    : JSON.stringify([
+        sessionId,
+        lastSync ? [lastSync.relativePath, lastSync.version] : null,
+        files.map((file) => [file.relativePath, file.sizeBytes ?? null]),
+      ]);
+}
+
 export function useProjectGraph({
   subject,
   revision,

@@ -23,6 +23,8 @@ import { assertSafeProcessArgs, BridgeSecurityError } from './security';
 
 const MAX_RESULT_BYTES = 8 * 1_048_576;
 const MAX_LOG_CHARS = 2000;
+/** Answer of `lake setup-file`; about 8 MB for a file importing all of Mathlib. */
+const MAX_SETUP_BYTES = 128 * 1_048_576;
 const PROBE_FILE = 'DependencyProbe.lean';
 const INPUT_FILE = 'Input.lean';
 const REQUEST_FILE = 'request.json';
@@ -547,7 +549,10 @@ export async function readLakeOptions(params: {
   const args = ['setup-file', params.file];
   assertSafeProcessArgs(args);
   return new Promise((resolve) => {
-    let out = '';
+    // With Mathlib, Lake 5 lists every imported compiled file: megabytes.
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let tooLarge = false;
     const child = spawn(params.lakeExecutable, args, {
       cwd: params.projectRoot,
       shell: false,
@@ -559,12 +564,20 @@ export async function readLakeOptions(params: {
     const timer = setTimeout(kill, params.timeoutMs);
     params.signal.addEventListener('abort', kill, { once: true });
     child.stdout.on('data', (chunk: Buffer) => {
-      out = (out + chunk.toString('utf8')).slice(-MAX_LOG_CHARS);
+      size += chunk.length;
+      if (size > MAX_SETUP_BYTES) {
+        tooLarge = true;
+        kill();
+      } else {
+        chunks.push(chunk);
+      }
     });
     const done = (code: number | null) => {
       clearTimeout(timer);
       params.signal.removeEventListener('abort', kill);
-      resolve(code === 0 ? parseLakeSetup(out) : null);
+      resolve(
+        code === 0 && !tooLarge ? parseLakeSetup(Buffer.concat(chunks).toString('utf8')) : null,
+      );
     };
     child.on('error', () => done(null));
     child.on('close', done);

@@ -255,6 +255,7 @@ export interface FlowDictionary {
     'kernel-undecided': string;
     'environment-not-equivalent': string;
     'environment-unknown': string;
+    'project-changed-since-open': string;
     'kernel-skipped-by-lake': string;
     'kernel-libraries-trusted': string;
     'kernel-imports-unchecked': string;
@@ -866,6 +867,8 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
         'Pour certaines déclarations, la seconde vérification par le noyau n’a pas pu conclure.',
       'environment-not-equivalent':
         'La seconde vérification n’a pas tourné dans le même environnement que la session Lean (autre version de Lean ou options Lake non appliquées) : ce qu’elle accepte n’est pas présenté comme confirmé. Relancez la session Lean.',
+      'project-changed-since-open':
+        'Un fichier du projet ou sa configuration (lakefile, lean-toolchain) a changé sur le disque depuis que Lean a ouvert ce fichier : Lean n’a pas relu ses imports. Rouvrez le fichier, ou relancez la session Lean, puis analysez à nouveau.',
       'environment-unknown':
         'Impossible d’établir que la seconde vérification a tourné dans le même environnement que la session Lean (options Lake ou version illisibles) : ce qu’elle accepte n’est pas présenté comme confirmé.',
       'kernel-skipped-by-lake':
@@ -1536,6 +1539,8 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
         'For some declarations, the second check by the kernel could not conclude.',
       'environment-not-equivalent':
         'The second check did not run in the same environment as the Lean session (another Lean version, or Lake options not applied): what it accepts is not presented as confirmed. Restart the Lean session.',
+      'project-changed-since-open':
+        'A file of the project or its configuration (lakefile, lean-toolchain) changed on disk since Lean opened this file: Lean has not read its imports again. Reopen the file, or restart the Lean session, then analyse again.',
       'environment-unknown':
         'It cannot be established that the second check ran in the same environment as the Lean session (Lake options or version unreadable): what it accepts is not presented as confirmed.',
       'kernel-skipped-by-lake':

@@ -285,3 +285,118 @@ describe('the app asks before dropping unsaved changes', () => {
     expect(screen.queryByRole('dialog', { name: u.modalTitle })).not.toBeInTheDocument();
   });
 });
+
+describe('a file changed on disk outside the application', () => {
+  const files: Record<string, string> = {};
+  let saves: string[];
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    files['A.lean'] = 'theorem a : True := trivial\n';
+    files['B.lean'] = 'theorem b : True := trivial\n';
+    saves = [];
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const body = init?.body ? JSON.parse(String(init.body)) : {};
+        if (url.endsWith('/health')) return json({ status: 'ok', phase: 1 });
+        if (url.endsWith('/bootstrap')) {
+          return json({
+            token: 'tok-12345678901234567890123456789012',
+            expiresAt: new Date(Date.now() + 60000).toISOString(),
+          });
+        }
+        if (url.endsWith('/environment')) {
+          return json({
+            environment: {
+              osPlatform: 'linux',
+              osRelease: '6.12',
+              elan: { installed: false, path: null, version: null },
+              lean: { installed: false, path: null, version: null },
+              lake: { installed: false, path: null, version: null },
+              readyForFormalVerification: false,
+              checkedAt: new Date().toISOString(),
+              origin: 'app-derived',
+              notes: [],
+            },
+          });
+        }
+        if (url.endsWith('/logs')) return json({ logs: [] });
+        if (url.endsWith('/projects/inspect')) return json({ project: makeProject() });
+        if (url.endsWith('/projects/file')) {
+          return json({ document: makeDocument(body.relativePath, files[body.relativePath]) });
+        }
+        if (url.endsWith('/projects/save-file')) {
+          saves.push(body.content);
+          files[body.relativePath] = body.content;
+          return json({ document: makeDocument(body.relativePath, body.content) });
+        }
+        if (url.endsWith('/projects')) return json({ projects: [makeProject()] });
+        return json({});
+      }),
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  const editor = () => screen.getByRole('textbox', { name: t.panels.leanEditor });
+  const openA = async () => {
+    render(<App />);
+    fireEvent.click((await screen.findAllByRole('button', { name: t.nav.workbench }))[0]);
+    fireEvent.click(await screen.findByText('mes-preuves'));
+    await waitFor(() => expect(editor()).toHaveValue(files['A.lean']));
+  };
+
+  it('says so when the window comes back, and reloads the disk version on request', async () => {
+    await openA();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    files['A.lean'] = 'theorem a : 1 = 1 := rfl\n';
+    fireEvent.focus(window);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(u.diskChanged.replace('{file}', 'A.lean'));
+    // The editor keeps its text until asked.
+    expect(editor()).toHaveValue('theorem a : True := trivial\n');
+
+    fireEvent.click(within(alert).getByRole('button', { name: u.reloadFromDisk }));
+    await waitFor(() => expect(editor()).toHaveValue('theorem a : 1 = 1 := rfl\n'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(saves).toEqual([]);
+  });
+
+  it('warns that unsaved changes would be lost, and can keep the editor version instead', async () => {
+    await openA();
+    fireEvent.change(editor(), { target: { value: 'theorem mine : True := trivial\n' } });
+    files['A.lean'] = 'theorem theirs : True := trivial\n';
+    fireEvent.focus(window);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(u.diskChangedUnsaved.replace('{file}', 'A.lean'));
+
+    fireEvent.click(within(alert).getByRole('button', { name: u.keepEditorVersion }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(editor()).toHaveValue('theorem mine : True := trivial\n');
+    // Still unsaved against the disk's new text; nothing written yet.
+    expect(screen.getAllByText(u.badge).length).toBeGreaterThan(0);
+    expect(saves).toEqual([]);
+
+    // The same disk text is not reported twice.
+    fireEvent.focus(window);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says nothing after the application saved the file itself', async () => {
+    await openA();
+    fireEvent.change(editor(), { target: { value: 'theorem a3 : True := trivial\n' } });
+    fireEvent.click(screen.getAllByRole('button', { name: t.actions.saveDocument })[0]);
+    await waitFor(() => expect(saves).toHaveLength(1));
+    fireEvent.focus(window);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

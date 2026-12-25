@@ -54,7 +54,7 @@ import { MathlibLibraryView } from './components/MathlibLibraryView';
 import { type MathlibCatalogEntry } from '@lvl/proof-model';
 import { useFlowDependencies } from './useFlowDependencies';
 import { useLeanWidgets } from './useLeanWidgets';
-import { useProjectGraph } from './useProjectGraph';
+import { projectMapRevision, useProjectGraph } from './useProjectGraph';
 import { useValidationFlow, type FlowTarget, type LeanSyncPoint } from './useValidationFlow';
 import { TopHeader, type ActivePage } from './components/TopHeader';
 import { WelcomeScreen } from './components/WelcomeScreen';
@@ -1135,6 +1135,65 @@ export function App() {
   const hasUnsavedChangesRef = useRef(false);
   hasUnsavedChangesRef.current = hasUnsavedChanges;
 
+  // Text found on disk that differs from what the open file was when read or saved:
+  // another program changed it. Checked when the window comes back, then every 5 s.
+  const [diskChange, setDiskChange] = useState<{
+    rootPath: string;
+    relativePath: string;
+    content: string;
+  } | null>(null);
+  const watchedPath = project && activeDocument ? activeDocument.relativePath : null;
+  useEffect(() => {
+    if (!project || !watchedPath || !savedFile || savedFile.relativePath !== watchedPath) {
+      setDiskChange(null);
+      return;
+    }
+    const known = savedFile;
+    let stopped = false;
+    const check = () => {
+      if (document.visibilityState === 'hidden') {
+        return;
+      }
+      bridge
+        .readProjectFile(project.rootPath, watchedPath)
+        .then((doc) => {
+          if (stopped) {
+            return;
+          }
+          setDiskChange((previous) =>
+            doc.content === known.content
+              ? null
+              : previous?.content === doc.content
+                ? previous
+                : { rootPath: project.rootPath, relativePath: watchedPath, content: doc.content },
+          );
+        })
+        .catch(() => undefined); // Bridge away or file gone: other messages say so.
+    };
+    const timer = setInterval(check, 5000);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [bridge, project, savedFile, watchedPath]);
+  const isDiskChanged = Boolean(
+    diskChange &&
+    project &&
+    diskChange.rootPath === project.rootPath &&
+    diskChange.relativePath === watchedPath,
+  );
+  /** Takes the disk's text as the saved one: the editor's own is then "not saved". */
+  const keepEditorVersion = useCallback(() => {
+    if (diskChange) {
+      setSavedFile(diskChange);
+      setDiskChange(null);
+    }
+  }, [diskChange]);
+
   /**
    * Resolves true when the action may replace the editor's text: nothing is
    * unsaved, or the user saved or chose to drop the changes.
@@ -1544,9 +1603,20 @@ export function App() {
     flow: validationFlow.flow,
   });
 
+  // The last text Lean received in this session: kept while the editor is ahead of it.
+  const lastProjectSyncRef = useRef<{ relativePath: string; version: number } | null>(null);
+  if (leanSync && session?.id === leanSync.sessionId) {
+    lastProjectSyncRef.current = { relativePath: leanSync.relativePath, version: leanSync.version };
+  } else if (!session) {
+    lastProjectSyncRef.current = null;
+  }
   const projectGraph = useProjectGraph({
     subject: session?.id ?? null,
-    revision: session?.id ?? null,
+    revision: projectMapRevision(
+      session?.id ?? null,
+      lastProjectSyncRef.current,
+      project?.files ?? [],
+    ),
     auto: true,
     isDisplayed: activePage === 'explorer' && explorerLevel === 'project',
     request: (signal) => bridge.getProjectGraph(session!.id, signal),
@@ -2160,6 +2230,12 @@ export function App() {
             onDeleteProject={() => void handleDeleteProject()}
             onSaveDocument={() => void handleSaveDocument()}
             hasUnsavedChanges={hasUnsavedChanges}
+            diskChanged={isDiskChanged}
+            onReloadFromDisk={() => {
+              setDiskChange(null);
+              void handleResetDocument();
+            }}
+            onKeepEditorVersion={keepEditorVersion}
             importNotice={importNotice}
             onDismissImportNotice={() => setImportNotice(null)}
             activeDocument={activeDocument}

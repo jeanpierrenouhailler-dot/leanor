@@ -109,6 +109,10 @@ export interface WorkbenchViewProps {
   /** A theorem was just added to the editor by the library: tell that it is not saved. */
   importNotice?: { name: string; file: string } | null;
   onDismissImportNotice?: () => void;
+  /** The open file changed on disk outside the application. */
+  diskChanged?: boolean;
+  onReloadFromDisk?: () => void;
+  onKeepEditorVersion?: () => void;
   onOpenDemoProject: () => void;
   onInspectExternalProject: (projectPath: string) => void;
   onRequestTrustApproval: () => void;
@@ -168,6 +172,9 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   hasUnsavedChanges,
   importNotice,
   onDismissImportNotice,
+  diskChanged = false,
+  onReloadFromDisk,
+  onKeepEditorVersion,
   onOpenDemoProject,
   onInspectExternalProject,
   onRequestTrustApproval,
@@ -784,6 +791,31 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           />
 
           <div className="p-4 flex-1 flex flex-col space-y-3">
+            {diskChanged && activeDocument ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-start gap-2 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs text-red-900 dark:text-red-100 leading-relaxed"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                <span className="flex-1 min-w-[12rem]">
+                  {(unsaved ? t.unsaved.diskChangedUnsaved : t.unsaved.diskChanged).replace(
+                    '{file}',
+                    activeDocument.relativePath,
+                  )}
+                </span>
+                {onReloadFromDisk ? (
+                  <Button variant="secondary" size="sm" onClick={onReloadFromDisk}>
+                    <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.unsaved.reloadFromDisk}</span>
+                  </Button>
+                ) : null}
+                {onKeepEditorVersion ? (
+                  <Button variant="ghost" size="sm" onClick={onKeepEditorVersion}>
+                    <span>{t.unsaved.keepEditorVersion}</span>
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
             {importNotice && activeDocument?.relativePath === importNotice.file && unsaved ? (
               <div
                 role="status"
