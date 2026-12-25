@@ -208,6 +208,12 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 - Vérifications : 427 tests unitaires, frontend et sécurité ; 64 tests d'intégration ; essai dans Chromium (port 3100, copie temporaire, supprimée). Pas de paquet reconstruit.
 - Reste : cache de la sonde (à décider), minimap (7), Windows/macOS (8), finition visuelle (9).
 
+### 25 décembre 2026 — Phase 5.1, section 7 : minimap (poussé sur `main`)
+
+- `FlowMiniMap.tsx` : groupe focalisable « Mini-carte », flèches (10 %, Maj 25 %) qui s'arrêtent là (`stopPropagation`), phrase de position en `aria-live` seulement avec le focus, couleurs `MINIMAP_FILLS` ≥ 3:1 sur blanc et slate-900, « Non applicable » en contour.
+- Vérifié : 429 tests ; Chromium (Tab, pas exacts de 10 et 25 %). Non vérifié : vrai lecteur d'écran, contraste forcé.
+- Reste : Windows/macOS (8), finition visuelle (9), cache de la sonde (à décider).
+
 ## 4. Environnement local du mainteneur
 
 - Debian 13, Node.js ≥ 22, elan avec Lean **4.14.0** (démo) et **4.37.0-rc2** (`mathlib-demo`), Rust/Cargo pour Tauri. `rustfmt` n'est pas installé.

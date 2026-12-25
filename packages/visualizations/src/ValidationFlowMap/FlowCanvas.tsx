@@ -522,6 +522,10 @@ export const FlowCanvas = React.forwardRef<FlowCanvasHandle, FlowCanvasProps>(fu
             }))
           }
           title={t.canvas.miniMapHelp}
+          label={t.canvas.miniMap}
+          keys={t.canvas.miniMapKeys}
+          position={t.canvas.miniMapPosition}
+          matchesText={t.canvas.miniMapMatches}
         />
       ) : null}
     </div>

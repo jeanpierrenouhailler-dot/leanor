@@ -1,7 +1,7 @@
 # Validation Flow Map — Phase 5.1 : corrections scientifiques restantes et finition visuelle
 
 > [!IMPORTANT]
-> **État : phase en cours, non terminée.** Ce rapport décrit ce qui a réellement été fait le 25 décembre 2026, en trois passes. Première passe : les priorités P0 (noyau et environnement Lake). Seconde passe : les priorités P1 sur l'analyse Lean (`mutual`, couverture, cas particuliers de Lean 4). Troisième passe : performances, invalidation des cartes et fichiers modifiés hors de l'application (section 6 du cahier des charges, voir 3.8 et 9). La minimap, les plateformes et la finition visuelle **ne sont pas faites** : la section 4 donne la liste, avec la raison. Aucun résultat ci-dessous n'est annoncé sans avoir été exécuté.
+> **État : phase en cours, non terminée.** Ce rapport décrit ce qui a réellement été fait le 25 décembre 2026, en quatre passes. Première passe : les priorités P0 (noyau et environnement Lake). Seconde passe : les priorités P1 sur l'analyse Lean (`mutual`, couverture, cas particuliers de Lean 4). Troisième passe : performances, invalidation des cartes et fichiers modifiés hors de l'application (section 6 du cahier des charges, voir 3.8 et 9). Quatrième passe : accessibilité de la minimap (section 7, voir 3.9). Les plateformes et la finition visuelle **ne sont pas faites** : la section 4 donne la liste, avec la raison. Aucun résultat ci-dessous n'est annoncé sans avoir été exécuté.
 
 ## 1. État initial constaté
 
@@ -121,6 +121,28 @@ Non fait dans cette passe :
 - Un fichier supprimé ou renommé sur le disque pendant qu'il est ouvert n'est pas signalé par le bandeau : la lecture échoue et l'application se tait. La liste des fichiers se met à jour au prochain rechargement du projet.
 - Les temps de mise en page et de rendu du SVG n'ont pas été mesurés séparément.
 
+### 3.9 Accessibilité de la minimap (quatrième passe)
+
+État constaté : la minimap était masquée aux technologies d'assistance (`aria-hidden`) et ne répondait qu'à la souris. Le reste de la carte se pilote déjà au clavier (flèches, zoom, ajuster), donc rien n'était inaccessible. Mais la vue d'ensemble, elle, ne disait rien à qui ne la voit pas. Trois de ses couleurs étaient aussi sous le contraste de 3:1 demandé pour les éléments graphiques (WCAG 1.4.11), mesuré avec la formule de luminance relative :
+
+| Statut         | Avant (clair / sombre)       | Contraste avant | Après                               | Contraste après |
+| -------------- | ---------------------------- | --------------- | ----------------------------------- | --------------- |
+| Avertissement  | amber-500 / amber-400        | 2,15 / 10,69    | amber-600 / amber-400               | 3,19 / 10,69    |
+| Non vérifié    | slate-400 / slate-500        | 2,56 / 3,75     | slate-500 / slate-400               | 4,76 / 6,96     |
+| Non applicable | slate-300 / slate-600, plein | 1,48 / 2,36     | contour seul, slate-500 / slate-400 | 4,76 / 6,96     |
+
+Les contrastes sont calculés contre le blanc et contre slate-900 (`#0f172a`). Le fond réel de la minimap est blanc ou slate-900 à 95 % d'opacité, posé sur la carte : l'écart est faible, il n'a pas été mesuré à l'écran. « Non applicable » se distingue désormais de « Non vérifié » par sa forme (rectangle vide), pas par une couleur pâle.
+
+Corrections (`FlowMiniMap.tsx`, `FlowCanvas.tsx`, textes `canvas.miniMapKeys`, `miniMapPosition`, `miniMapMatches`) :
+
+- La minimap est un groupe nommé « Mini-carte », atteint par Tab après les nœuds de la carte. Sa description dit les touches.
+- Les flèches déplacent la partie visible de 10 % de la carte, Maj + flèches de 25 %. Elles n'agissent pas en plus sur la carte autour.
+- Tant qu'elle a le focus, une phrase lue par les lecteurs d'écran (`aria-live="polite"`) dit ce qui est visible : « Partie visible : 3 élément(s) sur 6, de 19 à 81 % de la largeur et de 17 à 48 % de la hauteur. », plus le nombre de résultats de recherche visibles. Elle se tait quand le focus est ailleurs, pour que les déplacements de la carte ne soient pas lus à chaque fois.
+- Le dessin lui-même reste masqué aux lecteurs d'écran : les rectangles n'apportent rien de plus que cette phrase.
+- Anneau de focus bleu visible.
+
+Vérifié dans Chromium (projet de démonstration, carte de `arith_reorder_demo` agrandie quatre fois) : Tab atteint « Mini-carte » ; la flèche vers le bas fait passer la partie visible de 17 % à 27 % de la hauteur, Maj + flèche de 27 % à 52 %, exactement les pas prévus, donc la carte autour n'a pas bougé en plus ; la phrase suit. **Non vérifié** : avec un vrai lecteur d'écran (Orca, NVDA, VoiceOver), et en mode de contraste forcé de Windows.
+
 ## 4. Défauts non corrigés et justification
 
 | Exigence                                                                | État                                                   | Raison                                                                                                                                                                                                        |
@@ -131,7 +153,7 @@ Non fait dans cette passe :
 | 5.2 Couverture des déclarations analysées                               | Fait pour les trois cartes, voir 3.6                   | Le nombre de déclarations Mathlib non analysées n'est pas compté : seules les bibliothèques réellement utilisées sont regroupées.                                                                             |
 | 5.3 `native_decide`, `case`, `repeat`, preuves par terme, noms inconnus | Vérifié avec le vrai Lean, un défaut corrigé, voir 3.7 | —                                                                                                                                                                                                             |
 | 6. Benchmarks réalistes, cache, fichiers modifiés hors de l'application | Fait en partie (troisième passe), voir 3.8 et 9        | Quatre défauts corrigés. Pas de cache des résultats de la sonde ; rendu SVG non mesuré à part ; fichier supprimé ou renommé pendant qu'il est ouvert non signalé.                                             |
-| 7. Accessibilité de la minimap                                          | Non fait                                               | Pas commencé.                                                                                                                                                                                                 |
+| 7. Accessibilité de la minimap                                          | Fait (quatrième passe), voir 3.9                       | Pas essayé avec un vrai lecteur d'écran ni en contraste forcé.                                                                                                                                                |
 | 8. Windows et macOS                                                     | Non testé                                              | Aucune machine Windows ou macOS disponible. Seul Linux (Debian 13) a été utilisé.                                                                                                                             |
 | 9. Finition visuelle, captures avant/après                              | Non fait                                               | Pas commencé. Seul changement visuel : le fichier enregistré en vert, voir 5.                                                                                                                                 |
 
@@ -160,6 +182,13 @@ Pas de changement d'architecture : même sonde, même processus, même SVG. Deux
 - l'observation porte deux champs facultatifs, `environment` et `kernelScope`, absents des résultats plus anciens.
 
 ## 7. Tests ajoutés
+
+Quatrième passe, `tests/frontend/validationExplorer.test.tsx` :
+
+- la minimap est un groupe nommé, focalisable, décrit ; la phrase de position n'est dite qu'avec le focus ; les flèches et Maj + flèches déplacent la vue ;
+- aucune couleur de la minimap sous 3:1 (le test échoue si l'ancienne couleur d'avertissement est remise, vérifié) ; « Non applicable » est dessiné vide.
+
+Le test existant ne vérifie plus `aria-hidden`.
 
 Troisième passe :
 
@@ -197,6 +226,8 @@ Première passe :
 - `tests/frontend/unsavedChanges.test.tsx` : coche verte du fichier enregistré.
 
 ## 8. Tests exécutés et résultats
+
+Quatrième passe : lint, format et build OK ; 429 tests unitaires, frontend et sécurité réussis sur 429. Tests d'intégration non relancés : ni le bridge ni la sonde n'ont changé.
 
 Troisième passe : `npm run lint` OK, `npm run format:check` OK, `npm run build` et `npm run build:bridge` OK. `npx vitest run tests/unit tests/frontend tests/security` : 427 réussis sur 427. `npx vitest run tests/integration` : 7 fichiers, 64 réussis sur 64. L'empreinte des fichiers de `mathlib-demo` (hors `.lake`) est identique avant et après. Essai dans Chromium (serveur de test sur le port 3100, projet copié dans un dossier temporaire, serveur arrêté et copie supprimée ensuite) : fichier enregistré en vert, bandeau « modifié sur le disque », rechargement, section « Ce que couvre cette carte », carte du projet rechargée après une synchronisation.
 
@@ -262,7 +293,7 @@ Seul Linux a été testé. Windows et macOS ne sont pas validés : aucune procé
 | Complétude            | Implémenté                                             | `projectGraph.ts`, `attachDependencies.ts`, `FlowInspector.tsx`                                   | « Ce que couvre cette carte » sur les trois cartes                                                                                                                | unitaires et frontend réussis                                 |
 | Couverture Lean 4     | Vérifié, un défaut corrigé                             | `buildValidationFlow.ts`                                                                          | Limite `iterations-merged` pour `repeat` et `all_goals`                                                                                                           | 4 tests d'intégration réussis                                 |
 | Performances          | Partiel                                                | `dependencyAnalysis.ts`, `bridgeService.ts`, `useProjectGraph.ts`, `App.tsx`, `WorkbenchView.tsx` | Mesures réelles (9) ; réponse de Lake lue en entier ; cartes invalidées après une modification d'import, de configuration, de synchronisation ou sur le disque    | 7 tests ajoutés, réussis ; Chromium                           |
-| Accessibilité         | Absent                                                 | —                                                                                                 | —                                                                                                                                                                 | —                                                             |
+| Accessibilité         | Implémenté pour la minimap                             | `FlowMiniMap.tsx`, `FlowCanvas.tsx`, `flowTranslations.ts`                                        | Clavier, nom, description, position lue, contrastes ≥ 3:1                                                                                                         | 2 tests frontend, Chromium ; pas de lecteur d'écran réel      |
 | Responsive design     | Absent                                                 | —                                                                                                 | —                                                                                                                                                                 | —                                                             |
 | Finition visuelle     | Absent                                                 | —                                                                                                 | —                                                                                                                                                                 | —                                                             |
 
@@ -270,4 +301,4 @@ Seul Linux a été testé. Windows et macOS ne sont pas validés : aucune procé
 
 **Troisième passe.** Une carte n'est plus présentée comme à jour quand le projet a changé sur le disque, quand un import a été synchronisé, ou quand le fichier ouvert a été modifié par un autre programme. Les projets Mathlib retrouvent la confirmation du noyau, que la première passe leur avait retirée par erreur.
 
-**À reporter.** Cache des résultats de la sonde (avec l'accord du mainteneur), minimap et accessibilité (7), procédure Windows/macOS (8), finition visuelle avec captures réelles avant/après (9).
+**À reporter.** Cache des résultats de la sonde (avec l'accord du mainteneur), essai de la minimap avec un vrai lecteur d'écran et accessibilité (7), procédure Windows/macOS (8), finition visuelle avec captures réelles avant/après (9).

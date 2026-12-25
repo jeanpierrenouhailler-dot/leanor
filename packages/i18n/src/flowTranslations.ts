@@ -46,6 +46,9 @@ export interface FlowDictionary {
     expandAll: string;
     miniMap: string;
     miniMapHelp: string;
+    miniMapKeys: string;
+    miniMapPosition: string;
+    miniMapMatches: string;
     collapse: string;
     expand: string;
     hidden: string;
@@ -608,6 +611,11 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       expandAll: 'Tout déplier',
       miniMap: 'Mini-carte',
       miniMapHelp: 'Cliquez ou glissez pour vous déplacer dans la carte.',
+      miniMapKeys:
+        'Vue d’ensemble de la carte. Flèches : déplacer la partie visible ; Maj + flèches : plus vite.',
+      miniMapPosition:
+        'Partie visible : {visible} élément(s) sur {total}, de {left} à {right} % de la largeur et de {top} à {bottom} % de la hauteur.',
+      miniMapMatches: '{count} trouvé(s) par la recherche, dont {visible} visible(s).',
       collapse: 'Replier la branche',
       expand: 'Déplier la branche',
       hidden: '{count} masqués',
@@ -1287,6 +1295,10 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
       expandAll: 'Expand all',
       miniMap: 'Mini-map',
       miniMapHelp: 'Click or drag to move around the map.',
+      miniMapKeys: 'Overview of the map. Arrows: move the visible part; Shift + arrows: faster.',
+      miniMapPosition:
+        'Visible part: {visible} element(s) of {total}, from {left} to {right}% of the width and from {top} to {bottom}% of the height.',
+      miniMapMatches: '{count} found by the search, {visible} of them visible.',
       collapse: 'Collapse branch',
       expand: 'Expand branch',
       hidden: '{count} hidden',

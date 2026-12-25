@@ -7,6 +7,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Ajouté
 
+- **Mini-carte accessible** : elle s'atteint au clavier (Tab), les flèches déplacent la partie visible (Maj : plus vite), et un lecteur d'écran dit ce qui est visible (« 3 élément(s) sur 6, de 19 à 81 % de la largeur… »). Ses couleurs « Avertissement », « Non vérifié » et « Non applicable » passent au-dessus d'un contraste de 3:1 ; « Non applicable » est dessiné vide.
 - **Phase 5.1, performances et cartes à jour** :
   - Un fichier ouvert modifié par un autre programme est signalé par un bandeau, avec « Recharger depuis le disque » et « Garder la version de l'éditeur ». L'application relit le fichier quand sa fenêtre revient au premier plan, puis toutes les 5 secondes.
   - Si un import, le lakefile, `lean-toolchain` ou `lake-manifest.json` a changé sur le disque depuis que Lean a ouvert le fichier, la seconde vérification ne confirme plus rien et demande de rouvrir le fichier.

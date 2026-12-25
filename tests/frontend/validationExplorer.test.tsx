@@ -22,6 +22,7 @@ import {
 import { useFlowDependencies } from '../../apps/web/src/useFlowDependencies';
 import { projectMapRevision, useProjectGraph } from '../../apps/web/src/useProjectGraph';
 import { DependencyBar } from '../../apps/web/src/components/DependencyBar';
+import { MINIMAP_FILLS } from '../../packages/visualizations/src/ValidationFlowMap/FlowMiniMap';
 import { flowTranslations, getDictionary } from '@lvl/i18n';
 import {
   attachAnalysis,
@@ -1284,7 +1285,6 @@ describe('search, filters, overview and levels of detail', () => {
     const map = () => document.querySelector('[data-flow-minimap]');
     const zoomIn = screen.getByRole('button', { name: t.flow.canvas.zoomIn });
     for (let i = 0; i < 4; i += 1) fireEvent.click(zoomIn);
-    expect(map()).toHaveAttribute('aria-hidden', 'true');
     const before = nodes()[0]!.parentElement!.parentElement!.style.transform;
     fireEvent.pointerDown(map()!.querySelector('svg')!, { clientX: 5, clientY: 100, pointerId: 1 });
     expect(nodes()[0]!.parentElement!.parentElement!.style.transform).not.toBe(before);
@@ -1292,6 +1292,42 @@ describe('search, filters, overview and levels of detail', () => {
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(toggle);
     expect(map()).toBeNull();
+  });
+
+  it('can be used with the keyboard and says what is in sight', () => {
+    render(<Map />);
+    const zoomIn = screen.getByRole('button', { name: t.flow.canvas.zoomIn });
+    for (let i = 0; i < 4; i += 1) fireEvent.click(zoomIn);
+    const overview = screen.getByRole('group', { name: t.flow.canvas.miniMap });
+    expect(overview).toHaveAttribute('tabindex', '0');
+    expect(overview).toHaveAccessibleDescription(t.flow.canvas.miniMapKeys);
+    const position = () =>
+      overview.querySelector('[data-flow-minimap-position]')!.textContent ?? '';
+    // Quiet until focused: the map's own moves are not read out.
+    expect(position()).toBe('');
+    fireEvent.focus(overview);
+    expect(position()).toMatch(/^Partie visible : \d+ élément\(s\) sur \d+, de \d+ à \d+ %/);
+
+    const transform = () => nodes()[0]!.parentElement!.parentElement!.style.transform;
+    const before = transform();
+    fireEvent.keyDown(overview, { key: 'ArrowRight' });
+    expect(transform()).not.toBe(before);
+    const once = transform();
+    fireEvent.keyDown(overview, { key: 'ArrowRight', shiftKey: true });
+    expect(transform()).not.toBe(once);
+    fireEvent.blur(overview);
+    expect(position()).toBe('');
+  });
+
+  it('draws every mark of the overview with enough contrast', () => {
+    // Below 3:1 on white or on slate-900 (WCAG 1.4.11), measured for the palette.
+    const tooPale =
+      /(^|\s)(fill-amber-500|fill-slate-300|fill-slate-400|dark:fill-slate-600|dark:fill-slate-500)(\s|$)/;
+    for (const classes of Object.values(MINIMAP_FILLS)) {
+      expect(classes).not.toMatch(tooPale);
+    }
+    // Not applicable differs from unverified by its shape: drawn hollow.
+    expect(MINIMAP_FILLS['not-applicable']).toContain('fill-transparent');
   });
 
   it('folds technical details for beginners and adds raw data for experts', () => {
