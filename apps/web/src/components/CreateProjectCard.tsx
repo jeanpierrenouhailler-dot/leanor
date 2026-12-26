@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, CircleDashed, FolderPlus, Loader2 } from 'lucide-react';
 import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
 import { Button } from '@lvl/ui';
-import type { ProjectCreationStatusResponse } from '../bridgeClient';
+import type { MathlibMode, ProjectCreationStatusResponse } from '../bridgeClient';
 
 /** Same rule as the bridge: a folder and a Lean package name at once. */
 const PROJECT_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
@@ -18,7 +18,7 @@ export interface CreateProjectCardProps {
   /** False when Lake is not installed: nothing can be created. */
   lakeInstalled: boolean;
   getStatus: () => Promise<ProjectCreationStatusResponse>;
-  create: (name: string, withMathlib: boolean) => Promise<ProjectCreationStatusResponse>;
+  create: (name: string, mathlib: MathlibMode) => Promise<ProjectCreationStatusResponse>;
   cancel: () => Promise<ProjectCreationStatusResponse>;
   onOpenProject: (projectPath: string) => void;
 }
@@ -51,7 +51,9 @@ export const CreateProjectCard: React.FC<CreateProjectCardProps> = ({
   const hintId = useId();
   const [stage, setStage] = useState<Stage>('closed');
   const [name, setName] = useState('');
-  const [withMathlib, setWithMathlib] = useState(true);
+  const [mode, setMode] = useState<MathlibMode>('download');
+  // Sharing is the default once the bridge says it is possible, unless the user chose.
+  const modeChosen = useRef(false);
   const [status, setStatus] = useState<ProjectCreationStatusResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
@@ -64,7 +66,10 @@ export const CreateProjectCard: React.FC<CreateProjectCardProps> = ({
   const refresh = useCallback(async () => {
     try {
       const next = await getStatusRef.current();
-      if (mounted.current) setStatus(next);
+      if (mounted.current) {
+        setStatus(next);
+        if (!modeChosen.current) setMode(next.share.available ? 'share' : 'download');
+      }
       return next;
     } catch {
       return null;
@@ -89,6 +94,13 @@ export const CreateProjectCard: React.FC<CreateProjectCardProps> = ({
   }, [refresh, stage, status?.busy]);
 
   const size = formatBytes(status?.mathlibProjectBytes ?? 8.1 * 1024 ** 3, locale);
+  const download = formatBytes(status?.mathlibDownloadBytes ?? 0.54 * 1024 ** 3, locale);
+  const share = status?.share ?? null;
+  const shareValues = {
+    toolchain: share?.toolchain?.replace(/^.*:/, '') ?? '?',
+    rev: share?.mathlibRev?.slice(0, 7) ?? '?',
+    source: share?.source ?? '',
+  };
   const unavailable = !lakeInstalled
     ? c.noLake
     : status && !status.workspaceRoot
@@ -183,32 +195,52 @@ export const CreateProjectCard: React.FC<CreateProjectCardProps> = ({
           ) : null}
         </div>
         <fieldset className="space-y-2">
-          {([true, false] as const).map((option) => (
-            <label
-              key={String(option)}
-              className={`flex items-start gap-2 rounded-lg border p-2.5 cursor-pointer ${
-                withMathlib === option
-                  ? 'border-blue-400 dark:border-blue-600 bg-blue-50 dark:bg-blue-950/40'
-                  : 'border-slate-200 dark:border-slate-700'
-              }`}
-            >
-              <input
-                type="radio"
-                name="with-mathlib"
-                className="mt-0.5"
-                checked={withMathlib === option}
-                onChange={() => setWithMathlib(option)}
-              />
-              <span className="space-y-0.5">
-                <span className="block text-sm font-medium text-slate-900 dark:text-slate-100">
-                  {option ? c.withMathlib : c.withoutMathlib}
+          {(['share', 'download', 'none'] as const).map((option) => {
+            const disabled = option === 'share' && !share?.available;
+            return (
+              <label
+                key={option}
+                data-mathlib-mode={option}
+                className={`flex items-start gap-2 rounded-lg border p-2.5 ${
+                  disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                } ${
+                  mode === option
+                    ? 'border-blue-400 dark:border-blue-600 bg-blue-50 dark:bg-blue-950/40'
+                    : 'border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="mathlib-mode"
+                  className="mt-0.5"
+                  checked={mode === option}
+                  disabled={disabled}
+                  onChange={() => {
+                    modeChosen.current = true;
+                    setMode(option);
+                  }}
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-sm font-medium text-slate-900 dark:text-slate-100">
+                    {option === 'share'
+                      ? c.shareMathlib
+                      : option === 'download'
+                        ? c.withMathlib
+                        : c.withoutMathlib}
+                  </span>
+                  <span className="block text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    {option === 'share'
+                      ? disabled
+                        ? c.shareUnavailable
+                        : fill(c.shareMathlibHelp, shareValues)
+                      : option === 'download'
+                        ? fill(c.withMathlibHelp, { size, download })
+                        : c.withoutMathlibHelp}
+                  </span>
                 </span>
-                <span className="block text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {option ? fill(c.withMathlibHelp, { size }) : c.withoutMathlibHelp}
-                </span>
-              </span>
-            </label>
-          ))}
+              </label>
+            );
+          })}
         </fieldset>
         <div className="flex gap-2">
           <Button type="submit" variant="primary" size="sm">
@@ -227,7 +259,9 @@ export const CreateProjectCard: React.FC<CreateProjectCardProps> = ({
     const folder = root ? `${root.replace(/\/+$/, '')}/${name}` : name;
     const free = status?.freeBytes ?? null;
     const low =
-      withMathlib && free !== null && free < (status?.mathlibProjectBytes ?? 0) * LOW_SPACE_FACTOR;
+      mode === 'download' &&
+      free !== null &&
+      free < (status?.mathlibProjectBytes ?? 0) * LOW_SPACE_FACTOR;
     return frame(
       <div className="space-y-3 max-w-2xl" data-create-project-confirm>
         <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -236,13 +270,19 @@ export const CreateProjectCard: React.FC<CreateProjectCardProps> = ({
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
           <dt className="text-slate-500 dark:text-slate-400">{c.confirmCommand}</dt>
           <dd className="font-mono text-slate-900 dark:text-slate-100 break-all">
-            lake new {name} {withMathlib ? 'math' : 'lib'}
+            {mode === 'share'
+              ? 'lake build'
+              : `lake new ${name} ${mode === 'download' ? 'math' : 'lib'}`}
           </dd>
           <dt className="text-slate-500 dark:text-slate-400">{c.confirmFolder}</dt>
           <dd className="font-mono text-slate-900 dark:text-slate-100 break-all">{folder}</dd>
         </dl>
         <p className="text-xs text-slate-700 dark:text-slate-300">
-          {withMathlib ? fill(c.confirmDownload, { size }) : c.confirmNoDownload}{' '}
+          {mode === 'download'
+            ? fill(c.confirmDownload, { size, download })
+            : mode === 'share'
+              ? fill(c.confirmShare, shareValues)
+              : c.confirmNoDownload}{' '}
           {free === null
             ? c.freeSpaceUnknown
             : fill(c.freeSpace, { size: formatBytes(free, locale) })}
@@ -266,7 +306,7 @@ export const CreateProjectCard: React.FC<CreateProjectCardProps> = ({
             onClick={() => {
               setSending(true);
               setRequestError(null);
-              create(name, withMathlib)
+              create(name, mode)
                 .then((next) => {
                   setStatus(next);
                   setStage('job');
@@ -334,7 +374,7 @@ export const CreateProjectCard: React.FC<CreateProjectCardProps> = ({
                 )}
                 <span className="text-slate-800 dark:text-slate-200">
                   {c.steps[step]}
-                  {step === 'lake-new' && job.withMathlib ? ` ${c.lakeNewMathlib}` : ''}
+                  {step === 'lake-new' && job.mathlib === 'download' ? ` ${c.lakeNewMathlib}` : ''}
                 </span>
                 <span className="text-slate-500 dark:text-slate-400">— {c.stepStates[state]}</span>
               </li>
@@ -383,7 +423,13 @@ export const CreateProjectCard: React.FC<CreateProjectCardProps> = ({
       ) : (
         <div className="space-y-2" role="alert">
           <p className="text-xs text-red-700 dark:text-red-300">
-            {job.cancelled ? c.cancelled : fill(c.failed, { error: job.error ?? '' })}
+            {job.cancelled
+              ? c.cancelled
+              : job.errorCode === 'SHARED_MATHLIB_STALE'
+                ? c.shareStale
+                : job.errorCode === 'SHARED_MATHLIB_REBUILT'
+                  ? c.shareRebuilt
+                  : fill(c.failed, { error: job.error ?? '' })}
           </p>
           {job.folderExists ? (
             <p className="text-[11px] text-slate-500 dark:text-slate-400">

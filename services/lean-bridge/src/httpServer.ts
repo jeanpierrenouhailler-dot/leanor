@@ -16,7 +16,7 @@ import {
   type AiFocusKind,
 } from './openRouter';
 import { MathlibProjectManager, MathlibSetupError } from './mathlib';
-import { ProjectCreationError, ProjectCreator } from './projectCreation';
+import { ProjectCreationError, ProjectCreator, type MathlibMode } from './projectCreation';
 import {
   MATHLIB_ALPHABET_LETTERS,
   MATHLIB_SEARCH_MAX_LIMIT,
@@ -57,10 +57,13 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
     config.allowedRoots,
     (level, message) => service.appendLog(level, 'process', message),
   );
+
   const projectCreator = new ProjectCreator(
     options.mathlibWorkspaceRoot ?? null,
     config.allowedRoots,
     (level, message) => service.appendLog(level, 'process', message),
+    undefined,
+    () => mathlibManager.projectPath,
   );
   const mathlibSearch = new MathlibSearchIndex(
     () => mathlibManager.projectPath,
@@ -287,16 +290,16 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
 
   router.post('/projects/create', (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { name, withMathlib } = req.body ?? {};
-      if (typeof name !== 'string' || typeof withMathlib !== 'boolean') {
+      const { name, mathlib } = req.body ?? {};
+      if (typeof name !== 'string' || typeof mathlib !== 'string') {
         throw new BridgeSecurityError(
-          'name string and withMathlib boolean are required.',
+          'name and mathlib (download, share or none) strings are required.',
           'INVALID_INPUT',
           400,
         );
       }
       // The job runs in the background: progress goes to /projects/create-status.
-      res.status(202).json(projectCreator.start(name, withMathlib));
+      res.status(202).json(projectCreator.start(name, mathlib as MathlibMode));
     } catch (err) {
       if (err instanceof ProjectCreationError) {
         res.status(err.httpStatus).json({ error: err.code, message: err.message });

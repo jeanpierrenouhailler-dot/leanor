@@ -254,6 +254,24 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 
 - **Vérifications** : 472 tests, 64 tests d'intégration ; essai réel sans Mathlib dans Chromium. Non essayé : la création avec Mathlib jusqu'au bout (8 Go), et l'application installée.
 
+### 26 décembre 2026 — Partager le Mathlib de `mathlib-demo`
+
+- Question du mainteneur : chaque projet avec Mathlib retélécharge-t-il 8 Go ?
+  - Mesure : environ 8 Go sur le disque par projet (chaque projet Lake a ses `.lake/packages`).
+  - Le téléchargement est bien plus petit : environ 0,5 Go d'archives, réutilisées depuis `~/.cache/mathlib` pour la même version, plus environ 60 Mo de clones git.
+  - Un nouveau `lake new … math` prend Lean 4.37.1 alors que `mathlib-demo` est en 4.37.0-rc2 sur `master` : presque tout est donc retéléchargé.
+- **Mode `share`** de `ProjectCreator` (`projectCreation.ts`) :
+  - `readSharedMathlib` lit `lean-toolchain` et `lake-manifest.json` de `mathlib-demo` ; Mathlib doit être compilé (`.lake/build/lib`).
+  - `sharedLakefile` écrit un `[[require]]` par paquet, avec `path` relatif.
+  - Étapes : `share-setup`, `share-check` (`lake build --no-build Mathlib`) puis `build` (avec `MATHLIB_NO_CACHE_ON_UPDATE=1`, arrêt si une ligne `Built` désigne un module étranger au projet).
+  - Codes d'erreur `SHARED_MATHLIB_STALE` et `SHARED_MATHLIB_REBUILT`, traduits par la carte.
+  - Route : `POST /projects/create` prend désormais `mathlib: 'download' | 'share' | 'none'` au lieu de `withMathlib`.
+- **Constats sur Lake 4.37** :
+  - `touch` ne rend pas un module périmé : Lake compare les contenus.
+  - Le garde-fou « ligne `Built` » arrive après l'écriture du module : il limite les dégâts sans les empêcher, d'où la vérification préalable `--no-build`.
+  - Avec un Mathlib périmé, `--no-build` écrit un marqueur `<module>.trace.nobuild` dans les paquets partagés, et rien d'autre.
+- **Limite connue** : un projet partagé suit `mathlib-demo` ; si l'on prépare à nouveau Mathlib dans la Bibliothèque, il change de version, et il ne fonctionne plus si `mathlib-demo` est supprimé. Si le Mathlib de `mathlib-demo` devient périmé, ouvrir l'un ou l'autre projet le recompile au même endroit.
+
 ## 4. Environnement local du mainteneur
 
 - Debian 13, Node.js ≥ 22, elan avec Lean **4.14.0** (démo) et **4.37.0-rc2** (`mathlib-demo`), Rust/Cargo pour Tauri. `rustfmt` n'est pas installé.
@@ -267,7 +285,7 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 
 ### 5.1 Prochaines étapes, dans l'ordre conseillé
 
-0. **Créer un projet avec Mathlib** : à essayer par le mainteneur dans l'application installée (téléchargement d'environ 8 Go, durée réelle à noter).
+0. **Créer un projet** : à essayer par le mainteneur dans l'application installée, d'abord en partageant le Mathlib de `mathlib-demo`, puis éventuellement avec sa propre copie (durée réelle du téléchargement à noter).
    **Cockpit de preuve (phase 6)** : le faire essayer au mainteneur dans l'application installée, puis corriger ce qu'il signale. Pistes reportées, à décider avec lui :
    - garder le journal de la chronologie entre deux sessions ;
    - un cockpit à l'échelle du projet ;

@@ -131,7 +131,13 @@ Le menu **Guides** explique comment préparer un cas complexe avant que Lean pui
 ### 🗃️ Projets
 
 - 📋 Liste filtrable de tous les projets de `LEAN_WORKSPACE_ROOT`.
-- 🆕 **Créer un projet** (Accueil) : `lake new <nom> math` (avec Mathlib, environ 8 Go à télécharger) ou `lake new <nom> lib` (sans téléchargement), dans `~/.local/share/LeanVisualLab/workspace` pour l'application de bureau. La commande, le dossier, la taille et l'espace libre s'affichent avant le lancement. Ensuite viennent les étapes en cours et un bouton « Arrêter ». Le projet doit ensuite être approuvé dans l'Espace de travail.
+- 🆕 **Créer un projet** (Accueil), dans `~/.local/share/LeanVisualLab/workspace` pour l'application de bureau, de trois façons :
+  - **Partager le Mathlib de `mathlib-demo`** (choix par défaut dès que Mathlib est préparé dans la Bibliothèque) : rien n'est téléchargé, le projet ne prend que quelques Mo. Il déclare les paquets de `mathlib-demo` comme dépendances locales et suit donc sa version de Mathlib ; il ne fonctionne plus si `mathlib-demo` est supprimé. Lake vérifie d'abord, sans rien compiler, que ce Mathlib est à jour (`lake build --no-build Mathlib`), et la création s'arrête si Lake tentait de le recompiler.
+  - **Avec sa propre copie de Mathlib** : `lake new <nom> math`, environ 0,5 Go d'archives à télécharger (moins si elles sont déjà dans `~/.cache/mathlib` pour la même version) et environ 8 Go sur le disque une fois décompressées. Chaque projet de ce type a sa propre copie.
+  - **Sans Mathlib** : `lake new <nom> lib`, rien n'est téléchargé.
+
+  La commande, le dossier, la taille et l'espace libre s'affichent avant le lancement. Ensuite viennent les étapes en cours et un bouton « Arrêter ». Le projet doit ensuite être approuvé dans l'Espace de travail.
+
 - 📄 **Nouveau fichier** (Espace de travail › Fichiers du projet) : un fichier `.lean` dans un dossier existant d'un projet approuvé. Il commence par `import Mathlib` si le projet dépend de Mathlib. Il n'est jamais créé par-dessus un fichier existant, ni dans le projet de démonstration. Il s'ouvre aussitôt : les théorèmes rapatriés de la Bibliothèque y arrivent.
 - 💾 Enregistrement du fichier courant (projets utilisateur approuvés), renommage et suppression avec confirmation.
 - 🟠 **« Non enregistré »** : tant que le texte de l'éditeur diffère du fichier sur le disque, une pastille l'indique près de « Enregistrer » et dans l'éditeur, un point orange marque le fichier dans la liste, et la ligne sous l'éditeur dit « Non enregistré » ou « Enregistré ». Après « Enregistrer », la taille du fichier se met à jour dans la liste.

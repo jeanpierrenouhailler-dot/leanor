@@ -2291,7 +2291,7 @@ export function App() {
                 locale={locale}
                 lakeInstalled={Boolean(environment?.lake.installed)}
                 getStatus={() => bridge.getProjectCreationStatus()}
-                create={(name, withMathlib) => bridge.createProject(name, withMathlib)}
+                create={(name, mathlib) => bridge.createProject(name, mathlib)}
                 cancel={() => bridge.cancelProjectCreation()}
                 onOpenProject={(projectPath) =>
                   guarded(() => {

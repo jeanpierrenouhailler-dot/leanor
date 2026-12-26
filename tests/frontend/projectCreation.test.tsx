@@ -91,9 +91,12 @@ const idle: ProjectCreationStatusResponse = {
   workspaceRoot: '/home/u/.local/share/LeanVisualLab/workspace',
   freeBytes: 117 * GIB,
   mathlibProjectBytes: 8.1 * GIB,
+  mathlibDownloadBytes: 0.54 * GIB,
   busy: false,
   name: null,
-  withMathlib: false,
+  share: { available: false, source: null, toolchain: null, mathlibRev: null },
+  mathlib: 'none',
+  errorCode: null,
   step: null,
   steps: [],
   lastOutput: null,
@@ -110,7 +113,7 @@ describe('Créer un projet (home)', () => {
       ...idle,
       busy: true,
       name: 'MesPreuves',
-      withMathlib: true,
+      mathlib: 'download',
       step: 'cache-get',
       steps: ['lake-new', 'cache-get', 'build'],
       lastOutput: 'Downloading 7520 files',
@@ -156,13 +159,14 @@ describe('Créer un projet (home)', () => {
     expect(create).not.toHaveBeenCalled();
     expect(screen.getByText('lake new MesPreuves math')).toBeInTheDocument();
     expect(screen.getByText(`${idle.workspaceRoot}/MesPreuves`)).toBeInTheDocument();
-    expect(screen.getByText(/environ 8,1 Go/)).toBeInTheDocument();
+    expect(screen.getByText(/environ 0,5 Go d’archives compressées/)).toBeInTheDocument();
+    expect(screen.getByText(/environ 8,1 Go une fois décompressé/)).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByText(/Espace libre sur le disque : 117 Go/)).toBeInTheDocument(),
     );
 
     fireEvent.click(screen.getByRole('button', { name: fr.projectCreation.start }));
-    await waitFor(() => expect(create).toHaveBeenCalledWith('MesPreuves', true));
+    await waitFor(() => expect(create).toHaveBeenCalledWith('MesPreuves', 'download'));
     expect(await screen.findByText(/Création de « MesPreuves » en cours/)).toBeInTheDocument();
     const steps = document.querySelectorAll('[data-step]');
     expect([...steps].map((step) => step.getAttribute('data-state'))).toEqual([
@@ -206,7 +210,7 @@ describe('Créer un projet (home)', () => {
     fireEvent.change(screen.getByLabelText(en.projectCreation.nameLabel), {
       target: { value: 'Seul' },
     });
-    fireEvent.click(screen.getByLabelText(new RegExp(en.projectCreation.withoutMathlib)));
+    fireEvent.click(screen.getByLabelText(new RegExp(`^${en.projectCreation.withoutMathlib}`)));
     fireEvent.click(screen.getByRole('button', { name: en.projectCreation.next }));
     expect(screen.getByText('lake new Seul lib')).toBeInTheDocument();
     expect(screen.getByText(/Nothing is downloaded/)).toBeInTheDocument();
@@ -241,5 +245,61 @@ describe('Créer un projet (home)', () => {
       />,
     );
     expect(await screen.findByText(fr.projectCreation.noWorkspace)).toBeInTheDocument();
+  });
+
+  it('offers to share the Mathlib of mathlib-demo, by default once it is installed', async () => {
+    const shareable: ProjectCreationStatusResponse = {
+      ...idle,
+      share: {
+        available: true,
+        source: `${idle.workspaceRoot}/mathlib-demo`,
+        toolchain: 'leanprover/lean4:v4.37.0-rc2',
+        mathlibRev: 'dee8aebd1fb112149d288e7514efd6949189b4e1',
+      },
+    };
+    const create = vi.fn().mockResolvedValue({ ...shareable, busy: true, name: 'Partage' });
+    render(
+      <CreateProjectCard
+        t={fr}
+        locale="fr"
+        lakeInstalled
+        getStatus={vi.fn().mockResolvedValue(shareable)}
+        create={create}
+        cancel={vi.fn()}
+        onOpenProject={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: fr.projectCreation.open }));
+    const shareOption = screen.getByLabelText(new RegExp(`^${fr.projectCreation.shareMathlib}`));
+    await waitFor(() => expect(shareOption).toBeChecked());
+    expect(screen.getByText(/Lean v4\.37\.0-rc2, Mathlib dee8aeb/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(fr.projectCreation.nameLabel), {
+      target: { value: 'Partage' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: fr.projectCreation.next }));
+    expect(screen.getByText('lake build')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Aucun téléchargement\. Le projet déclare les paquets/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: fr.projectCreation.start }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith('Partage', 'share'));
+  });
+
+  it('cannot share a Mathlib that is not installed yet', async () => {
+    render(
+      <CreateProjectCard
+        t={fr}
+        locale="fr"
+        lakeInstalled
+        getStatus={vi.fn().mockResolvedValue(idle)}
+        create={vi.fn()}
+        cancel={vi.fn()}
+        onOpenProject={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: fr.projectCreation.open }));
+    expect(screen.getByLabelText(new RegExp(`^${fr.projectCreation.shareMathlib}`))).toBeDisabled();
+    expect(screen.getByText(fr.projectCreation.shareUnavailable)).toBeInTheDocument();
+    expect(screen.getByLabelText(new RegExp(`^${fr.projectCreation.withMathlib}`))).toBeChecked();
   });
 });

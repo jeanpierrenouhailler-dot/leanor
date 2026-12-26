@@ -113,20 +113,30 @@ export interface MathlibStatusResponse {
 }
 
 /** Mirrors `ProjectCreationStatus` of the bridge (`lake new` in the user workspace). */
-export type ProjectCreationStep = 'lake-new' | 'cache-get' | 'build';
+export type ProjectCreationStep =
+  'lake-new' | 'cache-get' | 'share-setup' | 'share-check' | 'build';
+export type MathlibMode = 'download' | 'share' | 'none';
 export interface ProjectCreationStatusResponse {
   workspaceRoot: string | null;
   freeBytes: number | null;
   mathlibProjectBytes: number;
+  mathlibDownloadBytes: number;
+  share: {
+    available: boolean;
+    source: string | null;
+    toolchain: string | null;
+    mathlibRev: string | null;
+  };
   busy: boolean;
   name: string | null;
-  withMathlib: boolean;
+  mathlib: MathlibMode;
   step: ProjectCreationStep | null;
   steps: ProjectCreationStep[];
   lastOutput: string | null;
   createdPath: string | null;
   folderExists: boolean;
   error: string | null;
+  errorCode: 'SHARED_MATHLIB_STALE' | 'SHARED_MATHLIB_REBUILT' | null;
   cancelled: boolean;
 }
 
@@ -551,11 +561,11 @@ export class LeanBridgeClient {
 
   public async createProject(
     name: string,
-    withMathlib: boolean,
+    mathlib: MathlibMode,
   ): Promise<ProjectCreationStatusResponse> {
     return this.request<ProjectCreationStatusResponse>('/projects/create', {
       method: 'POST',
-      body: JSON.stringify({ name, withMathlib }),
+      body: JSON.stringify({ name, mathlib }),
     });
   }
 

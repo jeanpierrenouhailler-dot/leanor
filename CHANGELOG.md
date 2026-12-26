@@ -8,8 +8,12 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 ### Ajouté
 
 - **Créer un projet** (Accueil) : un nouveau projet Lean dans l'espace de travail.
-  - Création avec `lake new <nom> math` (avec Mathlib, environ 8,1 Go mesurés sur `mathlib-demo`, puis `lake exe cache get` et `lake build`) ou `lake new <nom> lib` (rien n'est téléchargé).
-  - Avant le lancement : la commande, le dossier, la taille à télécharger et l'espace libre du disque, avec un avertissement s'il est faible.
+  - **Partager le Mathlib de `mathlib-demo`**, choix par défaut dès qu'il est préparé : le projet déclare les paquets de `mathlib-demo` par `path`, avec sa version de Lean ; rien n'est téléchargé et le projet ne prend que quelques Mo.
+    - `lake build --no-build Mathlib` vérifie d'abord, sans rien compiler, que ce Mathlib est à jour ; sinon la création s'arrête sans rien avoir compilé.
+    - La compilation se fait avec `MATHLIB_NO_CACHE_ON_UPDATE=1`, pour que le crochet de Mathlib ne télécharge rien dans le dossier partagé, et s'arrête dès que Lake recompile un module qui n'est pas celui du projet.
+  - **Avec sa propre copie de Mathlib** : `lake new <nom> math`, puis `lake exe cache get` et `lake build`.
+  - **Sans Mathlib** : `lake new <nom> lib`, rien n'est téléchargé.
+  - Avant le lancement : la commande, le dossier, ce qui sera téléchargé et l'espace disque occupé (affichés séparément : environ 0,5 Go d'archives, environ 8 Go une fois décompressées pour une copie de Mathlib), l'espace libre et un avertissement s'il est faible.
   - Pendant la création : les étapes, la dernière ligne de Lake et un bouton « Arrêter ».
   - Un dossier déjà existant n'est jamais réutilisé.
   - Nouvelles routes `GET /api/bridge/projects/create-status`, `POST …/projects/create` et `POST …/projects/create-cancel`.
@@ -87,6 +91,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Vérifié
 
+- Mathlib partagé : 479 tests unitaires, frontend et sécurité et 64 tests d'intégration passent. Sur une copie de `mathlib-demo` dans Chromium : projet `MesTheoremes` créé en 6 secondes, 9 Mo ; Lean 4.37.0-rc2 y vérifie un théorème qui utilise Mathlib. Après une modification volontaire d'un fichier de Mathlib dans la copie, la création s'arrête sans rien compiler. Dans ces essais, le seul fichier écrit dans les paquets partagés est le marqueur `.trace.nobuild` de Lake. L'empreinte du vrai `mathlib-demo` est restée identique.
 - Créer un projet et Nouveau fichier : 472 tests unitaires, frontend et sécurité (15 nouveaux) et 64 tests d'intégration passent. Dans Chromium, sur un espace de travail temporaire : projet `Seul` créé sans Mathlib par le vrai Lake (Lean 4.37.1), approuvé, puis fichier `Seul/MesTheoremes.lean` créé et ouvert. La création avec Mathlib (téléchargement) n'a été vérifiée que jusqu'à l'écran de confirmation.
 - Cockpit de preuve : lint, format et build OK ; 457 tests unitaires, frontend et sécurité passent (27 nouveaux) ; validation dans Chromium avec le vrai Lean 4.14.0 sur `phase0-demo` (bureau, tablette, mobile ; clair et sombre ; français et anglais ; théorème validé, théorème en erreur, analyse en cours, données partielles, Lean déconnecté). Tests d'intégration non relancés (pont Lean inchangé). Pas encore essayé dans l'application installée.
 - Les 18 théorèmes de `Catalogue.lean` compilent avec Lean 4.37.0-rc2 et Mathlib, sans erreur ni avertissement.
