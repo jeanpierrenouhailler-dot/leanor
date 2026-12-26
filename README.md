@@ -47,6 +47,7 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 | 🔗 **Phase 3** — Dépendances & `mvarId`    | Dépendances réelles (`definition` + `hover`), arbre de buts par `mvarId`/case, branches interactives, état « non résolu » explicite                                                                                                                                                                                          |  ✅  |
 | 🎓 **Après la phase 3**                    | Assistant IA OpenRouter (`:free`), Bibliothèque Mathlib, parcours guidé, exemples progressifs, niveaux d'affichage, durcissement de sécurité                                                                                                                                                                                 |  ✅  |
 | 🗺️ **Explorateur de validation** — v0.2.0  | Carte de ce que Lean a observé (théorème, fichier, projet), dépendances, axiomes, étapes jusqu'au noyau, exports, comparaison de versions, explications IA, widgets `ProofWidgets4`                                                                                                                                          |  ✅  |
+| 📊 **Cockpit de preuve** — phase 6         | Vue graphique de synthèse dans l'Explorateur : verdict, pipeline de validation, évolution des objectifs, tactiques, dépendances, chronologie, synthèse par portée (non publié, version 0.3.0 sur `main`)                                                                                                                     |  ✅  |
 | 🆕 **Non publié** (sur `main`)             | Parcours guidé masqué par défaut (réglage dans Paramètres), fichier `MathlibDemo/Catalogue.lean` avec 18 théorèmes prêts à l'emploi, menu **Guides**, aide contextuelle sur chaque écran, recherche dans tout Mathlib, recherche par forme d'énoncé (`#find`), index alphabétique des théorèmes et tutoriel **Fondamentaux** |  ✅  |
 
 📦 Dernière version publiée : [v0.2.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), paquet Debian/Ubuntu (amd64). Les nouveautés non publiées se construisent en paquet local (voir [Application de bureau](#️-application-de-bureau-debianubuntu)).
@@ -77,6 +78,17 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 - 🔎 **Se repérer** : recherche, filtres, mini-carte, niveaux Découverte / Intermédiaire / Expert.
 - 💾 **Exporter et comparer** : exports SVG, PNG et JSON, et comparaison avec les versions précédentes, conservées après la fermeture.
 - 🤖 **Explication d'un élément par l'IA**, toujours marquée « Proposition d'IA ».
+- 📊 **Cockpit de preuve** : le sélecteur « Cockpit / Cartes détaillées » affiche une vue graphique de la déclaration choisie :
+  - le verdict, vert seulement si le noyau a confirmé ;
+  - le pipeline de validation (7 étapes, 8 états) ;
+  - l'évolution des objectifs tactique par tactique ;
+  - la répartition des tactiques ;
+  - le graphe des dépendances directes et les axiomes atteints ;
+  - une chronologie qui sépare ce que l'application a vu de ce qu'elle lit dans la réponse de Lean ;
+  - une synthèse par portée (projet, fichier, déclaration).
+
+  Tout vient des réponses de Lean : une donnée absente s'affiche « non analysé » ou « non observable ». Chaque élément mène à la carte, au code ou à l'atelier. [Rapport de la phase 6](docs/reports/PROOF_ANALYTICS_PHASE_6.md).
+
 - 📄 [Spécification complète](docs/specifications/VALIDATION_FLOW_MAP.md).
 
 ### 🧩 Widgets Lean
@@ -270,10 +282,10 @@ Le paquet est produit dans `apps/desktop/src-tauri/target/release/bundle/deb/`.
 > 🧪 Pour essayer un paquet local par-dessus une version déjà installée de même numéro :
 >
 > ```bash
-> sudo apt install --reinstall "./apps/desktop/src-tauri/target/release/bundle/deb/Lean.Visual.Lab_0.2.0+0a297a5_amd64.deb"
+> sudo apt install --reinstall "./apps/desktop/src-tauri/target/release/bundle/deb/Lean.Visual.Lab_0.3.0+<commit>_amd64.deb"
 > ```
 >
-> Le paquet produit s'appelle `Lean Visual Lab_0.2.0_amd64.deb` (avec des espaces) ; on le copie sous `Lean.Visual.Lab_<version>+<commit>_amd64.deb` pour reconnaître le commit qu'il contient. Le numéro de version du paquet reste `0.2.0` tant qu'aucune nouvelle version n'est publiée.
+> Le paquet produit s'appelle `Lean Visual Lab_0.3.0_amd64.deb` (avec des espaces) ; on le copie sous `Lean.Visual.Lab_<version>+<commit>_amd64.deb` pour reconnaître le commit qu'il contient. Le dépôt porte le numéro `0.3.0` depuis le 26 décembre 2026, sans release GitHub : la dernière version publiée reste la `0.2.0`.
 
 > [!NOTE]
 > Une fois installée, l'application lance `node <resource_dir>/lean-bridge.cjs` (bridge et projet `phase0-demo` embarqués), même sur un ordinateur qui contient aussi le dépôt. `LEAN_VISUAL_LAB_ROOT` lui fait utiliser les sources. Une compilation de développement utilise les sources du dépôt avec `node --import tsx`.
@@ -378,7 +390,7 @@ npm run test:integration  # vrai serveur LSP Lean 4 (dépendances, chronologies,
 npm run tutorial:check    # exemples du tutoriel « Fondamentaux », compilés par Lean
 ```
 
-📊 État au 24 décembre 2026 : **392 tests** unitaires, frontend et sécurité, et **54 tests d'intégration** passent, ainsi que `tutorial:check` (64 exemples, 76 compilations).
+📊 État au 26 décembre 2026 : **457 tests** unitaires, frontend et sécurité passent. Les **64 tests d'intégration** passaient au 25 décembre 2026, et `tutorial:check` (64 exemples, 76 compilations) au 24 décembre 2026.
 
 🧪 `tests/integration` s'exécute contre un vrai `lean --server` lorsqu'il est installé, et signale les tests ignorés quand `lean` est absent. Des scénarios de navigateur (Chromium + vrai Lean) se trouvent dans `tests/e2e/`.
 
@@ -393,6 +405,7 @@ npm run tutorial:check    # exemples du tutoriel « Fondamentaux », compilés p
 - 📂 Le scan de `LEAN_WORKSPACE_ROOT` descend jusqu'à 4 niveaux (en ignorant `.lake`, `.git`, `node_modules`, `build` et `target`).
 - 🧩 Widgets `ProofWidgets4` : ceux qui ont besoin de leur JavaScript (`InteractiveExpr`, `PenroseDiagram`…) sont seulement nommés ; le Markdown reste brut ([détails](docs/specifications/LEAN_WIDGETS.md)).
 - 🕓 L'historique des versions est lié au chemin du projet ; les explications de l'IA ne durent que la session.
+- 📊 Cockpit de preuve : Lean ne date pas l'exécution des tactiques et ne donne pas les dépendances transitives (seulement les axiomes atteints). La courbe des objectifs suit donc l'ordre du texte, et la chronologie est un journal tenu par l'application, perdu au rechargement de la page. Les chiffres du fichier demandent « Analyser le fichier ».
 - 🔎 La recherche dans tout Mathlib et l'index alphabétique lisent le **texte** des sources : environ 99,3 % des noms sont exacts (échantillon de 3 000), seul le `#check` de Lean fait foi. Les déclarations créées par des commandes (`alias`, `@[to_additive]`…) n'y figurent pas. L'index reste en mémoire (environ 110 Mo) tant que le service tourne ; relancez l'application après une mise à jour de Mathlib.
 - 🔤 Dans l'index alphabétique, un théorème est rangé sous l'espace de noms qui le contient : `Nat.prime_two` est sous **N › Nat**, pas sous **P › Prime**. Le bouton « Chercher « sujet » dans tout Mathlib » complète l'index.
 - 🧩 La recherche par forme d'énoncé est lente la première fois (plusieurs minutes), gourmande en mémoire (environ 8 Go) et limitée à 20 résultats.

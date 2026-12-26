@@ -1,6 +1,6 @@
 # CONTEXT — Lean Visual Lab
 
-Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : **2026-12-24**.
+Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : **2026-12-26**.
 
 **État** : version **0.2.0 publiée** le 21 décembre 2026 (Explorateur de validation et ses compléments). Depuis, `main` contient des nouveautés **non publiées**, toutes **poussées sur GitHub** (`origin/main`, dernier commit de code `0a297a5`) :
 
@@ -9,7 +9,10 @@ Document de contexte à jour, destiné aux contributeurs humains et aux agents (
 - l’aide contextuelle sur chaque écran (commit `4151d47`, 24 décembre 2026) ;
 - la recherche dans tout Mathlib (`3e00048`) et la recherche par forme d’énoncé avec Lean (`dcced40`), 24 décembre 2026 ;
 - le tutoriel « Les Fondamentaux de Lean » (commit `927414c`, 24 décembre 2026) ;
-- l’index alphabétique des théorèmes de la Bibliothèque (commit `0a297a5`, 24 décembre 2026).
+- l’index alphabétique des théorèmes de la Bibliothèque (commit `0a297a5`, 24 décembre 2026) ;
+- les modifications non enregistrées protégées et la phase 5.1, sections 1 à 7 (25 décembre 2026) ;
+- le numéro de version **0.3.0** dans le dépôt (commit `27551ea`, 26 décembre 2026, sans release GitHub) ;
+- le **cockpit de preuve** de l’Explorateur, phase 6 (commit `52ea225`, 26 décembre 2026).
 
 **Application installée chez le mainteneur** : paquet local `0.2.0+0a297a5` (non publié, numéro de version `0.2.0` dans le paquet), installé le 24 décembre 2026 au soir avec `sudo apt install --reinstall …` ; il contient **toutes** les nouveautés ci-dessus. Le binaire installé (`/usr/bin/lean-visual-lab-desktop`) date bien de cette construction. Aucun agent ne l’a lancé (cela ouvrirait une fenêtre chez le mainteneur) : les retours du mainteneur sur cette version sont attendus. La suite du travail est en section 5.
 
@@ -214,22 +217,52 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 - Vérifié : 429 tests ; Chromium (Tab, pas exacts de 10 et 25 %). Non vérifié : vrai lecteur d'écran, contraste forcé.
 - Reste : Windows/macOS (8), finition visuelle (9), cache de la sonde (à décider).
 
+### 26 décembre 2026 — Version 0.3.0 et phase 6, cockpit de preuve (poussé sur `main`)
+
+- **Version 0.3.0** : numéro changé dans les 14 fichiers de version (commit `27551ea`) et paquet local `Lean.Visual.Lab_0.3.0_amd64.deb` construit. Aucune release GitHub, et le CHANGELOG garde ces nouveautés sous « Non publié ».
+- **Phase 6** (cahier des charges « Proof Analytics & Visual Cockpit » collé dans la conversation) : un sélecteur « Cockpit / Cartes détaillées » dans l'Explorateur, mémorisé dans `lvl.explorer.presentation` (cartes par défaut).
+  - Modèles purs : `packages/proof-model/src/proofAnalytics.ts`, qui fournit :
+    - `buildPipeline` et `verdictOf` ;
+    - `goalEvolution` et `tacticStatistics` ;
+    - `dependencyOverview` et `projectSummary` ;
+    - `chronology`.
+  - Graphiques SVG et HTML écrits à la main dans `packages/visualizations/src/ProofCockpit/`.
+  - Textes FR/EN : `packages/i18n/src/cockpitTranslations.ts`.
+  - Conteneur `apps/web/src/components/ProofCockpit.tsx` et journal `apps/web/src/useAnalysisJournal.ts`.
+- **Audit préalable des données** : Lean ne date pas l'exécution des tactiques et ne donne pas de dépendances transitives. Il n'y a donc ni durée par tactique, ni progression simulée. La chronologie est un journal de l'application, qui sépare « observé » et « reconstruit ». Le vert est réservé au noyau.
+- **Vérifications** : lint, format et build OK ; 457 tests unitaires, frontend et sécurité, dont 27 nouveaux. Tests d'intégration non relancés : le pont Lean est inchangé.
+- **Validation dans Chromium** (port 3100, copie temporaire supprimée) avec le vrai Lean 4.14.0 :
+  - bureau, tablette et mobile ; clair et sombre ; français et anglais ;
+  - théorèmes validé et en erreur, analyse en cours, données partielles, Lean déconnecté.
+
+  La capture « avant » vient de `27551ea`, servi sur le port 3101. Les 14 captures sont dans `docs/reports/phase6/` ; le rapport est `docs/reports/PROOF_ANALYTICS_PHASE_6.md`.
+
+- Paquet local `0.3.0+<commit de la documentation de la phase 6>` reconstruit après ce commit. Il n'a pas été essayé installé.
+
 ## 4. Environnement local du mainteneur
 
 - Debian 13, Node.js ≥ 22, elan avec Lean **4.14.0** (démo) et **4.37.0-rc2** (`mathlib-demo`), Rust/Cargo pour Tauri. `rustfmt` n'est pas installé.
 - `mathlib-demo` : `~/.local/share/LeanVisualLab/workspace/mathlib-demo` (9 paquets dans `.lake/packages`). **Ne jamais modifier ses fichiers dans les tests** : travailler sur une copie et comparer une empreinte avant/après (`find … -printf '%p %T@ %s\n' | sort | sha256sum`).
 - Le port `3000` peut être pris par un autre projet du mainteneur : ne pas l'arrêter. Les serveurs de test d'un agent tournent sur `3100` (en patchant `listen`, puisque `server.ts` code le port en dur).
 - Application installée : `/usr/bin/lean-visual-lab-desktop`, bridge dans `/usr/lib/Lean Visual Lab/lean-bridge.cjs` ; version installée au 24 décembre 2026 : paquet local `0.2.0+0a297a5`.
-- Paquets présents dans `apps/desktop/src-tauri/target/release/bundle/deb/` : `0.1.1`, `0.2.0` (publié, deux noms), `+095eabe`, `+cbaf616`, `+4151d47`, `+927414c`, `+0a297a5` (le plus récent). Ne rien y supprimer sans l'accord du mainteneur.
+- Paquets présents dans `apps/desktop/src-tauri/target/release/bundle/deb/` : `0.1.1`, `0.2.0` (publié, deux noms), `0.2.0+095eabe`, `+cbaf616`, `+4151d47`, `+927414c`, `+0a297a5`, `+ceac1c3`, `0.3.0` (deux noms), et le `0.3.0+<commit>` de la phase 6 (le plus récent). Ne rien y supprimer sans l'accord du mainteneur.
 - Pour essayer la Bibliothèque avec le vrai Mathlib dans le serveur de test : `LEAN_WORKSPACE_ROOT=$HOME/.local/share/LeanVisualLab/workspace` (lecture seule tant qu'on ne prépare pas Mathlib ni ne rapatrie de théorème ; pour un rapatriement, travailler sur une copie).
 
 ## 5. Ce qui reste à faire
 
 ### 5.1 Prochaines étapes, dans l'ordre conseillé
 
+0. **Cockpit de preuve (phase 6)** : le faire essayer au mainteneur dans l'application installée, puis corriger ce qu'il signale. Pistes reportées, à décider avec lui :
+   - garder le journal de la chronologie entre deux sessions ;
+   - un cockpit à l'échelle du projet ;
+   - un export du cockpit ;
+   - observer en vrai une erreur que Lean ne situe dans aucune étape.
+
+   Restent aussi la phase 5.1, sections 8 (Windows/macOS) et 9 (finition visuelle), et la décision sur le cache de la sonde.
+
 1. **Recueillir les retours du mainteneur** sur l'application installée (`0.2.0+0a297a5`), écran par écran : menu « Fondamentaux » (lisibilité, pas à pas, exercices, liens vers le glossaire, durée annoncée), Bibliothèque (recherche dans tout Mathlib, index alphabétique — en particulier le classement par espace de noms, voir 5.3 —, recherche par forme d'énoncé, rapatriement dans l'éditeur), aide contextuelle de chaque écran, menu « Guides ». Corriger ce qu'il signale avant de publier.
-2. **Publier une nouvelle version** (0.3.0 conseillée vu l'ampleur des nouveautés, ou 0.2.1 ; au choix du mainteneur), **uniquement avec son accord explicite** :
-   - changer la version dans `package.json`, `apps/desktop/package.json`, `apps/desktop/src-tauri/tauri.conf.json` et `apps/desktop/src-tauri/Cargo.toml` (et `Cargo.lock` si besoin, construction `--offline --locked`) ;
+2. **Publier la version 0.3.0** (numéro déjà en place dans le dépôt depuis `27551ea`), **uniquement avec l'accord explicite du mainteneur** :
+   - (fait) changer la version dans `package.json`, `apps/desktop/package.json`, `apps/desktop/src-tauri/tauri.conf.json` et `apps/desktop/src-tauri/Cargo.toml` (et `Cargo.lock` si besoin, construction `--offline --locked`) ;
    - mettre à jour le badge de version et la section « Installer le paquet » du README ;
    - déplacer `[Non publié]` du CHANGELOG vers la nouvelle version, avec sa date ;
    - relancer toutes les vérifications (section 7), y compris `npm run tutorial:check` et les tests d'intégration ;

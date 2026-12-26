@@ -7,6 +7,17 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Ajouté
 
+- **Phase 6, cockpit de preuve** (Explorateur) : un sélecteur « Cockpit / Cartes détaillées » sous le titre de la page. Le cockpit résume la déclaration choisie, uniquement à partir des réponses de Lean déjà reçues :
+  - un **verdict** (« Validé par le noyau », « Accepté, noyau non confirmé », « Erreur », « En cours », « Périmé »…), vert seulement quand le noyau a confirmé ;
+  - le **pipeline de validation** en 7 étapes et 8 états (en attente, en cours, confirmée, échec, interrompue, non applicable, non observable, résultat incomplet), horizontal sur ordinateur et vertical sur tablette et mobile, avec le détail et les messages de Lean de chaque étape ;
+  - l'**évolution des objectifs** avant et après chaque tactique, dans l'ordre du texte (Lean ne date pas l'exécution), les divisions de la preuve et le devenir des objectifs ;
+  - la **répartition des tactiques** par mot-clé, par résultat et par effet ;
+  - la **cartographie des dépendances** directes (graphe radial, par module, constantes du fichier, « sorry ») et les axiomes atteints ;
+  - une **chronologie** qui sépare les événements vus par l'application de ceux lus dans la réponse finale de Lean ;
+  - une **synthèse** dont chaque chiffre dit sa portée (projet, fichier, déclaration) ; une donnée absente s'affiche « non analysé », jamais 0.
+
+  Chaque élément mène à la carte détaillée, au code ou à l'atelier (Proof Tree, Proof Timeline). Le choix de présentation est mémorisé (`lvl.explorer.presentation`) ; les cartes détaillées restent la présentation par défaut. Thèmes clair et sombre, français et anglais, aucune dépendance ajoutée. Rapport : `docs/reports/PROOF_ANALYTICS_PHASE_6.md`, avec ses captures avant / après.
+
 - **Mini-carte accessible** : elle s'atteint au clavier (Tab), les flèches déplacent la partie visible (Maj : plus vite), et un lecteur d'écran dit ce qui est visible (« 3 élément(s) sur 6, de 19 à 81 % de la largeur… »). Ses couleurs « Avertissement », « Non vérifié » et « Non applicable » passent au-dessus d'un contraste de 3:1 ; « Non applicable » est dessiné vide.
 - **Phase 5.1, performances et cartes à jour** :
   - Un fichier ouvert modifié par un autre programme est signalé par un bandeau, avec « Recharger depuis le disque » et « Garder la version de l'éditeur ». L'application relit le fichier quand sa fenêtre revient au premier plan, puis toutes les 5 secondes.
@@ -45,6 +56,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Modifié
 
+- **Numéro de version 0.3.0** dans les paquets du dépôt et dans le paquet Debian local (commit `27551ea`). Aucune release GitHub 0.3.0 n'est publiée.
 - **Taille des fichiers** : après « Enregistrer », la taille affichée dans « Fichiers du projet » est celle du fichier enregistré (elle restait l'ancienne).
 - **Tests de l'Explorateur** : les attentes de deux tests qui échouaient parfois sur une machine chargée passent de 1 à 4 s.
 - **Bibliothèque** : la ligne de résultat (nom, nature, fichier, énoncé, source, rapatriement) est partagée par la recherche et l'index alphabétique ; l'aide de l'écran passe à 6 étapes.
@@ -56,6 +68,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Documentation
 
+- **26 décembre 2026** : README, CONTEXT et CHANGELOG mis à jour pour le cockpit de preuve (phase 6) et le numéro de version 0.3.0.
 - **24 décembre 2026, fin de journée** : README complété (sommaire des trois outils Mathlib, espace disque et mémoire mesurés, `LEAN_WORKSPACE_ROOT` pour que le serveur web trouve `mathlib-demo`, outils dans l'ordre de la page, nouvelles limites et lignes de dépannage, état des tests, nom des paquets locaux) ; CONTEXT complété (état de chaque commit, paquet installé, mesures de l'index, prochaines étapes dans l'ordre, points non vérifiés, limites de l'index, pièges d'installation et du serveur de test).
 - README et CONTEXT mis à jour pour la version 0.2.0 : installation du paquet Debian, construction du `.deb` sans réseau, et liste de ce qui reste à faire.
 - **README réécrit** : sommaire, icônes, badges, tableaux (état du projet, prérequis, variables, dépannage, documents), nouvelle section « Exemples Mathlib » et démarrage rapide qui rappelle « Connecter Lean » puis « Synchroniser avec Lean ».
@@ -64,6 +77,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Vérifié
 
+- Cockpit de preuve : lint, format et build OK ; 457 tests unitaires, frontend et sécurité passent (27 nouveaux) ; validation dans Chromium avec le vrai Lean 4.14.0 sur `phase0-demo` (bureau, tablette, mobile ; clair et sombre ; français et anglais ; théorème validé, théorème en erreur, analyse en cours, données partielles, Lean déconnecté). Tests d'intégration non relancés (pont Lean inchangé). Pas encore essayé dans l'application installée.
 - Les 18 théorèmes de `Catalogue.lean` compilent avec Lean 4.37.0-rc2 et Mathlib, sans erreur ni avertissement.
 - Un paquet local `0.2.0+095eabe` (non publié) a été installé et essayé par le mainteneur le 22 décembre 2026 : l'application installée crée `Catalogue.lean` dans `mathlib-demo` et l'ouvre depuis la Bibliothèque.
 - Menu « Guides » : 310 tests unitaires, frontend et sécurité passent ; la page a été contrôlée dans Chromium (bureau, mobile, thème sombre). Le paquet local `0.2.0+cbaf616` (non publié) a été installé et essayé par le mainteneur le 23 décembre 2026. Le guide lui-même n'a pas été exécuté.
