@@ -67,11 +67,27 @@ describe('Welcome page system status', () => {
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the notice while the environment has not been probed yet', () => {
+  it('raises no alarm while the first check has not answered', () => {
     render(
       <WelcomeScreen
         environment={null}
         checkingEnvironment={true}
+        onOpenSettings={vi.fn()}
+        onOpenWorkbench={vi.fn()}
+        onOpenDemoAndWorkbench={vi.fn()}
+        onOpenDocs={vi.fn()}
+        t={t}
+      />,
+    );
+
+    expect(screen.queryByText(t.welcome.environmentIssueTitle)).not.toBeInTheDocument();
+  });
+
+  it('shows the notice when the check ended without an environment', () => {
+    render(
+      <WelcomeScreen
+        environment={null}
+        checkingEnvironment={false}
         onOpenSettings={vi.fn()}
         onOpenWorkbench={vi.fn()}
         onOpenDemoAndWorkbench={vi.fn()}

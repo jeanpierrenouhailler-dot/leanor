@@ -43,7 +43,8 @@ const show = (props: Partial<React.ComponentProps<typeof WorkspaceToolbar>>) =>
 describe('Lean version of the status bar', () => {
   it('is the one of the machine when nothing is open', () => {
     show({});
-    expect(screen.getByText(MACHINE)).toBeInTheDocument();
+    // The status bar says "Lean 4.37.1"; the full answer of Lean stays on hover.
+    expect(screen.getByText('Lean 4.37.1')).toHaveAttribute('title', MACHINE);
   });
 
   it('is announced as requested by the project before Lean runs', () => {
@@ -56,7 +57,7 @@ describe('Lean version of the status bar', () => {
 
   it('is the one the session runs once connected', () => {
     show({ project, connectionState: 'connected', sessionLeanVersion: SESSION });
-    expect(screen.getByText(SESSION)).toBeInTheDocument();
-    expect(screen.queryByText(MACHINE)).not.toBeInTheDocument();
+    expect(screen.getByText('Lean 4.37.0-rc2')).toHaveAttribute('title', SESSION);
+    expect(screen.queryByTitle(MACHINE)).not.toBeInTheDocument();
   });
 });

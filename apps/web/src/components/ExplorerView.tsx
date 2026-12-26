@@ -1,5 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, LayoutDashboard, Network, RefreshCw } from 'lucide-react';
+import {
+  ChevronRight,
+  FileText,
+  FolderTree,
+  LayoutDashboard,
+  Network,
+  RefreshCw,
+} from 'lucide-react';
 import type { TranslationDictionary } from '@lvl/i18n';
 import {
   aiFocusOf,
@@ -19,12 +26,15 @@ import {
   type FlowAiRequest,
   type GraphTarget,
   type Project,
+  type ProjectCockpit as ProjectCockpitData,
   type ProjectGraph,
   type ValidationFlow,
 } from '@lvl/proof-model';
 import { Button, EmptyState, InfoTip, StatusLabel, type StatusTone } from '@lvl/ui';
 import {
+  CockpitExportMenu,
   FlowLegend,
+  ProjectOverview,
   initialCollapsedNodes,
   StageBand,
   ValidationFlowMap,
@@ -33,6 +43,7 @@ import {
   type FlowSelection,
   type FlowViewport,
 } from '@lvl/visualizations';
+import { buildProjectExport } from '../cockpitReport';
 import type { DependencyPhase } from '../useFlowDependencies';
 import type { ProjectGraphState } from '../useProjectGraph';
 import type { FlowTarget } from '../useValidationFlow';
@@ -89,6 +100,12 @@ export interface ExplorerViewProps {
   onChangePresentation: (presentation: ExplorerPresentation) => void;
   /** What the application saw happen for the chosen declaration. */
   journal: AnalysisEvent[];
+  /** This run of the application; the journal may hold events of earlier runs. */
+  journalSession?: string | null;
+  onClearJournal?: () => void;
+  /** The project seen as a whole, for the project scope of the cockpit. */
+  projectCockpit?: ProjectCockpitData | null;
+  onForgetObservations?: () => void;
   locale: 'fr' | 'en';
   projectGraph: ProjectGraphState;
   fileGraph: ProjectGraphState;
@@ -516,6 +533,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   presentation,
   onChangePresentation,
   journal,
+  journalSession = null,
+  onClearJournal,
+  projectCockpit = null,
+  onForgetObservations,
   locale,
   projectGraph,
   fileGraph,
@@ -542,6 +563,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 }) => {
   const f = t.flow;
   const isCockpit = presentation === 'cockpit';
+  const [cockpitScope, setCockpitScope] = useState<'declaration' | 'project'>('declaration');
+  const isProjectCockpit = isCockpit && cockpitScope === 'project';
   // The cockpit is about one declaration: it reads the maps of every level.
   const level: ExplorerLevel = isCockpit ? 'element' : mapLevel;
   const [detailLevel, setDetailLevel] = useDisclosureLevel();
@@ -643,10 +666,40 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
               })}
             </div>
           ) : null}
+          {project && isCockpit ? (
+            <div
+              role="group"
+              aria-label={t.cockpit.scopeSwitch.label}
+              className="mt-2 ml-2 inline-flex rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 align-top"
+              data-cockpit-scope
+            >
+              {(['declaration', 'project'] as const).map((item) => {
+                const Icon = item === 'declaration' ? FileText : FolderTree;
+                const isOn = item === cockpitScope;
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={isOn}
+                    data-scope={item}
+                    onClick={() => setCockpitScope(item)}
+                    className={`inline-flex items-center gap-1.5 min-h-8 rounded-md px-3 py-1 text-sm font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                      isOn
+                        ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 shadow-sm'
+                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                    {t.cockpit.scopeSwitch[item]}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
-        {project && level !== 'project' ? (
+        {project && level !== 'project' && !isProjectCockpit ? (
           <>
-            <label className="w-full sm:w-56 text-xs font-medium text-slate-700 dark:text-slate-300">
+            <label className="w-full sm:w-64 xl:w-72 text-xs font-medium text-slate-700 dark:text-slate-300">
               {f.file}
               <select
                 className={selectClass}
@@ -697,15 +750,17 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             ) : null}
           </>
         ) : null}
-        <div
-          className="flex items-center gap-2 min-h-9"
-          role="status"
-          aria-live="polite"
-          data-tour="explorer-status"
-        >
-          <StatusLabel tone={SYNC_TONES[syncState]} label={f.sync[syncState]} />
-        </div>
-        {project && hasSession && level === 'element' ? (
+        {isProjectCockpit ? null : (
+          <div
+            className="flex items-center gap-2 min-h-9"
+            role="status"
+            aria-live="polite"
+            data-tour="explorer-status"
+          >
+            <StatusLabel tone={SYNC_TONES[syncState]} label={f.sync[syncState]} />
+          </div>
+        )}
+        {project && hasSession && level === 'element' && !isProjectCockpit ? (
           <Button size="sm" onClick={onRefresh}>
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             {f.refresh}
@@ -808,7 +863,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         />
       ) : level === 'file' && !relativePath.endsWith('.lean') ? (
         <EmptyState title={f.fileMap.noFile} description={f.fileMap.noFileHint} />
-      ) : level === 'element' && syncState === 'no-target' ? (
+      ) : level === 'element' && syncState === 'no-target' && !isProjectCockpit ? (
         <EmptyState title={f.noDeclarations} description={f.noDeclarationsHint} />
       ) : null}
 
@@ -833,7 +888,39 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         />
       ) : null}
 
+      {isProjectCockpit && project && hasSession && projectCockpit ? (
+        <ProjectOverview
+          data={projectCockpit}
+          projectName={project.name}
+          mapPhase={projectGraph.phase}
+          onLoadMap={projectGraph.load}
+          onOpenFile={(graphTarget) => {
+            onSelectFile(graphTarget.relativePath);
+            setCockpitScope('declaration');
+          }}
+          onOpenDeclaration={(declaration) => {
+            if (declaration.relativePath !== relativePath) onSelectFile(declaration.relativePath);
+            onSelectTarget({
+              relativePath: declaration.relativePath,
+              name: declaration.name,
+              occurrence: declaration.occurrence,
+            });
+            setCockpitScope('declaration');
+          }}
+          onForget={onForgetObservations}
+          locale={locale}
+          exportMenu={
+            <CockpitExportMenu
+              build={buildProjectExport(projectCockpit, project.name, t, locale)}
+              t={{ cockpit: t.cockpit }}
+            />
+          }
+          t={{ cockpit: t.cockpit }}
+        />
+      ) : null}
+
       {isCockpit &&
+      !isProjectCockpit &&
       project &&
       hasSession &&
       relativePath.endsWith('.lean') &&
@@ -855,6 +942,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           onAnalyse={onAnalyseDependencies}
           onCancel={onCancelDependencies}
           journal={journal}
+          session={journalSession}
+          onClearJournal={onClearJournal}
           locale={locale}
           onShowNode={showInMap}
           onOpenWorkbench={onOpenWorkbench}

@@ -39,6 +39,15 @@ function mapConnectionTone(state: EngineConnectionState): StatusTone {
   }
 }
 
+/**
+ * "Lean (version 4.37.1, x86_64-unknown-linux-gnu, commit 1a2b…, Release)" says
+ * more than a status bar can hold: it shows "Lean 4.37.1", the rest on hover.
+ */
+export function shortLeanVersion(version: string): string {
+  const match = /^Lean\s*\(version\s+(\S+?)[,)]/.exec(version.trim());
+  return match ? `Lean ${match[1]}` : version;
+}
+
 export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
   connectionState,
   environment,
@@ -70,11 +79,9 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
           <StatusLabel
             tone={mapConnectionTone(connectionState)}
             label={t.connectionStates[connectionState]}
-            detail={leanVersionDetail}
+            detail={leanVersionDetail ? shortLeanVersion(leanVersionDetail) : undefined}
+            detailTitle={leanVersionDetail}
           />
-          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 hidden sm:inline">
-            |
-          </span>
           <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 min-w-0">
             <FolderOpen
               className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0"
@@ -86,7 +93,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span className="inline-flex items-center gap-1">
             <div
               className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
@@ -116,7 +123,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
                 EN
               </button>
             </div>
-            <InfoTip text={t.tooltips.tbLocale} side="bottom" />
+            <InfoTip text={t.tooltips.tbLocale} side="bottom" className="max-sm:hidden" />
           </span>
 
           <span className="inline-flex items-center gap-1">
@@ -132,7 +139,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
                 <Moon className="w-4 h-4" aria-hidden="true" />
               )}
             </Button>
-            <InfoTip text={t.tooltips.tbTheme} side="bottom" />
+            <InfoTip text={t.tooltips.tbTheme} side="bottom" className="max-sm:hidden" />
           </span>
 
           {onOpenScreenHelp ? (
@@ -146,7 +153,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
               >
                 <HelpCircle className="w-4 h-4" aria-hidden="true" />
               </Button>
-              <InfoTip text={t.tooltips.tbScreenHelp} side="bottom" />
+              <InfoTip text={t.tooltips.tbScreenHelp} side="bottom" className="max-sm:hidden" />
             </span>
           ) : null}
 
@@ -159,7 +166,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
             >
               <Compass className="w-4 h-4" aria-hidden="true" />
             </Button>
-            <InfoTip text={t.tooltips.tbTour} side="bottom" />
+            <InfoTip text={t.tooltips.tbTour} side="bottom" className="max-sm:hidden" />
           </span>
 
           <span className="inline-flex items-center gap-1">
@@ -172,7 +179,7 @@ export const WorkspaceToolbar: React.FC<WorkspaceToolbarProps> = ({
               <Settings className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t.nav.settings}</span>
             </Button>
-            <InfoTip text={t.tooltips.tbSettings} side="bottom" />
+            <InfoTip text={t.tooltips.tbSettings} side="bottom" className="max-sm:hidden" />
           </span>
         </div>
       </div>

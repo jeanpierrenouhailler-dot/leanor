@@ -11,7 +11,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import type { TranslationDictionary } from '@lvl/i18n';
+import { fill, type TranslationDictionary } from '@lvl/i18n';
 import type { ProofGoalBranch, ProofGraph, ProofGraphNode } from '@lvl/proof-model';
 import type { DisclosureLevel } from './ProofStateView';
 
@@ -391,10 +391,10 @@ export const ProofTreeGraph: React.FC<ProofTreeGraphProps> = ({
                 node.status === 'closed'
                   ? t.visualizer.closedGoalLabel
                   : node.status === 'branched'
-                    ? `${t.visualizer.branchSplitLabel} · ${node.goalsCount ?? 0} ${t.visualizer.openGoalsCount}`
+                    ? `${t.visualizer.branchSplitLabel} · ${fill(t.visualizer.openGoalsCount, { count: node.goalsCount ?? 0 })}`
                     : node.goalsCount === null
                       ? '—'
-                      : `${node.goalsCount} ${t.visualizer.openGoalsCount}`;
+                      : fill(t.visualizer.openGoalsCount, { count: node.goalsCount });
 
               const branchCount =
                 node.goalsCount && node.goalsCount > 1 ? Math.min(node.goalsCount, 3) : 1;

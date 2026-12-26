@@ -39,10 +39,8 @@ describe('what a map covers', () => {
     );
     const list = within(screen.getByTestId('map-coverage'));
     expect(screen.getByText(t.coverageTitle)).toBeInTheDocument();
-    expect(
-      list.getByText('3 fichier(s) affiché(s) sur 3 trouvés dans le projet'),
-    ).toBeInTheDocument();
-    expect(list.getByText('1 fichier(s) illisible(s)')).toBeInTheDocument();
+    expect(list.getByText('3 fichiers affichés sur 3 trouvés dans le projet')).toBeInTheDocument();
+    expect(list.getByText('1 fichier illisible')).toBeInTheDocument();
   });
 
   it('leaves out counts of nothing, but keeps "0 out of N"', () => {

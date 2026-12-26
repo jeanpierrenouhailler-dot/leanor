@@ -146,7 +146,7 @@ describe('Proof Analytics cockpit', () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getByText(c.goals.noHistory)).toBeInTheDocument();
-    expect(screen.getByText('3 tactique(s)')).toBeInTheDocument();
+    expect(screen.getByText('3 tactiques')).toBeInTheDocument();
     expect(screen.getByText(c.dependencies.notAnalysed)).toBeInTheDocument();
     // No figure without its map, and never a percentage of progress.
     expect(document.querySelector('[data-indicator="validated"]')).toHaveAttribute(
@@ -285,6 +285,7 @@ describe('analysis journal', () => {
           dependencyPhase: 'idle',
           flow: null,
           documentVersion: 1,
+          storage: null,
         },
       },
     );
@@ -294,6 +295,7 @@ describe('analysis journal', () => {
       dependencyPhase: 'idle',
       flow,
       documentVersion: 1,
+      storage: null,
     });
     rerender({
       key: 'demo',
@@ -301,6 +303,7 @@ describe('analysis journal', () => {
       dependencyPhase: 'running',
       flow,
       documentVersion: 1,
+      storage: null,
     });
     rerender({
       key: 'demo',
@@ -308,6 +311,7 @@ describe('analysis journal', () => {
       dependencyPhase: 'idle',
       flow,
       documentVersion: 1,
+      storage: null,
     });
     rerender({
       key: 'demo',
@@ -315,24 +319,26 @@ describe('analysis journal', () => {
       dependencyPhase: 'idle',
       flow,
       documentVersion: 2,
+      storage: null,
     });
-    expect(result.current.map((event) => event.kind)).toEqual([
+    expect(result.current.events.map((event) => event.kind)).toEqual([
       'sync-started',
       'flow-received',
       'analysis-started',
       'analysis-cancelled',
       'text-changed',
     ]);
-    expect(result.current.every((event) => event.origin === 'observed' && event.at !== null)).toBe(
-      true,
-    );
+    expect(
+      result.current.events.every((event) => event.origin === 'observed' && event.at !== null),
+    ).toBe(true);
     rerender({
       key: 'other',
       syncState: 'ready',
       dependencyPhase: 'idle',
       flow: null,
       documentVersion: 2,
+      storage: null,
     });
-    expect(result.current).toEqual([]);
+    expect(result.current.events).toEqual([]);
   });
 });

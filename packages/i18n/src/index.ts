@@ -7,3 +7,4 @@ export * from './learnExamples';
 export * from './learnRecord';
 export * from './cockpitTranslations';
 export * from './projectCreationTranslations';
+export * from './plural';

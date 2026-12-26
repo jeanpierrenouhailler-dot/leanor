@@ -93,5 +93,4 @@ export const STATUS_TONES: Record<FlowStatus, Tone> = {
 export const CARD =
   'rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm';
 
-export const fill = (template: string, values: Record<string, string | number>): string =>
-  template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? `{${key}}`));
+export { fill } from '@lvl/i18n';

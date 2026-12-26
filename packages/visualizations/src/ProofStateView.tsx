@@ -6,6 +6,7 @@ import type {
   SubexprPopupInfo,
   TaggedTextNode,
 } from '@lvl/proof-model';
+import { NO_GOAL_AT_CURSOR } from '@lvl/proof-model';
 import type { TranslationDictionary } from '@lvl/i18n';
 import { InteractiveMathTree, MathExpression } from '@lvl/math-renderer';
 import { Button, StaticExampleNotice, StatusLabel } from '@lvl/ui';
@@ -142,7 +143,9 @@ export const ProofStateView: React.FC<ProofStatePanelProps> = ({
         <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 p-4">
           <StatusLabel tone="neutral" label={t.proof.unknownOrUnavailable} />
           <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            {snapshot?.errorMessage ?? t.proof.unknownDescription}
+            {snapshot?.errorMessage === NO_GOAL_AT_CURSOR
+              ? t.proof.noGoalAtCursor
+              : (snapshot?.errorMessage ?? t.proof.unknownDescription)}
           </p>
         </div>
 

@@ -128,9 +128,10 @@ export const FlowInspector: React.FC<FlowInspectorProps> = ({
         <ul className="list-disc pl-4 space-y-1" data-testid="map-coverage">
           {coverage.map((entry) => (
             <li key={entry.id}>
-              {t.coverage[entry.id]
-                .replace('{count}', String(entry.count))
-                .replace('{total}', String(entry.total ?? entry.count))}
+              {fill(t.coverage[entry.id], {
+                count: entry.count,
+                total: entry.total ?? entry.count,
+              })}
             </li>
           ))}
         </ul>

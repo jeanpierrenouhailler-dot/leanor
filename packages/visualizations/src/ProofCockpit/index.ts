@@ -6,3 +6,5 @@ export * from './TacticChart';
 export * from './DependencyChart';
 export * from './EventTimeline';
 export * from './SummaryPanel';
+export * from './ProjectOverview';
+export * from './CockpitExportMenu';

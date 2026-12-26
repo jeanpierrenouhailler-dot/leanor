@@ -2,7 +2,7 @@
 
 Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : **2026-12-26**.
 
-**État** : version **0.2.0 publiée** le 21 décembre 2026 (Explorateur de validation et ses compléments). Depuis, `main` contient des nouveautés **non publiées**, toutes **poussées sur GitHub** (`origin/main`, dernier commit de code `0a297a5`) :
+**État** : version **0.3.0 publiée** le 26 décembre 2026 (release GitHub `v0.3.0`, paquet `Lean.Visual.Lab_0.3.0_amd64.deb`, sha256 `65dc22164cf5bd48173350ba787bc148c6ece3211bf159252927ef9978d33e74`). Elle contient tout ce qui a été fait depuis la 0.2.0 du 21 décembre 2026 :
 
 - le parcours guidé masqué par défaut et les exemples Mathlib prêts à l’emploi (commit `095eabe`, 22 décembre 2026) ;
 - le menu « Guides » (commit `cbaf616`, 23 décembre 2026) ;
@@ -11,8 +11,9 @@ Document de contexte à jour, destiné aux contributeurs humains et aux agents (
 - le tutoriel « Les Fondamentaux de Lean » (commit `927414c`, 24 décembre 2026) ;
 - l’index alphabétique des théorèmes de la Bibliothèque (commit `0a297a5`, 24 décembre 2026) ;
 - les modifications non enregistrées protégées et la phase 5.1, sections 1 à 7 (25 décembre 2026) ;
-- le numéro de version **0.3.0** dans le dépôt (commit `27551ea`, 26 décembre 2026, sans release GitHub) ;
-- le **cockpit de preuve** de l’Explorateur, phase 6 (commit `52ea225`, 26 décembre 2026).
+- le **cockpit de preuve** de l’Explorateur, phase 6 (commit `52ea225`, 26 décembre 2026) ;
+- la création de projet, le nouveau fichier et le partage du Mathlib de `mathlib-demo` (`ee4a748`, `ca8d74a`) ;
+- la chronologie gardée entre deux sessions, le cockpit du projet, l’export du cockpit et la finition visuelle de la phase 5.1, section 9 (commit de la release, 26 décembre 2026).
 
 **Application installée chez le mainteneur** : paquet local `0.2.0+0a297a5` (non publié, numéro de version `0.2.0` dans le paquet), installé le 24 décembre 2026 au soir avec `sudo apt install --reinstall …` ; il contient **toutes** les nouveautés ci-dessus. Le binaire installé (`/usr/bin/lean-visual-lab-desktop`) date bien de cette construction. Aucun agent ne l’a lancé (cela ouvrirait une fenêtre chez le mainteneur) : les retours du mainteneur sur cette version sont attendus. La suite du travail est en section 5.
 
@@ -272,38 +273,53 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
   - Avec un Mathlib périmé, `--no-build` écrit un marqueur `<module>.trace.nobuild` dans les paquets partagés, et rien d'autre.
 - **Limite connue** : un projet partagé suit `mathlib-demo` ; si l'on prépare à nouveau Mathlib dans la Bibliothèque, il change de version, et il ne fonctionne plus si `mathlib-demo` est supprimé. Si le Mathlib de `mathlib-demo` devient périmé, ouvrir l'un ou l'autre projet le recompile au même endroit.
 
+### 26 décembre 2026 — Cockpit : chronologie gardée, projet entier, export ; finition visuelle ; release 0.3.0
+
+- **Chronologie gardée** :
+  - `useAnalysisJournal` garde les événements observés dans `localStorage` (`lvl.cockpit.journals.v1`, version 1) et rend `{events, session, all, clear, clearAll}` ;
+  - chaque lancement de l'application a son identifiant (`RUN_ID`) ;
+  - `parseStoredJournals` valide tout ce qu'il relit (40 déclarations, 100 événements chacune) ;
+  - `sessionGroups` sépare les sessions ; `chronology(…, session)` ne date la réponse du noyau qu'avec un événement de la session en cours.
+- **Cockpit du projet** :
+  - `projectCockpit()` (`packages/proof-model/src/projectCockpit.ts`) part de la carte du projet (en-têtes lus par Lean), des fichiers observés et des journaux gardés ;
+  - `useFileObservations` garde la dernière carte lue de chaque fichier (`lvl.cockpit.files.v1`, 200 fichiers). Une observation est « current » si la carte est à jour, la session Lean identique et la taille du fichier inchangée ; sinon elle est « stale », et elle devient « earlier » au lancement suivant ;
+  - seules les observations « current » sont comptées. Composant : `ProjectOverview`.
+- **Export** :
+  - `declarationCockpitExport` et `projectCockpitExport` produisent le schéma `lean-visual-lab/cockpit@1` ;
+  - `apps/web/src/cockpitReport.ts` écrit le rapport Markdown ;
+  - `CockpitExportMenu` enregistre le fichier par `download()`, comme les exports de carte.
+- **Finition visuelle** : rapport `docs/reports/VISUAL_FINISH_PHASE_5_1.md`, avec 13 captures avant et 15 après dans `docs/reports/phase51-visual/`. Douze défauts corrigés, dont :
+  - le débordement horizontal des infobulles (ancienne limite de 5.3) ;
+  - la fausse alarme au démarrage ;
+  - les pluriels (`fill` et `pluralForm` partagés dans `@lvl/i18n`, formes séparées par `|`) ;
+  - la grille de l'espace de travail entre 1024 et 1280 px.
+- **Vérifications** :
+  - lint, format, 500 tests unitaires, frontend et sécurité, 64 tests d'intégration, `npm run tutorial:check` ;
+  - parcours dans Chromium avec le vrai Lean 4.14.0 ;
+  - l'empreinte de `mathlib-demo` est inchangée.
+- **Release 0.3.0** : `.deb` construit sans réseau et publié comme release GitHub. Il n'a pas été essayé installé par un agent.
+
 ## 4. Environnement local du mainteneur
 
 - Debian 13, Node.js ≥ 22, elan avec Lean **4.14.0** (démo) et **4.37.0-rc2** (`mathlib-demo`), Rust/Cargo pour Tauri. `rustfmt` n'est pas installé.
 - `mathlib-demo` : `~/.local/share/LeanVisualLab/workspace/mathlib-demo` (9 paquets dans `.lake/packages`). **Ne jamais modifier ses fichiers dans les tests** : travailler sur une copie et comparer une empreinte avant/après (`find … -printf '%p %T@ %s\n' | sort | sha256sum`).
 - Le port `3000` peut être pris par un autre projet du mainteneur : ne pas l'arrêter. Les serveurs de test d'un agent tournent sur `3100` (en patchant `listen`, puisque `server.ts` code le port en dur).
 - Application installée : `/usr/bin/lean-visual-lab-desktop`, bridge dans `/usr/lib/Lean Visual Lab/lean-bridge.cjs` ; version installée au 24 décembre 2026 : paquet local `0.2.0+0a297a5`.
-- Paquets présents dans `apps/desktop/src-tauri/target/release/bundle/deb/` : `0.1.1`, `0.2.0` (publié, deux noms), `0.2.0+095eabe`, `+cbaf616`, `+4151d47`, `+927414c`, `+0a297a5`, `+ceac1c3`, `0.3.0` (deux noms), et le `0.3.0+<commit>` de la phase 6 (le plus récent). Ne rien y supprimer sans l'accord du mainteneur.
+- Paquets présents dans `apps/desktop/src-tauri/target/release/bundle/deb/` : `0.1.1`, `0.2.0` (publié, deux noms), `0.2.0+095eabe`, `+cbaf616`, `+4151d47`, `+927414c`, `+0a297a5`, `+ceac1c3`, `0.3.0` (deux noms, construits le matin du 26 décembre, avant la release), les paquets locaux `0.3.0+<commit>`, et le paquet publié dans `v0.3.0/Lean.Visual.Lab_0.3.0_amd64.deb`. Ne rien y supprimer sans l'accord du mainteneur.
 - Pour essayer la Bibliothèque avec le vrai Mathlib dans le serveur de test : `LEAN_WORKSPACE_ROOT=$HOME/.local/share/LeanVisualLab/workspace` (lecture seule tant qu'on ne prépare pas Mathlib ni ne rapatrie de théorème ; pour un rapatriement, travailler sur une copie).
 
 ## 5. Ce qui reste à faire
 
 ### 5.1 Prochaines étapes, dans l'ordre conseillé
 
-0. **Créer un projet** : à essayer par le mainteneur dans l'application installée, d'abord en partageant le Mathlib de `mathlib-demo`, puis éventuellement avec sa propre copie (durée réelle du téléchargement à noter).
-   **Cockpit de preuve (phase 6)** : le faire essayer au mainteneur dans l'application installée, puis corriger ce qu'il signale. Pistes reportées, à décider avec lui :
-   - garder le journal de la chronologie entre deux sessions ;
-   - un cockpit à l'échelle du projet ;
-   - un export du cockpit ;
-   - observer en vrai une erreur que Lean ne situe dans aucune étape.
-
-   Restent aussi la phase 5.1, sections 8 (Windows/macOS) et 9 (finition visuelle), et la décision sur le cache de la sonde.
-
-1. **Recueillir les retours du mainteneur** sur l'application installée (`0.2.0+0a297a5`), écran par écran : menu « Fondamentaux » (lisibilité, pas à pas, exercices, liens vers le glossaire, durée annoncée), Bibliothèque (recherche dans tout Mathlib, index alphabétique — en particulier le classement par espace de noms, voir 5.3 —, recherche par forme d'énoncé, rapatriement dans l'éditeur), aide contextuelle de chaque écran, menu « Guides ». Corriger ce qu'il signale avant de publier.
-2. **Publier la version 0.3.0** (numéro déjà en place dans le dépôt depuis `27551ea`), **uniquement avec l'accord explicite du mainteneur** :
-   - (fait) changer la version dans `package.json`, `apps/desktop/package.json`, `apps/desktop/src-tauri/tauri.conf.json` et `apps/desktop/src-tauri/Cargo.toml` (et `Cargo.lock` si besoin, construction `--offline --locked`) ;
-   - mettre à jour le badge de version et la section « Installer le paquet » du README ;
-   - déplacer `[Non publié]` du CHANGELOG vers la nouvelle version, avec sa date ;
-   - relancer toutes les vérifications (section 7), y compris `npm run tutorial:check` et les tests d'intégration ;
-   - reconstruire le `.deb`, le copier sous `Lean.Visual.Lab_<version>_amd64.deb`, l'essayer installé ;
-   - créer le tag et la release GitHub avec le paquet (dépôt privé) ;
-   - mettre à jour l'en-tête « État » de ce fichier.
-3. **Débordement horizontal** dû à l'infobulle du bouton « Paramètres » (voir 5.3), si le mainteneur le souhaite : il gêne surtout sur mobile.
+0. **Essayer la 0.3.0 installée** (`sudo apt install ./Lean.Visual.Lab_0.3.0_amd64.deb`), écran par écran, et corriger ce que le mainteneur signale :
+   - créer un projet, d'abord en partageant le Mathlib de `mathlib-demo`, puis éventuellement avec sa propre copie (noter la durée réelle du téléchargement) ;
+   - le cockpit d'une déclaration, puis « Tout le projet », l'export JSON et Markdown dans l'application de bureau (boîte d'enregistrement de Tauri), et la chronologie après avoir relancé l'application.
+1. **Pistes reportées du cockpit**, à décider avec le mainteneur :
+   - observer en vrai une erreur que Lean ne situe dans aucune étape ;
+   - un bouton « Analyser tous les fichiers » pour remplir le cockpit du projet sans ouvrir chaque fichier.
+2. **Phase 5.1, section 8** (Windows et macOS), et la décision sur le cache de la sonde.
+3. **Finition visuelle, reste** : fusionner les trois encadrés « Exemple statique » de l'espace de travail hors connexion (voir le rapport, section 5).
 4. **Modifications non enregistrées** (25 décembre 2026, commitées et poussées) : faire essayer au mainteneur la fermeture de la fenêtre avec un fichier non enregistré et le message après rapatriement.
 5. **Contrôles manquants de l'index alphabétique** : thème sombre, mobile (375 px) et anglais dans Chromium ; essai dans l'application installée (avec l'accord du mainteneur pour ouvrir une fenêtre, ou par lui-même).
 6. Ensuite, selon les souhaits du mainteneur, les pistes de 5.3 (index : virtualisation des longues listes, regroupement par thème ; tutoriel : bouton « Essayer », vérification planifiée ; recherche par forme : libérer la mémoire ; port configurable…).
@@ -329,7 +345,6 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 - **Deux clics pour voir les exemples** : après « Ouvrir les exemples », il faut encore « Connecter Lean » puis « Synchroniser avec Lean » (c'est le fonctionnement voulu de l'atelier). Un enchaînement proposé, après accord du mainteneur, rendrait la découverte plus directe.
 - **Parcours guidé masqué** : un débutant peut ne pas le trouver ; la visite guidée (boussole) reste visible. À réévaluer selon les retours.
 - **Guide Fermat/Beal non exécuté** : à faire seulement sur une machine plus puissante, avec plusieurs dizaines de Go libres. Il faudra alors confirmer ou corriger chaque commande du guide (clone partiel, projet minimal, `lake build`, `#print axioms`, `comparator`), et vérifier que l'analyse des dépendances de l'application fonctionne avec Lean 4.34.1. Toute autre toolchain ne s'installe qu'avec l'accord du mainteneur.
-- **Débordement horizontal existant** sur toutes les pages : l'infobulle cachée du bouton « Paramètres », au bord droit de la barre, dépasse de la fenêtre et fait apparaître une barre de défilement horizontale. Ce défaut existait avant le menu Guides.
 - **Tests de l'Explorateur instables** (attentes portées à 4 s le 25 décembre 2026 ; à surveiller) (`tests/frontend/validationExplorer.test.tsx`) : quand toute la suite tourne, « goes from the project to a file… » (ligne 667) ou « withdraws the statuses of a file map… » (ligne 689) échoue parfois. Ces lignes attendent un nœud de la carte d'un fichier avec le délai par défaut de 1 s, trop court quand la machine est chargée ; d'autres lignes du même fichier attendent déjà 4 s. Constaté le 24 décembre 2026 sur la version commitée comme sur la nouvelle. Correction possible : donner le même délai de 4 s à ces attentes.
 - **Recherche par forme d’énoncé** : première recherche d’une session de plusieurs minutes et environ 8 Go de mémoire pour le worker caché, qui reste vivant jusqu’à la fin de la session (aucun bouton pour le libérer). `#find` ne regarde que la conclusion (et les hypothèses données) et s’arrête à 20 résultats ; il est moins riche que Loogle (pas de recherche par nom de constante ni par sous-expression). Le service en ligne Loogle et Loogle local restent possibles plus tard, avec l’accord du mainteneur pour tout appel extérieur.
 - **Recherche Mathlib** : l'index reste en mémoire (environ 110 Mo) tant que le bridge tourne, même si on ne cherche plus ; il n'est pas reconstruit si Mathlib est mis à jour pendant que le bridge tourne (relancer l'application). Recherche par sous-chaîne, sans tolérance aux fautes. Les noms sont déduits du texte (99,3 % exacts sur un échantillon) : seul `#check` fait foi. Les déclarations créées par des commandes (`alias`, notations, `@[to_additive]`…) n'apparaissent pas.

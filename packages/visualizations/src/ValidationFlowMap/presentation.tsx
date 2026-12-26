@@ -208,5 +208,4 @@ export function nodeSummary(node: FlowNode, t: FlowDictionary): string {
   }
 }
 
-export const fill = (template: string, values: Record<string, string | number>): string =>
-  template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match));
+export { fill } from '@lvl/i18n';

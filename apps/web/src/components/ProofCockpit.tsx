@@ -5,6 +5,7 @@ import {
   chronology,
   dependencyOverview,
   goalEvolution,
+  inSession,
   projectSummary,
   stagesUnderAnalysis,
   tacticStatistics,
@@ -18,6 +19,7 @@ import {
   type ValidationFlow,
 } from '@lvl/proof-model';
 import {
+  CockpitExportMenu,
   DependencyChart,
   EventTimeline,
   GoalChart,
@@ -26,6 +28,7 @@ import {
   TacticChart,
   VerdictCard,
 } from '@lvl/visualizations';
+import { buildDeclarationExport } from '../cockpitReport';
 import type { DependencyPhase } from '../useFlowDependencies';
 import type { ProjectGraphState } from '../useProjectGraph';
 
@@ -45,6 +48,10 @@ export interface ProofCockpitProps {
   onAnalyse: () => void;
   onCancel: () => void;
   journal: AnalysisEvent[];
+  /** This run of the application: the journal may hold events of earlier ones. */
+  session?: string | null;
+  /** Forgets the kept history of this declaration. */
+  onClearJournal?: () => void;
   locale: 'fr' | 'en';
   /** Shows an element in the detailed map of the declaration. */
   onShowNode: (nodeId: string) => void;
@@ -74,6 +81,8 @@ export const ProofCockpit: React.FC<ProofCockpitProps> = ({
   onAnalyse,
   onCancel,
   journal,
+  session = null,
+  onClearJournal,
   locale,
   onShowNode,
   onOpenWorkbench,
@@ -95,7 +104,9 @@ export const ProofCockpit: React.FC<ProofCockpitProps> = ({
     .reverse()
     .find(
       (event) =>
-        event.kind.startsWith('analysis-') && event.documentVersion === flow?.documentVersion,
+        inSession(event, session) &&
+        event.kind.startsWith('analysis-') &&
+        event.documentVersion === flow?.documentVersion,
     );
   const analysisCancelled =
     !flow?.dependencies &&
@@ -127,7 +138,7 @@ export const ProofCockpit: React.FC<ProofCockpitProps> = ({
   const goals = useMemo(() => goalEvolution(flow), [flow]);
   const tactics = useMemo(() => tacticStatistics(flow), [flow]);
   const dependencies = useMemo(() => dependencyOverview(flow), [flow]);
-  const events = useMemo(() => chronology(journal, flow), [flow, journal]);
+  const events = useMemo(() => chronology(journal, flow, session), [flow, journal, session]);
   const indicators = useMemo(
     () =>
       projectSummary({
@@ -143,8 +154,30 @@ export const ProofCockpit: React.FC<ProofCockpitProps> = ({
   const canAnalyse = Boolean(flow && isCurrent && dependencyPhase === 'idle');
   const showInCode = isCurrent ? onOpenWorkbench : undefined;
 
+  const exportFile = buildDeclarationExport(
+    {
+      project: projectName,
+      file: relativePath,
+      declaration: targetName,
+      flow,
+      verdict,
+      pipeline: steps,
+      goals,
+      tactics,
+      dependencies,
+      events,
+      indicators,
+      session,
+    },
+    t,
+    locale,
+  );
+
   return (
     <div className="space-y-4" data-cockpit>
+      <div className="flex justify-end">
+        <CockpitExportMenu build={exportFile} t={tt} />
+      </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
         <VerdictCard
           summary={verdict}
@@ -217,6 +250,8 @@ export const ProofCockpit: React.FC<ProofCockpitProps> = ({
         events={events}
         selectedId={eventId}
         locale={locale}
+        session={session}
+        onClear={journal.length > 0 ? onClearJournal : undefined}
         onSelect={(event) => {
           setEventId(event.id);
           if (event.stageId) {

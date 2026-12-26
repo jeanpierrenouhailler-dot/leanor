@@ -52,9 +52,10 @@ import {
   type ExplorerSyncState,
 } from './components/ExplorerView';
 import { MathlibLibraryView } from './components/MathlibLibraryView';
-import { type MathlibCatalogEntry } from '@lvl/proof-model';
+import { projectCockpit, type MathlibCatalogEntry } from '@lvl/proof-model';
 import { useFlowDependencies } from './useFlowDependencies';
 import { useAnalysisJournal } from './useAnalysisJournal';
+import { useFileObservations } from './useFileObservations';
 import { useLeanWidgets } from './useLeanWidgets';
 import { projectMapRevision, useProjectGraph } from './useProjectGraph';
 import { useValidationFlow, type FlowTarget, type LeanSyncPoint } from './useValidationFlow';
@@ -316,6 +317,8 @@ export function App() {
   const [bridgeAvailable, setBridgeAvailable] = useState(false);
   const [environment, setEnvironment] = useState<LeanEnvironment | null>(null);
   const [checkingEnv, setCheckingEnv] = useState(false);
+  // No answer yet from the first check: the page says nothing is missing or present.
+  const [envChecked, setEnvChecked] = useState(false);
   const [connectionState, setConnectionState] = useState<EngineConnectionState>('starting');
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [session, setSession] = useState<LeanSession | null>(null);
@@ -513,6 +516,8 @@ export function App() {
     } else {
       root.classList.remove('dark');
     }
+    // Native scrollbars, lists and form controls follow the theme too.
+    root.style.colorScheme = theme;
     try {
       window.localStorage.setItem(STORAGE_THEME_KEY, theme);
     } catch {
@@ -570,6 +575,7 @@ export function App() {
         setConnectionError(err instanceof Error ? err.message : 'Environment check failed');
       } finally {
         setCheckingEnv(false);
+        setEnvChecked(true);
       }
     },
     [bridge, refreshLogs],
@@ -1723,6 +1729,26 @@ export function App() {
     documentVersion: currentSync?.version ?? null,
   });
 
+  const fileObservations = useFileObservations({
+    projectRoot: project?.rootPath ?? null,
+    sessionId: session?.id ?? null,
+    fileGraph:
+      fileGraph.phase === 'done' || fileGraph.graph?.freshness === 'stale' ? fileGraph.graph : null,
+    files: project?.files ?? [],
+  });
+  const projectCockpitData = useMemo(
+    () =>
+      project
+        ? projectCockpit({
+            projectGraph: projectGraph.graph,
+            observations: fileObservations.observations,
+            journals: analysisJournal.all,
+            projectRoot: project.rootPath,
+          })
+        : null,
+    [analysisJournal.all, fileObservations.observations, project, projectGraph.graph],
+  );
+
   const handleEditorChange = useCallback(
     (content: string) => {
       hasUnsyncedEditsRef.current = true;
@@ -2275,7 +2301,7 @@ export function App() {
         {activePage === 'welcome' ? (
           <WelcomeScreen
             environment={environment}
-            checkingEnvironment={checkingEnv}
+            checkingEnvironment={checkingEnv || !envChecked}
             onOpenSettings={() => setSettingsOpen(true)}
             onOpenWorkbench={() => setActivePage('workbench')}
             onOpenDocs={() => setActivePage('docs')}
@@ -2289,7 +2315,13 @@ export function App() {
               <CreateProjectCard
                 t={t}
                 locale={locale}
-                lakeInstalled={Boolean(environment?.lake.installed)}
+                lakeInstalled={
+                  environment
+                    ? environment.lake.installed
+                    : checkingEnv || !envChecked
+                      ? null
+                      : false
+                }
                 getStatus={() => bridge.getProjectCreationStatus()}
                 create={(name, mathlib) => bridge.createProject(name, mathlib)}
                 cancel={() => bridge.cancelProjectCreation()}
@@ -2409,7 +2441,11 @@ export function App() {
             onChangeLevel={setExplorerLevel}
             presentation={explorerPresentation}
             onChangePresentation={setExplorerPresentation}
-            journal={analysisJournal}
+            journal={analysisJournal.events}
+            journalSession={analysisJournal.session}
+            onClearJournal={analysisJournal.clear}
+            projectCockpit={projectCockpitData}
+            onForgetObservations={fileObservations.forget}
             locale={locale}
             projectGraph={projectGraph}
             fileGraph={fileGraph}

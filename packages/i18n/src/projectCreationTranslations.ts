@@ -50,6 +50,7 @@ export interface ProjectCreationDictionary {
   another: string;
   noWorkspace: string;
   noLake: string;
+  checking: string;
 }
 
 export const projectCreationFr: ProjectCreationDictionary = {
@@ -114,6 +115,7 @@ export const projectCreationFr: ProjectCreationDictionary = {
   another: 'Créer un autre projet',
   noWorkspace: 'Indisponible : aucun espace de travail n’est configuré (LEAN_WORKSPACE_ROOT).',
   noLake: 'Indisponible : Lake n’est pas installé (voir Paramètres › État du système).',
+  checking: 'Vérification de l’environnement Lean…',
 };
 
 export const projectCreationEn: ProjectCreationDictionary = {
@@ -175,4 +177,5 @@ export const projectCreationEn: ProjectCreationDictionary = {
   another: 'Create another project',
   noWorkspace: 'Unavailable: no workspace is configured (LEAN_WORKSPACE_ROOT).',
   noLake: 'Unavailable: Lake is not installed (see Settings › System status).',
+  checking: 'Checking the Lean environment…',
 };

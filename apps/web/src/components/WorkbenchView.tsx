@@ -145,6 +145,29 @@ export interface WorkbenchViewProps {
 type BottomTab = 'diagnostics' | 'verification' | 'logs';
 type RightTab = 'state' | 'flow';
 
+/**
+ * A long qualified name keeps its last part in sight: the namespace is what
+ * gets cut ("…Examples.add_comm"), and the whole name stays on hover.
+ */
+const DeclarationName: React.FC<{ name: string }> = ({ name }) => {
+  const cut = name.lastIndexOf('.', name.length - 2);
+  const namespace = cut > 0 ? name.slice(0, cut + 1) : '';
+  const short = cut > 0 ? name.slice(cut + 1) : name;
+  return (
+    <span className="flex min-w-0 font-mono" title={name}>
+      {namespace ? (
+        <span className="truncate min-w-0 opacity-70" aria-hidden="true">
+          {namespace}
+        </span>
+      ) : null}
+      <span className="truncate shrink-0 max-w-full" aria-hidden={namespace ? true : undefined}>
+        {short}
+      </span>
+      {namespace ? <span className="sr-only">{name}</span> : null}
+    </span>
+  );
+};
+
 export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   connectionState,
   connectionError,
@@ -328,7 +351,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
         <section
           aria-label={t.panels.projectAndFiles}
           data-tour="project-panel"
-          className="lg:col-span-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
+          className="lg:col-span-4 xl:col-span-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
         >
           <PanelHeader
             title={t.panels.projectAndFiles}
@@ -688,7 +711,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                                   <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
                                     {decl.kind}
                                   </span>
-                                  <span className="truncate font-mono">{decl.name}</span>
+                                  <DeclarationName name={decl.name} />
                                 </span>
                                 <span className="text-[11px] text-slate-400 font-mono tabular-nums shrink-0">
                                   L{decl.range.start.line + 1}
@@ -744,7 +767,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
         <section
           aria-label={t.panels.leanEditor}
           data-tour="lean-editor"
-          className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
+          className="lg:col-span-8 xl:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
         >
           <PanelHeader
             title={t.panels.leanEditor}
@@ -763,7 +786,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                           : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
-                      Edit
+                      {t.editor.modeEdit}
                     </button>
                     <button
                       type="button"
@@ -774,7 +797,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                           : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
-                      View
+                      {t.editor.modeView}
                     </button>
                   </div>
                   <Button
@@ -947,7 +970,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
         </section>
 
         {/* RIGHT COLUMN: Collapsible AI Assistant above Proof State / Interactive Flow */}
-        <div className="lg:col-span-4 flex flex-col gap-4">
+        <div className="lg:col-span-12 xl:col-span-4 flex flex-col gap-4">
           {onExplainWithAi ? (
             <AiAssistantCard
               explanation={aiExplanation}

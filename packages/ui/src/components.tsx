@@ -47,8 +47,8 @@ export interface PanelHeaderProps {
 }
 
 export const PanelHeader: React.FC<PanelHeaderProps> = ({ title, subtitle, actions, tip }) => (
-  <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70">
-    <div className="min-w-0 flex items-center gap-1.5">
+  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70">
+    <div className="min-w-[8rem] flex-1 flex items-center gap-1.5">
       <div className="min-w-0">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
           {title}
@@ -59,7 +59,9 @@ export const PanelHeader: React.FC<PanelHeaderProps> = ({ title, subtitle, actio
       </div>
       {tip ? <InfoTip text={tip} side="bottom" className="shrink-0" /> : null}
     </div>
-    {actions ? <div className="flex items-center gap-2 shrink-0">{actions}</div> : null}
+    {actions ? (
+      <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">{actions}</div>
+    ) : null}
   </div>
 );
 
@@ -69,7 +71,9 @@ export const StatusLabel: React.FC<{
   tone: StatusTone;
   label: string;
   detail?: string;
-}> = ({ tone, label, detail }) => {
+  /** The full text behind a shortened detail, shown on hover. */
+  detailTitle?: string;
+}> = ({ tone, label, detail, detailTitle }) => {
   const icon = (() => {
     switch (tone) {
       case 'success':
@@ -131,7 +135,9 @@ export const StatusLabel: React.FC<{
           <span aria-hidden="true" className="text-slate-400 dark:text-slate-500">
             ·
           </span>
-          <span className="text-slate-500 dark:text-slate-400 font-normal">{detail}</span>
+          <span className="text-slate-500 dark:text-slate-400 font-normal" title={detailTitle}>
+            {detail}
+          </span>
         </>
       ) : null}
     </span>
@@ -171,34 +177,62 @@ export const EmptyState: React.FC<{
   </div>
 );
 
+/** Width of an InfoTip bubble, in pixels (w-64), and the margin kept to the window. */
+const TIP_WIDTH = 256;
+const TIP_MARGIN = 8;
+
 /**
  * Inline help tooltip for form fields and panel controls. Pure CSS (hover +
  * keyboard focus), no portal: the trigger is a real focusable button whose
- * accessible name is the explanation itself.
+ * accessible name is the explanation itself. The bubble is out of the layout
+ * until it shows (a hidden bubble near an edge used to widen the page), and it
+ * opens towards the inside of the window.
  */
 export const InfoTip: React.FC<{
   text: string;
   side?: 'top' | 'bottom';
   className?: string;
-}> = ({ text, side = 'top', className }) => (
-  <span className={`relative inline-flex items-center group ${className ?? ''}`}>
-    <button
-      type="button"
-      tabIndex={0}
-      aria-label={text}
-      className="inline-flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 cursor-help"
-    >
-      <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
-    </button>
+}> = ({ text, side = 'top', className }) => {
+  const anchor = React.useRef<HTMLSpanElement>(null);
+  const [align, setAlign] = React.useState<'center' | 'start' | 'end'>('center');
+  const place = () => {
+    const rect = anchor.current?.getBoundingClientRect();
+    if (!rect || typeof window === 'undefined') return;
+    const middle = rect.left + rect.width / 2;
+    setAlign(
+      middle - TIP_WIDTH / 2 < TIP_MARGIN
+        ? 'start'
+        : middle + TIP_WIDTH / 2 > window.innerWidth - TIP_MARGIN
+          ? 'end'
+          : 'center',
+    );
+  };
+  return (
     <span
-      role="tooltip"
-      className={`pointer-events-none absolute z-40 w-64 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-[11px] leading-relaxed text-slate-700 dark:text-slate-200 shadow-lg opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 ${
-        side === 'top'
-          ? 'bottom-full left-1/2 -translate-x-1/2 mb-1.5'
-          : 'top-full left-1/2 -translate-x-1/2 mt-1.5'
-      }`}
+      ref={anchor}
+      className={`relative inline-flex items-center group ${className ?? ''}`}
+      onMouseEnter={place}
+      onFocus={place}
     >
-      {text}
+      <button
+        type="button"
+        tabIndex={0}
+        aria-label={text}
+        className="inline-flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 cursor-help"
+      >
+        <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+      </button>
+      <span
+        role="tooltip"
+        data-align={align}
+        className={`pointer-events-none absolute z-40 hidden w-64 max-w-[calc(100vw-1rem)] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-[11px] leading-relaxed text-slate-700 dark:text-slate-200 shadow-lg group-hover:block group-focus-within:block ${
+          side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+        } ${
+          align === 'start' ? 'left-0' : align === 'end' ? 'right-0' : 'left-1/2 -translate-x-1/2'
+        }`}
+      >
+        {text}
+      </span>
     </span>
-  </span>
-);
+  );
+};

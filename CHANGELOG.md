@@ -3,9 +3,35 @@
 Toutes les évolutions notables de Lean Visual Lab sont documentées ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les versions suivent le versionnement sémantique depuis la 0.1.0, publiées comme releases GitHub avec leur paquet Debian. Licence : MIT (`LICENSE`).
 
-## [Non publié]
+## [0.3.0] — 2026-12-26 — Cockpit de preuve
 
 ### Ajouté
+
+- **Chronologie gardée d'une session à l'autre** (cockpit) :
+  - Les événements observés d'une déclaration sont enregistrés sur l'ordinateur (`lvl.cockpit.journals.v1`), au plus 40 déclarations et 100 événements chacune.
+  - Les événements reconstruits ne sont pas gardés : ils sont relus dans la réponse de Lean.
+  - Les sessions précédentes s'affichent à part, sous un titre daté, avant « Cette session » ; l'axe et les durées ne concernent que la session en cours.
+  - Le bouton « Effacer l'historique de cette déclaration » les oublie.
+  - Les détails techniques (`complete`, `dependencies`, `confirmed`…) sont traduits.
+- **Cockpit du projet** (Explorateur, sélecteur « Cette déclaration / Tout le projet ») :
+  - Ce que Lean lit dans les en-têtes : fichiers, imports entre fichiers, en-têtes en erreur, modules introuvables, profondeur des imports.
+  - Les déclarations des fichiers dont la carte a été lue dans cette session : acceptées, avertissements, erreurs, en cours, non vérifiées. Le vert ne sert qu'aux déclarations acceptées.
+  - Une observation d'une session précédente (`lvl.cockpit.files.v1`, 200 fichiers au plus) est montrée dans le tableau des fichiers, datée, sans être comptée.
+  - La liste des déclarations suivies, avec leur nombre d'événements, d'analyses et de sessions.
+  - Chaque fichier et chaque déclaration ouvre son cockpit.
+- **Export du cockpit** (bouton « Exporter », pour une déclaration ou pour le projet) :
+  - en JSON (schéma `lean-visual-lab/cockpit@1`, qui sépare les événements de cette session de ceux des précédentes) ;
+  - ou en rapport Markdown lisible.
+  - Le fichier `cockpit-<nom>-AAAAMMJJ-HHMM` est enregistré sur l'ordinateur ; rien n'est envoyé.
+- **Finition visuelle (phase 5.1, section 9)** : audit de l'application réelle et douze défauts corrigés. Rapport avec les captures avant / après : `docs/reports/VISUAL_FINISH_PHASE_5_1.md`.
+  - Les infobulles cachées n'élargissent plus la page : sur mobile, elle faisait 566 px pour un écran de 375 px.
+  - L'accueil n'annonce plus « Lake n'est pas installé » pendant le démarrage du service.
+  - La barre d'état affiche « Lean 4.37.1 », la version complète au survol. Elle passe à la ligne sur mobile.
+  - Les textes comptés s'accordent : « 0 erreur », « 2 tactiques », « 1 objectif initial », « 3 fichiers affichés sur 3 ».
+  - « Edit / View » deviennent « Éditer / Lire ». L'absence d'objectif au curseur est expliquée en français.
+  - Entre 1024 et 1280 px, l'espace de travail passe sur deux colonnes ; le panneau de droite ne défile plus en largeur.
+  - Les noms de déclarations gardent leur dernier segment visible.
+  - Les barres de défilement et les listes suivent le thème sombre.
 
 - **Créer un projet** (Accueil) : un nouveau projet Lean dans l'espace de travail.
   - **Partager le Mathlib de `mathlib-demo`**, choix par défaut dès qu'il est préparé : le projet déclare les paquets de `mathlib-demo` par `path`, avec sa version de Lean ; rien n'est téléchargé et le projet ne prend que quelques Mo.
@@ -70,7 +96,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Modifié
 
-- **Numéro de version 0.3.0** dans les paquets du dépôt et dans le paquet Debian local (commit `27551ea`). Aucune release GitHub 0.3.0 n'est publiée.
+- **Numéro de version 0.3.0** dans les paquets du dépôt (commit `27551ea`), publié comme release GitHub `v0.3.0` avec le paquet `Lean.Visual.Lab_0.3.0_amd64.deb`.
 - **Taille des fichiers** : après « Enregistrer », la taille affichée dans « Fichiers du projet » est celle du fichier enregistré (elle restait l'ancienne).
 - **Tests de l'Explorateur** : les attentes de deux tests qui échouaient parfois sur une machine chargée passent de 1 à 4 s.
 - **Bibliothèque** : la ligne de résultat (nom, nature, fichier, énoncé, source, rapatriement) est partagée par la recherche et l'index alphabétique ; l'aide de l'écran passe à 6 étapes.
@@ -82,6 +108,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Documentation
 
+- **26 décembre 2026, release 0.3.0** : README (badge, installation du paquet 0.3.0, cockpit du projet, export, chronologie gardée), CONTEXT et CHANGELOG mis à jour.
 - **26 décembre 2026** : README, CONTEXT et CHANGELOG mis à jour pour le cockpit de preuve (phase 6) et le numéro de version 0.3.0.
 - **24 décembre 2026, fin de journée** : README complété (sommaire des trois outils Mathlib, espace disque et mémoire mesurés, `LEAN_WORKSPACE_ROOT` pour que le serveur web trouve `mathlib-demo`, outils dans l'ordre de la page, nouvelles limites et lignes de dépannage, état des tests, nom des paquets locaux) ; CONTEXT complété (état de chaque commit, paquet installé, mesures de l'index, prochaines étapes dans l'ordre, points non vérifiés, limites de l'index, pièges d'installation et du serveur de test).
 - README et CONTEXT mis à jour pour la version 0.2.0 : installation du paquet Debian, construction du `.deb` sans réseau, et liste de ce qui reste à faire.
@@ -91,6 +118,11 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Vérifié
 
+- Chronologie gardée, cockpit du projet, export et finition visuelle :
+  - lint, format et build passent ;
+  - 500 tests unitaires, frontend et sécurité (21 nouveaux), 64 tests d'intégration et `npm run tutorial:check` (76 compilations) passent ;
+  - dans Chromium, avec le vrai Lean 4.14.0 sur `phase0-demo` : après un rechargement de la page, la session précédente est montrée à part et le fichier analysé est daté sans être compté. Écrans essayés : bureau 1024 px, tablette, mobile ; thèmes clair et sombre.
+  - Le téléchargement du fichier exporté n'a été vérifié que par les tests.
 - Mathlib partagé : 479 tests unitaires, frontend et sécurité et 64 tests d'intégration passent. Sur une copie de `mathlib-demo` dans Chromium : projet `MesTheoremes` créé en 6 secondes, 9 Mo ; Lean 4.37.0-rc2 y vérifie un théorème qui utilise Mathlib. Après une modification volontaire d'un fichier de Mathlib dans la copie, la création s'arrête sans rien compiler. Dans ces essais, le seul fichier écrit dans les paquets partagés est le marqueur `.trace.nobuild` de Lake. L'empreinte du vrai `mathlib-demo` est restée identique.
 - Créer un projet et Nouveau fichier : 472 tests unitaires, frontend et sécurité (15 nouveaux) et 64 tests d'intégration passent. Dans Chromium, sur un espace de travail temporaire : projet `Seul` créé sans Mathlib par le vrai Lake (Lean 4.37.1), approuvé, puis fichier `Seul/MesTheoremes.lean` créé et ouvert. La création avec Mathlib (téléchargement) n'a été vérifiée que jusqu'à l'écran de confirmation.
 - Cockpit de preuve : lint, format et build OK ; 457 tests unitaires, frontend et sécurité passent (27 nouveaux) ; validation dans Chromium avec le vrai Lean 4.14.0 sur `phase0-demo` (bureau, tablette, mobile ; clair et sombre ; français et anglais ; théorème validé, théorème en erreur, analyse en cours, données partielles, Lean déconnecté). Tests d'intégration non relancés (pont Lean inchangé). Pas encore essayé dans l'application installée.

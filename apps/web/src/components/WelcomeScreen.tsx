@@ -18,6 +18,7 @@ export interface WelcomeScreenProps {
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   environment,
+  checkingEnvironment,
   onOpenSettings,
   onOpenWorkbench,
   onOpenDemoAndWorkbench,
@@ -27,11 +28,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 }) => {
   // The detailed diagnosis lives in Settings ("État du système"); the home
   // page only surfaces a notice when something prevents the app from working.
-  const environmentIssue =
-    !environment ||
-    !environment.elan.installed ||
-    !environment.lean.installed ||
-    !environment.lake.installed;
+  // While the first check runs, nothing is known: no alarm before the answer.
+  const environmentIssue = environment
+    ? !environment.elan.installed || !environment.lean.installed || !environment.lake.installed
+    : !checkingEnvironment;
 
   return (
     <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">

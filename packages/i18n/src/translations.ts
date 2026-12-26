@@ -141,6 +141,8 @@ export interface TranslationDictionary {
     unsavedChanges: string;
     synced: string;
     noFileSelected: string;
+    modeEdit: string;
+    modeView: string;
   };
   unsaved: {
     badge: string;
@@ -168,6 +170,7 @@ export interface TranslationDictionary {
     authorityBannerStatic: string;
     unknownOrUnavailable: string;
     unknownDescription: string;
+    noGoalAtCursor: string;
     goalsHeading: string;
     hypothesesHeading: string;
     targetHeading: string;
@@ -556,7 +559,7 @@ export interface TranslationDictionary {
 export const translations: Record<SupportedLocale, TranslationDictionary> = {
   fr: {
     appName: 'Lean Visual Lab',
-    phaseLabel: 'Phase 3 · Dépendances réelles & arbre par mvarId',
+    phaseLabel: 'Lean 4 · Cartes de validation et cockpit de preuve',
     nav: {
       welcome: 'Accueil',
       workbench: 'Espace de travail',
@@ -683,6 +686,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       unsavedChanges: 'Non enregistré',
       synced: 'Enregistré',
       noFileSelected: 'Sélectionnez un fichier Lean dans le panneau de gauche.',
+      modeEdit: 'Éditer',
+      modeView: 'Lire',
     },
     unsaved: {
       badge: 'Non enregistré',
@@ -723,6 +728,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       targetHeading: 'But à démontrer',
       termGoalHeading: 'But de terme',
       noGoalsRemaining: 'Aucun objectif restant signalé par Lean.',
+      noGoalAtCursor:
+        'Lean ne signale aucun objectif (tactique ou terme) à la position du curseur. Placez le curseur dans une preuve.',
       originLabel: 'Origine',
       originValues: {
         'lean-lsp': 'Lean LSP',
@@ -905,7 +912,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       removedHyps: 'Hypothèses consommées',
       branchSplitLabel: 'Branchement',
       closedGoalLabel: 'Branche fermée',
-      openGoalsCount: 'but(s)',
+      openGoalsCount: '{count} but|{count} but|{count} buts',
       treeUnavailable: 'Aucun graphe disponible pour cette chronologie.',
       mvarBranchesHeading: 'Branches de sous-buts (mvarId / case)',
       mvarBranchOpen: 'Ouvert',
@@ -1561,7 +1568,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
   },
   en: {
     appName: 'Lean Visual Lab',
-    phaseLabel: 'Phase 3 · Real Dependencies & mvarId Proof Tree',
+    phaseLabel: 'Lean 4 · Validation maps and proof cockpit',
     nav: {
       welcome: 'Welcome',
       workbench: 'Workbench',
@@ -1688,6 +1695,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       unsavedChanges: 'Not saved',
       synced: 'Saved',
       noFileSelected: 'Select a Lean file from the project panel.',
+      modeEdit: 'Edit',
+      modeView: 'View',
     },
     unsaved: {
       badge: 'Not saved',
@@ -1727,6 +1736,8 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       targetHeading: 'Target goal',
       termGoalHeading: 'Term goal',
       noGoalsRemaining: 'No remaining goals reported by Lean.',
+      noGoalAtCursor:
+        'Lean reports no goal (tactic or term) at the cursor position. Place the cursor inside a proof.',
       originLabel: 'Origin',
       originValues: {
         'lean-lsp': 'Lean LSP',
@@ -1907,7 +1918,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       removedHyps: 'Consumed hypotheses',
       branchSplitLabel: 'Branching',
       closedGoalLabel: 'Closed',
-      openGoalsCount: 'goal(s)',
+      openGoalsCount: '{count} goal|{count} goals',
       treeUnavailable: 'No graph structure available for this timeline.',
       mvarBranchesHeading: 'Subgoal branches (mvarId / case)',
       mvarBranchOpen: 'Open',

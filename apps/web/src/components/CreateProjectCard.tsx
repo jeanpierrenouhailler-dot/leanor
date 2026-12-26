@@ -16,7 +16,8 @@ export interface CreateProjectCardProps {
   t: TranslationDictionary;
   locale: SupportedLocale;
   /** False when Lake is not installed: nothing can be created. */
-  lakeInstalled: boolean;
+  /** Null while the environment check has not answered. */
+  lakeInstalled: boolean | null;
   getStatus: () => Promise<ProjectCreationStatusResponse>;
   create: (name: string, mathlib: MathlibMode) => Promise<ProjectCreationStatusResponse>;
   cancel: () => Promise<ProjectCreationStatusResponse>;
@@ -101,11 +102,14 @@ export const CreateProjectCard: React.FC<CreateProjectCardProps> = ({
     rev: share?.mathlibRev?.slice(0, 7) ?? '?',
     source: share?.source ?? '',
   };
-  const unavailable = !lakeInstalled
-    ? c.noLake
-    : status && !status.workspaceRoot
-      ? c.noWorkspace
-      : null;
+  const unavailable =
+    lakeInstalled === null
+      ? c.checking
+      : !lakeInstalled
+        ? c.noLake
+        : status && !status.workspaceRoot
+          ? c.noWorkspace
+          : null;
 
   const header = (
     <div className="space-y-1">

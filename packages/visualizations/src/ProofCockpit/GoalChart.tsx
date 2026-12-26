@@ -1,8 +1,20 @@
 import React, { useId } from 'react';
 import { GitFork, Map as MapIcon, Wrench } from 'lucide-react';
-import type { CockpitDictionary, FlowDictionary } from '@lvl/i18n';
+import { pluralForm, type CockpitDictionary, type FlowDictionary } from '@lvl/i18n';
 import type { DocumentRange, FlowGoalLifecycle, GoalEvolution } from '@lvl/proof-model';
 import { CARD, STATUS_TONES, fill } from './styles';
+
+/** A counted text with its number in bold; an unknown number is shown as "—". */
+const Counted: React.FC<{ template: string; count: number | null }> = ({ template, count }) => {
+  const [before, after = ''] = pluralForm(template, count ?? 2).split('{count}');
+  return (
+    <>
+      {before}
+      <strong className="text-base tabular-nums">{count ?? '—'}</strong>
+      {after}
+    </>
+  );
+};
 
 export interface GoalChartProps {
   evolution: GoalEvolution;
@@ -93,20 +105,17 @@ export const GoalChart: React.FC<GoalChartProps> = ({
         <>
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700 dark:text-slate-300">
             <li>
-              <strong className="text-base tabular-nums">{evolution.initial.length}</strong>{' '}
-              {g.initial}
+              <Counted template={g.initial} count={evolution.initial.length} />
             </li>
             <li>
-              <strong className="text-base tabular-nums">{evolution.created.length}</strong>{' '}
-              {g.created}
+              <Counted template={g.created} count={evolution.created.length} />
             </li>
             <li>
-              {g.peak} <strong className="text-base tabular-nums">{evolution.peak ?? '—'}</strong>
+              <Counted template={g.peak} count={evolution.peak} />
             </li>
             <li className="inline-flex items-center gap-1">
               <GitFork className="w-3.5 h-3.5" aria-hidden="true" />
-              <strong className="text-base tabular-nums">{evolution.branchings.length}</strong>{' '}
-              {g.branchings}
+              <Counted template={g.branchings} count={evolution.branchings.length} />
             </li>
           </ul>
 

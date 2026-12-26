@@ -9,7 +9,7 @@ import {
   Play,
   RotateCcw,
 } from 'lucide-react';
-import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
+import { fill, type SupportedLocale, type TranslationDictionary } from '@lvl/i18n';
 import { InteractiveMathTree } from '@lvl/math-renderer';
 import {
   createStaticBranchingShowcaseProofTimeline,
@@ -408,7 +408,7 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
                 <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
                   {entry.step.goalsAfterCount === null
                     ? '—'
-                    : `${entry.step.goalsAfterCount} ${t.visualizer.openGoalsCount}`}
+                    : fill(t.visualizer.openGoalsCount, { count: entry.step.goalsAfterCount })}
                 </span>
               </button>
             );

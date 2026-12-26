@@ -1,6 +1,6 @@
 # 🧪 Lean Visual Lab
 
-![Version](https://img.shields.io/badge/version-0.2.0-blue)
+![Version](https://img.shields.io/badge/version-0.3.0-blue)
 ![Licence](https://img.shields.io/badge/licence-MIT-green)
 ![Lean 4](https://img.shields.io/badge/Lean-4-purple)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-orange)
@@ -39,18 +39,18 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 
 ## 📍 État du projet
 
-| Étape                                      | Contenu                                                                                                                                                                                                                                                                                                                      | État |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--: |
-| 🧱 **Phase 0** — Fondation                 | Bridge Lean (`services/lean-bridge`), serveur Express + WebSocket, démonstrateur web                                                                                                                                                                                                                                         |  ✅  |
-| 🎞️ **Phase 1** — Visualisation & confiance | `ProofFlowVisualizer` (chronologie jouable), cycle RPC complet, suivi `fileProgress`, projets externes en lecture seule avec approbation explicite                                                                                                                                                                           |  ✅  |
-| 🌳 **Phase 2** — Arbres & sous-expressions | Symboles `documentSymbol`, inspection RPC `infoToInteractive` (repli `hover`), diffs de contexte, graphe ramifié `ProofTreeGraph`, visite guidée                                                                                                                                                                             |  ✅  |
-| 🔗 **Phase 3** — Dépendances & `mvarId`    | Dépendances réelles (`definition` + `hover`), arbre de buts par `mvarId`/case, branches interactives, état « non résolu » explicite                                                                                                                                                                                          |  ✅  |
-| 🎓 **Après la phase 3**                    | Assistant IA OpenRouter (`:free`), Bibliothèque Mathlib, parcours guidé, exemples progressifs, niveaux d'affichage, durcissement de sécurité                                                                                                                                                                                 |  ✅  |
-| 🗺️ **Explorateur de validation** — v0.2.0  | Carte de ce que Lean a observé (théorème, fichier, projet), dépendances, axiomes, étapes jusqu'au noyau, exports, comparaison de versions, explications IA, widgets `ProofWidgets4`                                                                                                                                          |  ✅  |
-| 📊 **Cockpit de preuve** — phase 6         | Vue graphique de synthèse dans l'Explorateur : verdict, pipeline de validation, évolution des objectifs, tactiques, dépendances, chronologie, synthèse par portée (non publié, version 0.3.0 sur `main`)                                                                                                                     |  ✅  |
-| 🆕 **Non publié** (sur `main`)             | Parcours guidé masqué par défaut (réglage dans Paramètres), fichier `MathlibDemo/Catalogue.lean` avec 18 théorèmes prêts à l'emploi, menu **Guides**, aide contextuelle sur chaque écran, recherche dans tout Mathlib, recherche par forme d'énoncé (`#find`), index alphabétique des théorèmes et tutoriel **Fondamentaux** |  ✅  |
+| Étape                                      | Contenu                                                                                                                                                                                                                                                                                              | État |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--: |
+| 🧱 **Phase 0** — Fondation                 | Bridge Lean (`services/lean-bridge`), serveur Express + WebSocket, démonstrateur web                                                                                                                                                                                                                 |  ✅  |
+| 🎞️ **Phase 1** — Visualisation & confiance | `ProofFlowVisualizer` (chronologie jouable), cycle RPC complet, suivi `fileProgress`, projets externes en lecture seule avec approbation explicite                                                                                                                                                   |  ✅  |
+| 🌳 **Phase 2** — Arbres & sous-expressions | Symboles `documentSymbol`, inspection RPC `infoToInteractive` (repli `hover`), diffs de contexte, graphe ramifié `ProofTreeGraph`, visite guidée                                                                                                                                                     |  ✅  |
+| 🔗 **Phase 3** — Dépendances & `mvarId`    | Dépendances réelles (`definition` + `hover`), arbre de buts par `mvarId`/case, branches interactives, état « non résolu » explicite                                                                                                                                                                  |  ✅  |
+| 🎓 **Après la phase 3**                    | Assistant IA OpenRouter (`:free`), Bibliothèque Mathlib, parcours guidé, exemples progressifs, niveaux d'affichage, durcissement de sécurité                                                                                                                                                         |  ✅  |
+| 🗺️ **Explorateur de validation** — v0.2.0  | Carte de ce que Lean a observé (théorème, fichier, projet), dépendances, axiomes, étapes jusqu'au noyau, exports, comparaison de versions, explications IA, widgets `ProofWidgets4`                                                                                                                  |  ✅  |
+| 📊 **Cockpit de preuve** — v0.3.0          | Vue graphique de synthèse dans l'Explorateur : verdict, pipeline, objectifs, tactiques, dépendances, chronologie gardée d'une session à l'autre, cockpit du projet entier, export JSON et Markdown                                                                                                   |  ✅  |
+| 🆕 **Aussi dans la 0.3.0**                 | Création de projet (avec ou sans Mathlib, ou en partageant celui de `mathlib-demo`), nouveau fichier, parcours guidé masqué par défaut, `Catalogue.lean`, menu **Guides**, aide contextuelle, recherche dans tout Mathlib, `#find`, index alphabétique, tutoriel **Fondamentaux**, finition visuelle |  ✅  |
 
-📦 Dernière version publiée : [v0.2.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), paquet Debian/Ubuntu (amd64). Les nouveautés non publiées se construisent en paquet local (voir [Application de bureau](#️-application-de-bureau-debianubuntu)).
+📦 Dernière version publiée : [v0.3.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.0), paquet Debian/Ubuntu (amd64). Les nouveautés non publiées se construisent en paquet local (voir [Application de bureau](#️-application-de-bureau-debianubuntu)).
 🧭 La liste complète de ce qui a été fait et de ce qui reste à faire se trouve dans [`CONTEXT.md`](CONTEXT.md). L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
@@ -86,6 +86,8 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
   - le graphe des dépendances directes et les axiomes atteints ;
   - une chronologie qui sépare ce que l'application a vu de ce qu'elle lit dans la réponse de Lean ;
   - une synthèse par portée (projet, fichier, déclaration).
+
+  La chronologie est **gardée d'une session à l'autre** sur l'ordinateur : les événements d'une session précédente sont montrés à part, datés, et un bouton les efface. Le sélecteur « Cette déclaration / Tout le projet » ouvre le **cockpit du projet** : fichiers, imports et en-têtes lus par Lean, profondeur des imports, déclarations des fichiers analysés dans cette session (une observation plus ancienne est montrée sans être comptée) et déclarations suivies. Le bouton **Exporter** enregistre l'un ou l'autre cockpit en JSON (`lean-visual-lab/cockpit@1`) ou en rapport Markdown ; rien n'est envoyé.
 
   Tout vient des réponses de Lean : une donnée absente s'affiche « non analysé » ou « non observable ». Chaque élément mène à la carte, au code ou à l'atelier. [Rapport de la phase 6](docs/reports/PROOF_ANALYTICS_PHASE_6.md).
 
@@ -255,14 +257,14 @@ npm run build:bridge   # bundle autonome du bridge : dist-bridge/lean-bridge.cjs
 
 ### 📦 Installer le paquet
 
-Téléchargez `Lean.Visual.Lab_0.2.0_amd64.deb` depuis la [page de la version](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.2.0), puis :
+Téléchargez `Lean.Visual.Lab_0.3.0_amd64.deb` depuis la [page de la version](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.0), puis :
 
 ```bash
-sudo apt install ./Lean.Visual.Lab_0.2.0_amd64.deb
+sudo apt install ./Lean.Visual.Lab_0.3.0_amd64.deb
 ```
 
 - ▶️ L'application se lance depuis le menu ou avec `lean-visual-lab-desktop`.
-- 🔄 Le paquet remplace une version 0.1.x.
+- 🔄 Le paquet remplace une version 0.1.x ou 0.2.0.
 - 🧩 Elle a besoin de **Node.js** pour son service et de **Lean 4** (elan) pour vérifier les preuves.
 - 📁 Les projets Mathlib sont créés dans `~/.local/share/LeanVisualLab/workspace`.
 
@@ -293,7 +295,7 @@ Le paquet est produit dans `apps/desktop/src-tauri/target/release/bundle/deb/`.
 > sudo apt install --reinstall "./apps/desktop/src-tauri/target/release/bundle/deb/Lean.Visual.Lab_0.3.0+<commit>_amd64.deb"
 > ```
 >
-> Le paquet produit s'appelle `Lean Visual Lab_0.3.0_amd64.deb` (avec des espaces) ; on le copie sous `Lean.Visual.Lab_<version>+<commit>_amd64.deb` pour reconnaître le commit qu'il contient. Le dépôt porte le numéro `0.3.0` depuis le 26 décembre 2026, sans release GitHub : la dernière version publiée reste la `0.2.0`.
+> Le paquet produit s'appelle `Lean Visual Lab_0.3.0_amd64.deb` (avec des espaces) ; on le copie sous `Lean.Visual.Lab_<version>+<commit>_amd64.deb` pour reconnaître le commit qu'il contient.
 
 > [!NOTE]
 > Une fois installée, l'application lance `node <resource_dir>/lean-bridge.cjs` (bridge et projet `phase0-demo` embarqués), même sur un ordinateur qui contient aussi le dépôt. `LEAN_VISUAL_LAB_ROOT` lui fait utiliser les sources. Une compilation de développement utilise les sources du dépôt avec `node --import tsx`.
@@ -413,13 +415,13 @@ npm run tutorial:check    # exemples du tutoriel « Fondamentaux », compilés p
 - 📂 Le scan de `LEAN_WORKSPACE_ROOT` descend jusqu'à 4 niveaux (en ignorant `.lake`, `.git`, `node_modules`, `build` et `target`).
 - 🧩 Widgets `ProofWidgets4` : ceux qui ont besoin de leur JavaScript (`InteractiveExpr`, `PenroseDiagram`…) sont seulement nommés ; le Markdown reste brut ([détails](docs/specifications/LEAN_WIDGETS.md)).
 - 🕓 L'historique des versions est lié au chemin du projet ; les explications de l'IA ne durent que la session.
-- 📊 Cockpit de preuve : Lean ne date pas l'exécution des tactiques et ne donne pas les dépendances transitives (seulement les axiomes atteints). La courbe des objectifs suit donc l'ordre du texte, et la chronologie est un journal tenu par l'application, perdu au rechargement de la page. Les chiffres du fichier demandent « Analyser le fichier ».
+- 📊 Cockpit de preuve : Lean ne date pas l'exécution des tactiques et ne donne pas les dépendances transitives (seulement les axiomes atteints). La courbe des objectifs suit donc l'ordre du texte, et la chronologie est un journal tenu par l'application (gardé dans le navigateur ou l'application, 40 déclarations et 100 événements chacune au plus). Les chiffres du fichier demandent « Analyser le fichier ».
 - 🔎 La recherche dans tout Mathlib et l'index alphabétique lisent le **texte** des sources : environ 99,3 % des noms sont exacts (échantillon de 3 000), seul le `#check` de Lean fait foi. Les déclarations créées par des commandes (`alias`, `@[to_additive]`…) n'y figurent pas. L'index reste en mémoire (environ 110 Mo) tant que le service tourne ; relancez l'application après une mise à jour de Mathlib.
 - 🔤 Dans l'index alphabétique, un théorème est rangé sous l'espace de noms qui le contient : `Nat.prime_two` est sous **N › Nat**, pas sous **P › Prime**. Le bouton « Chercher « sujet » dans tout Mathlib » complète l'index.
 - 🧩 La recherche par forme d'énoncé est lente la première fois (plusieurs minutes), gourmande en mémoire (environ 8 Go) et limitée à 20 résultats.
 - 🎓 Le tutoriel a été vérifié avec Lean 4.37.0-rc2 ; sa mise à jour pour une autre version se fait à la main avec `npm run tutorial:check`. Ses exemples se copient dans l'éditeur (pas de bouton « Essayer »).
 - 📄 `Catalogue.lean` n'est jamais mis à jour automatiquement : si le catalogue change dans une future version, il faut supprimer l'ancien fichier pour obtenir le nouveau.
-- 🪟 Pas de paquet Windows ni macOS pour la version 0.2.0 (la 0.1.3 Windows est expérimentale).
+- 🪟 Pas de paquet Windows ni macOS pour la version 0.3.0 (la 0.1.3 Windows est expérimentale).
 - 🦀 La compilation de bureau demande Rust et les SDK natifs Linux/Windows/macOS.
 - ⚖️ Licence : MIT ([`LICENSE`](LICENSE)).
 

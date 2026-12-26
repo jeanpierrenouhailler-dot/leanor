@@ -24,6 +24,10 @@ export function isAuthoritativeLeanOrigin(origin: DataOrigin): boolean {
   return origin === 'lean-lsp' || origin === 'lean-rpc' || origin === 'lean-cli';
 }
 
+/** The reason the bridge gives when Lean has no goal at the cursor: the interface translates it. */
+export const NO_GOAL_AT_CURSOR =
+  'Lean 4 server returned no tactic or term goal at the selected cursor position.';
+
 export function createUnavailableProofSnapshot(params: {
   documentUri: string;
   documentVersion: number;

@@ -783,6 +783,11 @@ export interface AnalysisEvent {
   nodeId: string | null;
   stageId: FlowStageId | null;
   detail: string | null;
+  /**
+   * Run of the application that saw the event. Events of an earlier run come from
+   * the saved journal: their document versions belong to that run, not to this one.
+   */
+  session?: string | null;
 }
 
 /** Bound on a journal: old entries go first. */
@@ -852,22 +857,32 @@ export function reconstructedEvents(
   return events;
 }
 
+/** The event was seen by this run of the application (or by an unknown one). */
+export const inSession = (event: AnalysisEvent, session: string | null | undefined): boolean =>
+  session === undefined || session === null || (event.session ?? null) === session;
+
 /** Observed and reconstructed events, oldest first; undated ones last. Pure. */
 export function chronology(
   observed: readonly AnalysisEvent[],
   flow: ValidationFlow | null,
+  /** This run: only its events can describe the version Lean holds now. */
+  session?: string | null,
 ): AnalysisEvent[] {
   const answer = flow
     ? [...observed]
         .reverse()
         .find(
           (event) =>
+            inSession(event, session) &&
             event.kind === 'flow-received' &&
             event.detail === 'dependencies' &&
             event.documentVersion === flow.documentVersion,
         )
     : undefined;
-  const all = [...observed, ...reconstructedEvents(flow, answer?.at ?? null)];
+  const reconstructed = reconstructedEvents(flow, answer?.at ?? null).map((event) =>
+    session ? { ...event, session } : event,
+  );
+  const all = [...observed, ...reconstructed];
   return all
     .map((event, index) => ({ event, index }))
     .sort((a, b) => {
@@ -877,4 +892,121 @@ export function chronology(
       return a.event.at.localeCompare(b.event.at) || a.index - b.index;
     })
     .map(({ event }) => event);
+}
+
+export interface SessionGroup {
+  session: string | null;
+  /** The events were seen by this run of the application. */
+  current: boolean;
+  events: AnalysisEvent[];
+}
+
+/**
+ * Splits a chronology into runs of the application, earlier runs first, so that an
+ * event of an earlier run is never read as part of what Lean is doing now. Pure.
+ */
+export function sessionGroups(
+  events: readonly AnalysisEvent[],
+  session: string | null,
+): SessionGroup[] {
+  const groups: SessionGroup[] = [];
+  for (const event of events) {
+    const id = event.session ?? null;
+    const current = session === null || id === null || id === session;
+    const key = current ? session : id;
+    let group = groups.find((candidate) => candidate.session === key);
+    if (!group) {
+      group = { session: key, current, events: [] };
+      groups.push(group);
+    }
+    group.events.push(event);
+  }
+  return groups.sort((a, b) => Number(a.current) - Number(b.current));
+}
+
+/** What is kept of the journals between two runs of the application. */
+export const STORED_JOURNAL_LIMITS = { declarations: 40, events: 100 } as const;
+
+export interface StoredJournal {
+  /** The declaration followed (project, file, name, occurrence). */
+  key: string;
+  updatedAt: string;
+  events: AnalysisEvent[];
+}
+
+const EVENT_KINDS: readonly AnalysisEventKind[] = [
+  'sync-started',
+  'elaborating',
+  'flow-received',
+  'analysis-started',
+  'analysis-finished',
+  'analysis-cancelled',
+  'analysis-failed',
+  'error-reported',
+  'kernel-answered',
+  'text-changed',
+];
+
+const isEvent = (value: unknown): value is AnalysisEvent => {
+  if (!value || typeof value !== 'object') return false;
+  const event = value as Record<string, unknown>;
+  const nullableString = (field: unknown) => field === null || typeof field === 'string';
+  return (
+    typeof event.id === 'string' &&
+    EVENT_KINDS.includes(event.kind as AnalysisEventKind) &&
+    (event.origin === 'observed' || event.origin === 'reconstructed') &&
+    nullableString(event.at) &&
+    (event.at === null || !Number.isNaN(Date.parse(event.at as string))) &&
+    (event.documentVersion === null || Number.isInteger(event.documentVersion)) &&
+    nullableString(event.nodeId) &&
+    nullableString(event.stageId) &&
+    nullableString(event.detail) &&
+    (event.session === undefined || nullableString(event.session))
+  );
+};
+
+/** Reads saved journals, dropping anything that is not a well-formed event. Pure. */
+export function parseStoredJournals(raw: string | null): StoredJournal[] {
+  if (!raw) return [];
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  const entries = (data as { version?: unknown; journals?: unknown })?.journals;
+  if ((data as { version?: unknown })?.version !== 1 || !Array.isArray(entries)) return [];
+  const journals: StoredJournal[] = [];
+  for (const entry of entries) {
+    const { key, updatedAt, events } = (entry ?? {}) as Record<string, unknown>;
+    if (typeof key !== 'string' || typeof updatedAt !== 'string' || !Array.isArray(events)) {
+      continue;
+    }
+    // Only observed events are kept: reconstructed ones are read again from Lean.
+    const valid = events.filter(isEvent).filter((event) => event.origin === 'observed');
+    if (valid.length > 0) {
+      journals.push({
+        key,
+        updatedAt,
+        events: valid.slice(-STORED_JOURNAL_LIMITS.events),
+      });
+    }
+  }
+  return journals.slice(0, STORED_JOURNAL_LIMITS.declarations);
+}
+
+/** Saves journals, the most recently updated first, within the limits. Pure. */
+export function serializeJournals(journals: readonly StoredJournal[]): string {
+  const kept = [...journals]
+    .filter((journal) => journal.events.length > 0)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, STORED_JOURNAL_LIMITS.declarations)
+    .map((journal) => ({
+      key: journal.key,
+      updatedAt: journal.updatedAt,
+      events: journal.events
+        .filter((event) => event.origin === 'observed')
+        .slice(-STORED_JOURNAL_LIMITS.events),
+    }));
+  return JSON.stringify({ version: 1, journals: kept });
 }

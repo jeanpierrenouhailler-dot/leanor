@@ -829,19 +829,26 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
     },
     coverageTitle: 'Ce que couvre cette carte',
     coverage: {
-      'files-shown': '{count} fichier(s) affiché(s) sur {total} trouvés dans le projet',
-      'files-unreadable': '{count} fichier(s) illisible(s)',
-      'files-header-error': '{count} fichier(s) dont Lean ne lit pas l’en-tête',
-      'declarations-shown': '{count} déclaration(s) affichée(s) sur {total}',
+      'files-shown':
+        '{count} fichier affiché sur {total} trouvés dans le projet|{count} fichier affiché sur {total} trouvés dans le projet|{count} fichiers affichés sur {total} trouvés dans le projet',
+      'files-unreadable':
+        '{count} fichier illisible|{count} fichier illisible|{count} fichiers illisibles',
+      'files-header-error':
+        '{count} fichier dont Lean ne lit pas l’en-tête|{count} fichier dont Lean ne lit pas l’en-tête|{count} fichiers dont Lean ne lit pas l’en-tête',
+      'declarations-shown':
+        '{count} déclaration affichée sur {total}|{count} déclaration affichée sur {total}|{count} déclarations affichées sur {total}',
       'declarations-without-constant':
-        '{count} déclaration(s) sans constante dans l’environnement de Lean (non analysées)',
+        '{count} déclaration sans constante dans l’environnement de Lean (non analysée)|{count} déclaration sans constante dans l’environnement de Lean (non analysée)|{count} déclarations sans constante dans l’environnement de Lean (non analysées)',
       'kernel-accepted':
-        '{count} constante(s) sur {total} acceptée(s) par la seconde vérification du noyau',
-      'kernel-refused': '{count} constante(s) sur {total} refusée(s) par le noyau',
-      'kernel-undecided': '{count} constante(s) sur {total} sans réponse du noyau (indécises)',
-      'dependencies-shown': '{count} constante(s) utilisée(s) affichée(s) sur {total}',
+        '{count} constante sur {total} acceptée par la seconde vérification du noyau|{count} constante sur {total} acceptée par la seconde vérification du noyau|{count} constantes sur {total} acceptées par la seconde vérification du noyau',
+      'kernel-refused':
+        '{count} constante sur {total} refusée par le noyau|{count} constante sur {total} refusée par le noyau|{count} constantes sur {total} refusées par le noyau',
+      'kernel-undecided':
+        '{count} constante sur {total} sans réponse du noyau (indécise)|{count} constante sur {total} sans réponse du noyau (indécise)|{count} constantes sur {total} sans réponse du noyau (indécises)',
+      'dependencies-shown':
+        '{count} constante utilisée affichée sur {total}|{count} constante utilisée affichée sur {total}|{count} constantes utilisées affichées sur {total}',
       'dependencies-sorry-unknown':
-        '{count} constante(s) dont l’absence de « sorry » n’a pas pu être établie',
+        '{count} constante dont l’absence de « sorry » n’a pas pu être établie|{count} constante dont l’absence de « sorry » n’a pas pu être établie|{count} constantes dont l’absence de « sorry » n’a pas pu être établie',
     },
     limitations: {
       'term-proof': 'Preuve par terme : aucune étape intermédiaire n’est fournie.',
@@ -1015,7 +1022,7 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
     },
     compare: {
       title: 'Comparer avec une version précédente',
-      available: '{count} version(s) conservée(s)',
+      available: '{count} version conservée|{count} version conservée|{count} versions conservées',
       intro:
         'Chaque version a été vérifiée par Lean séparément. La comparaison, calculée par l’application, montre ce qui a changé ; elle ne dit pas laquelle est juste.',
       kept: 'Les 8 dernières versions sont conservées sur cet ordinateur, même après la fermeture. Les verdicts anciens sont ceux de leur date.',
@@ -1509,19 +1516,25 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
     },
     coverageTitle: 'What this map covers',
     coverage: {
-      'files-shown': '{count} file(s) shown out of {total} found in the project',
-      'files-unreadable': '{count} unreadable file(s)',
-      'files-header-error': '{count} file(s) whose header Lean cannot read',
-      'declarations-shown': '{count} declaration(s) shown out of {total}',
+      'files-shown':
+        '{count} file shown out of {total} found in the project|{count} files shown out of {total} found in the project',
+      'files-unreadable': '{count} unreadable file|{count} unreadable files',
+      'files-header-error':
+        '{count} file whose header Lean cannot read|{count} files whose header Lean cannot read',
+      'declarations-shown':
+        '{count} declaration shown out of {total}|{count} declarations shown out of {total}',
       'declarations-without-constant':
-        '{count} declaration(s) with no constant in Lean’s environment (not analysed)',
-      'kernel-accepted': '{count} constant(s) out of {total} accepted by the second kernel check',
-      'kernel-refused': '{count} constant(s) out of {total} refused by the kernel',
+        '{count} declaration with no constant in Lean’s environment (not analysed)|{count} declarations with no constant in Lean’s environment (not analysed)',
+      'kernel-accepted':
+        '{count} constant out of {total} accepted by the second kernel check|{count} constants out of {total} accepted by the second kernel check',
+      'kernel-refused':
+        '{count} constant out of {total} refused by the kernel|{count} constants out of {total} refused by the kernel',
       'kernel-undecided':
-        '{count} constant(s) out of {total} without an answer from the kernel (undecided)',
-      'dependencies-shown': '{count} used constant(s) shown out of {total}',
+        '{count} constant out of {total} without an answer from the kernel (undecided)|{count} constants out of {total} without an answer from the kernel (undecided)',
+      'dependencies-shown':
+        '{count} used constant shown out of {total}|{count} used constants shown out of {total}',
       'dependencies-sorry-unknown':
-        '{count} constant(s) for which the absence of “sorry” could not be established',
+        '{count} constant for which the absence of “sorry” could not be established|{count} constants for which the absence of “sorry” could not be established',
     },
     limitations: {
       'term-proof': 'Term proof: no intermediate step is provided.',
@@ -1689,7 +1702,7 @@ export const flowTranslations: Record<'fr' | 'en', FlowDictionary> = {
     },
     compare: {
       title: 'Compare with an earlier version',
-      available: '{count} version(s) kept',
+      available: '{count} version kept|{count} versions kept',
       intro:
         'Each version was checked by Lean on its own. The comparison, computed by the app, shows what changed; it does not tell which one is right.',
       kept: 'The last 8 versions are kept on this computer, even after closing. Old verdicts are those of their date.',

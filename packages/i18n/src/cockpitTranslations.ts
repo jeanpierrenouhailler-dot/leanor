@@ -223,6 +223,115 @@ export interface CockpitDictionary {
     };
     show: string;
   };
+  scopeSwitch: { label: string; declaration: string; project: string };
+  history: {
+    earlierSession: string;
+    thisSession: string;
+    kept: string;
+    clear: string;
+    cleared: string;
+    details: {
+      dependencies: string;
+      complete: string;
+      'in-progress': string;
+      failed: string;
+      confirmed: string;
+    };
+  };
+  project: {
+    title: string;
+    subtitle: string;
+    noMap: string;
+    loadMap: string;
+    loadingMap: string;
+    staleMap: string;
+    figures: {
+      files: string;
+      imports: string;
+      headerErrors: string;
+      missingModules: string;
+      analysed: string;
+      hidden: string;
+    };
+    declarations: {
+      title: string;
+      subtitle: string;
+      empty: string;
+      older: string;
+      buckets: {
+        validated: string;
+        warning: string;
+        error: string;
+        'in-progress': string;
+        unverified: string;
+      };
+      chart: string;
+    };
+    layers: { title: string; subtitle: string; level: string; chart: string; empty: string };
+    table: {
+      title: string;
+      subtitle: string;
+      file: string;
+      header: string;
+      imports: string;
+      importedBy: string;
+      declarations: string;
+      observed: string;
+      open: string;
+      headerStates: {
+        ok: string;
+        'header-error': string;
+        'missing-imports': string;
+        unreadable: string;
+      };
+      freshness: { current: string; stale: string; earlier: string; never: string };
+      libraries: string;
+    };
+    followed: {
+      title: string;
+      subtitle: string;
+      empty: string;
+      events: string;
+      analyses: string;
+      sessions: string;
+      open: string;
+    };
+    forget: string;
+    forgotten: string;
+  };
+  exportMenu: {
+    title: string;
+    json: string;
+    jsonHelp: string;
+    markdown: string;
+    markdownHelp: string;
+    privacy: string;
+    done: string;
+    failed: string;
+  };
+  report: {
+    title: string;
+    projectTitle: string;
+    exportedAt: string;
+    source: string;
+    lean: string;
+    project: string;
+    file: string;
+    declaration: string;
+    version: string;
+    verdict: string;
+    pipeline: string;
+    goals: string;
+    tactics: string;
+    dependencies: string;
+    chronology: string;
+    summary: string;
+    files: string;
+    followed: string;
+    none: string;
+    earlier: string;
+    notObserved: string;
+  };
   noTarget: string;
   noTargetHint: string;
 }
@@ -262,7 +371,7 @@ const fr: CockpitDictionary = {
     showItems: 'Voir la liste',
     hideItems: 'Masquer la liste',
     noItems: 'Aucun élément.',
-    more: '… et {count} autre(s)',
+    more: '… et {count} autre|… et {count} autre|… et {count} autres',
   },
   indicators: {
     files: 'Fichiers Lean',
@@ -317,8 +426,8 @@ const fr: CockpitDictionary = {
       'not-a-proof': 'C’est une définition, pas un énoncé à prouver.',
       unknown: 'Lean n’a encore rien répondu pour cette déclaration.',
     },
-    errors: '{count} erreur(s)',
-    warnings: '{count} avertissement(s)',
+    errors: '{count} erreur|{count} erreur|{count} erreurs',
+    warnings: '{count} avertissement|{count} avertissement|{count} avertissements',
     axioms: 'Axiomes atteints',
     axiomsUnknown: 'Axiomes : après l’analyse',
     nonStandard: 'non standard',
@@ -399,10 +508,10 @@ const fr: CockpitDictionary = {
     noHistory:
       'Lean ne garde pas d’historique horodaté de l’exécution : la courbe suit le texte, pas l’horloge.',
     lifecycleTitle: 'Devenir des objectifs',
-    initial: 'initiaux',
-    created: 'créés',
-    peak: 'au plus',
-    branchings: 'divisions',
+    initial: '{count} objectif initial|{count} objectif initial|{count} objectifs initiaux',
+    created: '{count} créé en route|{count} créé en route|{count} créés en route',
+    peak: 'au plus {count} ouvert|au plus {count} ouvert|au plus {count} ouverts',
+    branchings: '{count} division|{count} division|{count} divisions',
     point: '{tactic}, ligne {line} : {before} → {after}',
     line: 'ligne {line}',
     showInMap: 'Voir dans la carte',
@@ -413,7 +522,7 @@ const fr: CockpitDictionary = {
     title: 'Répartition des tactiques',
     subtitle:
       'Ce que Lean dit de chaque tactique. Ce sont des comptes : ils ne mesurent pas la difficulté mathématique.',
-    total: '{count} tactique(s)',
+    total: '{count} tactique|{count} tactique|{count} tactiques',
     byKeyword: 'Par tactique',
     byOutcome: 'Par résultat',
     byEffect: 'Par effet sur les objectifs',
@@ -480,6 +589,139 @@ const fr: CockpitDictionary = {
       'text-changed': 'Texte modifié',
     },
     show: 'Voir l’élément',
+  },
+  scopeSwitch: {
+    label: 'Portée du cockpit',
+    declaration: 'Cette déclaration',
+    project: 'Tout le projet',
+  },
+  history: {
+    earlierSession: 'Session précédente — {date}',
+    thisSession: 'Cette session',
+    kept: 'Les événements observés sont conservés sur cet ordinateur d’une session à l’autre. Ceux d’une session précédente décrivent un texte de ce moment-là, peut-être différent.',
+    clear: 'Effacer l’historique de cette déclaration',
+    cleared: 'Historique effacé.',
+    details: {
+      dependencies: 'avec l’analyse des dépendances',
+      complete: 'élaboration terminée',
+      'in-progress': 'élaboration en cours',
+      failed: 'élaboration en échec',
+      confirmed: 'terme confirmé par le noyau',
+    },
+  },
+  project: {
+    title: 'Cockpit du projet',
+    subtitle:
+      'Le projet vu dans son ensemble, à partir des seules réponses de Lean : fichiers et imports lus dans les en-têtes, et déclarations des fichiers dont la carte a été lue. Un fichier jamais analysé n’est compté ni juste ni faux.',
+    noMap: 'La carte du projet n’est pas encore lue.',
+    loadMap: 'Lire la carte du projet',
+    loadingMap: 'Lecture de la carte…',
+    staleMap: 'Carte lue pour un état antérieur du projet : relisez-la.',
+    figures: {
+      files: 'Fichiers Lean',
+      imports: 'Imports entre fichiers',
+      headerErrors: 'En-têtes en erreur',
+      missingModules: 'Modules introuvables',
+      analysed: 'Fichiers analysés dans cette session',
+      hidden:
+        '{count} fichier non montré par la carte|{count} fichier non montré par la carte|{count} fichiers non montrés par la carte',
+    },
+    declarations: {
+      title: 'Déclarations des fichiers analysés',
+      subtitle:
+        'Seuls les fichiers dont la carte a été lue dans cette session, pour le texte que Lean tient, sont comptés ici.',
+      empty:
+        'Aucun fichier analysé dans cette session. Ouvrez un fichier, puis « Analyser le fichier » dans la vue synthétique de la déclaration.',
+      older:
+        '{count} autre fichier n’a qu’une observation plus ancienne, montrée dans le tableau et non comptée ici.|{count} autre fichier n’a qu’une observation plus ancienne, montrée dans le tableau et non comptée ici.|{count} autres fichiers n’ont qu’une observation plus ancienne, montrées dans le tableau et non comptées ici.',
+      buckets: {
+        validated: 'acceptées par Lean',
+        warning: 'avec réserves',
+        error: 'en erreur',
+        'in-progress': 'en cours',
+        unverified: 'non confirmées',
+      },
+      chart: 'Répartition des déclarations par réponse de Lean',
+    },
+    layers: {
+      title: 'Profondeur des imports',
+      subtitle:
+        'Nombre de fichiers selon la plus longue chaîne d’imports du projet sous eux (0 : n’importe aucun fichier du projet).',
+      level: 'niveau {level}',
+      chart: 'Fichiers par niveau d’import',
+      empty: 'Lisez la carte du projet pour voir sa structure.',
+    },
+    table: {
+      title: 'Fichiers',
+      subtitle:
+        'Chaque fichier, son en-tête tel que Lean l’a lu, ses imports et ce que l’on sait de ses déclarations.',
+      file: 'Fichier',
+      header: 'En-tête',
+      imports: 'Importe',
+      importedBy: 'Importé par',
+      declarations: 'Déclarations',
+      observed: 'Observé',
+      open: 'Ouvrir',
+      headerStates: {
+        ok: 'lu',
+        'header-error': 'en erreur',
+        'missing-imports': 'module introuvable',
+        unreadable: 'illisible',
+      },
+      freshness: {
+        current: 'cette session',
+        stale: 'cette session, texte modifié depuis',
+        earlier: 'session précédente, le {date}',
+        never: 'jamais analysé',
+      },
+      libraries: 'Bibliothèques : {names}',
+    },
+    followed: {
+      title: 'Déclarations suivies',
+      subtitle:
+        'Les déclarations dont l’application garde une chronologie, la plus récente d’abord.',
+      empty: 'Aucune déclaration suivie pour l’instant.',
+      events: '{count} événement|{count} événement|{count} événements',
+      analyses: '{count} analyse|{count} analyse|{count} analyses',
+      sessions: '{count} session|{count} session|{count} sessions',
+      open: 'Ouvrir son cockpit',
+    },
+    forget: 'Oublier les observations gardées',
+    forgotten: 'Observations oubliées pour ce projet.',
+  },
+  exportMenu: {
+    title: 'Exporter',
+    json: 'JSON',
+    jsonHelp: 'Toutes les données du cockpit, lisibles par un programme.',
+    markdown: 'Markdown',
+    markdownHelp: 'Un rapport lisible, à joindre à un document ou à un message.',
+    privacy: 'Le fichier est enregistré sur cet ordinateur ; rien n’est envoyé.',
+    done: 'Enregistré : {name}',
+    failed: 'L’export a échoué.',
+  },
+  report: {
+    title: 'Cockpit de preuve — {name}',
+    projectTitle: 'Cockpit du projet — {name}',
+    exportedAt: 'Exporté le',
+    source:
+      'Construit uniquement à partir des réponses de Lean ; un élément non observé est indiqué comme tel.',
+    lean: 'Lean',
+    project: 'Projet',
+    file: 'Fichier',
+    declaration: 'Déclaration',
+    version: 'Version du texte',
+    verdict: 'Verdict',
+    pipeline: 'Pipeline de validation',
+    goals: 'Évolution des objectifs',
+    tactics: 'Tactiques',
+    dependencies: 'Dépendances directes',
+    chronology: 'Chronologie',
+    summary: 'Vue synthétique',
+    files: 'Fichiers',
+    followed: 'Déclarations suivies',
+    none: 'aucun',
+    earlier: 'session précédente',
+    notObserved: 'non observé',
   },
   noTarget: 'Aucune déclaration choisie',
   noTargetHint: 'Choisissez un fichier et une déclaration pour voir son cockpit.',
@@ -572,8 +814,8 @@ const en: CockpitDictionary = {
       'not-a-proof': 'This is a definition, not a statement to prove.',
       unknown: 'Lean has not answered anything for this declaration yet.',
     },
-    errors: '{count} error(s)',
-    warnings: '{count} warning(s)',
+    errors: '{count} error|{count} errors',
+    warnings: '{count} warning|{count} warnings',
     axioms: 'Axioms reached',
     axiomsUnknown: 'Axioms: after the analysis',
     nonStandard: 'non-standard',
@@ -653,10 +895,10 @@ const en: CockpitDictionary = {
     noHistory:
       'Lean keeps no timestamped history of the run: the chart follows the text, not the clock.',
     lifecycleTitle: 'What became of the goals',
-    initial: 'initial',
-    created: 'created',
-    peak: 'at most',
-    branchings: 'splits',
+    initial: '{count} initial goal|{count} initial goals',
+    created: '{count} created on the way|{count} created on the way',
+    peak: 'at most {count} open|at most {count} open',
+    branchings: '{count} split|{count} splits',
     point: '{tactic}, line {line}: {before} → {after}',
     line: 'line {line}',
     showInMap: 'Show in the map',
@@ -667,7 +909,7 @@ const en: CockpitDictionary = {
     title: 'Tactic breakdown',
     subtitle:
       'What Lean says of each tactic. These are counts: they do not measure mathematical difficulty.',
-    total: '{count} tactic(s)',
+    total: '{count} tactic|{count} tactics',
     byKeyword: 'By tactic',
     byOutcome: 'By result',
     byEffect: 'By effect on the goals',
@@ -733,6 +975,136 @@ const en: CockpitDictionary = {
       'text-changed': 'Text changed',
     },
     show: 'Show the element',
+  },
+  scopeSwitch: {
+    label: 'Cockpit scope',
+    declaration: 'This declaration',
+    project: 'Whole project',
+  },
+  history: {
+    earlierSession: 'Earlier session — {date}',
+    thisSession: 'This session',
+    kept: 'Observed events are kept on this computer from one session to the next. Those of an earlier session describe a text of that time, perhaps a different one.',
+    clear: 'Clear the history of this declaration',
+    cleared: 'History cleared.',
+    details: {
+      dependencies: 'with the dependency analysis',
+      complete: 'elaboration finished',
+      'in-progress': 'elaboration in progress',
+      failed: 'elaboration failed',
+      confirmed: 'term confirmed by the kernel',
+    },
+  },
+  project: {
+    title: 'Project cockpit',
+    subtitle:
+      'The project seen as a whole, from Lean’s answers only: files and imports read in the headers, and the declarations of the files whose map was read. A file never analysed is counted neither right nor wrong.',
+    noMap: 'The project map has not been read yet.',
+    loadMap: 'Read the project map',
+    loadingMap: 'Reading the map…',
+    staleMap: 'Map read for an earlier state of the project: read it again.',
+    figures: {
+      files: 'Lean files',
+      imports: 'Imports between files',
+      headerErrors: 'Headers in error',
+      missingModules: 'Modules not found',
+      analysed: 'Files analysed in this session',
+      hidden: '{count} file not shown by the map|{count} files not shown by the map',
+    },
+    declarations: {
+      title: 'Declarations of the analysed files',
+      subtitle:
+        'Only the files whose map was read in this session, for the text Lean holds, are counted here.',
+      empty:
+        'No file analysed in this session. Open a file, then “Analyse the file” in the summary of the declaration.',
+      older:
+        '{count} other file only has an older observation, shown in the table and not counted here.|{count} other files only have an older observation, shown in the table and not counted here.',
+      buckets: {
+        validated: 'accepted by Lean',
+        warning: 'with reservations',
+        error: 'in error',
+        'in-progress': 'in progress',
+        unverified: 'not confirmed',
+      },
+      chart: 'Declarations by Lean’s answer',
+    },
+    layers: {
+      title: 'Import depth',
+      subtitle:
+        'Number of files by the longest chain of project imports below them (0: imports no file of the project).',
+      level: 'level {level}',
+      chart: 'Files by import level',
+      empty: 'Read the project map to see its structure.',
+    },
+    table: {
+      title: 'Files',
+      subtitle:
+        'Each file, its header as Lean read it, its imports and what is known of its declarations.',
+      file: 'File',
+      header: 'Header',
+      imports: 'Imports',
+      importedBy: 'Imported by',
+      declarations: 'Declarations',
+      observed: 'Observed',
+      open: 'Open',
+      headerStates: {
+        ok: 'read',
+        'header-error': 'in error',
+        'missing-imports': 'module not found',
+        unreadable: 'unreadable',
+      },
+      freshness: {
+        current: 'this session',
+        stale: 'this session, text changed since',
+        earlier: 'earlier session, on {date}',
+        never: 'never analysed',
+      },
+      libraries: 'Libraries: {names}',
+    },
+    followed: {
+      title: 'Followed declarations',
+      subtitle: 'The declarations the application keeps a chronology of, most recent first.',
+      empty: 'No followed declaration yet.',
+      events: '{count} event|{count} events',
+      analyses: '{count} analysis|{count} analyses',
+      sessions: '{count} session|{count} sessions',
+      open: 'Open its cockpit',
+    },
+    forget: 'Forget the kept observations',
+    forgotten: 'Observations forgotten for this project.',
+  },
+  exportMenu: {
+    title: 'Export',
+    json: 'JSON',
+    jsonHelp: 'All the data of the cockpit, readable by a program.',
+    markdown: 'Markdown',
+    markdownHelp: 'A readable report, to attach to a document or a message.',
+    privacy: 'The file is saved on this computer; nothing is sent.',
+    done: 'Saved: {name}',
+    failed: 'The export failed.',
+  },
+  report: {
+    title: 'Proof cockpit — {name}',
+    projectTitle: 'Project cockpit — {name}',
+    exportedAt: 'Exported on',
+    source: 'Built only from Lean’s answers; an element that was not observed is marked as such.',
+    lean: 'Lean',
+    project: 'Project',
+    file: 'File',
+    declaration: 'Declaration',
+    version: 'Text version',
+    verdict: 'Verdict',
+    pipeline: 'Validation pipeline',
+    goals: 'Goal evolution',
+    tactics: 'Tactics',
+    dependencies: 'Direct dependencies',
+    chronology: 'Chronology',
+    summary: 'Summary',
+    files: 'Files',
+    followed: 'Followed declarations',
+    none: 'none',
+    earlier: 'earlier session',
+    notObserved: 'not observed',
   },
   noTarget: 'No declaration chosen',
   noTargetHint: 'Choose a file and a declaration to see its cockpit.',

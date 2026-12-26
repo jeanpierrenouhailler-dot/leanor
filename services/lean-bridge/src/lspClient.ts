@@ -55,6 +55,7 @@ import {
   createUnavailableProofTimeline,
   createUnresolvedDependency,
   deriveProofGraphFromTimeline,
+  NO_GOAL_AT_CURSOR,
 } from '@lvl/proof-model';
 import { readLeanWidgets } from './leanWidgets';
 import { isProcessTreeRunning, killProcessTree, OWN_PROCESS_GROUP } from './processTree';
@@ -813,7 +814,7 @@ export class LeanLspClient extends EventEmitter {
       documentUri: uri,
       documentVersion: version,
       position,
-      reason: 'Lean 4 server returned no tactic or term goal at the selected cursor position.',
+      reason: NO_GOAL_AT_CURSOR,
     });
   }
 
