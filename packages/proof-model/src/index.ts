@@ -10,3 +10,4 @@ export * from './compareFlows';
 export * from './flowAiContext';
 export * from './leanWidgets';
 export * from './mathlibCatalog';
+export * from './proofAnalytics';

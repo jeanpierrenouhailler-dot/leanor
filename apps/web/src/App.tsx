@@ -48,11 +48,13 @@ import {
   listTargets,
   type ExplorerLevel,
   type ExplorerMapView,
+  type ExplorerPresentation,
   type ExplorerSyncState,
 } from './components/ExplorerView';
 import { MathlibLibraryView } from './components/MathlibLibraryView';
 import { type MathlibCatalogEntry } from '@lvl/proof-model';
 import { useFlowDependencies } from './useFlowDependencies';
+import { useAnalysisJournal } from './useAnalysisJournal';
 import { useLeanWidgets } from './useLeanWidgets';
 import { projectMapRevision, useProjectGraph } from './useProjectGraph';
 import { useValidationFlow, type FlowTarget, type LeanSyncPoint } from './useValidationFlow';
@@ -67,6 +69,7 @@ const STORAGE_LOCALE_KEY = 'lvl.locale';
 const STORAGE_THEME_KEY = 'lvl.theme';
 /** Stores '1' when the user chose to show the guided workflow panel. */
 export const STORAGE_GUIDED_WORKFLOW_KEY = 'lvl.guidedWorkflow.visible';
+export const STORAGE_EXPLORER_PRESENTATION_KEY = 'lvl.explorer.presentation';
 
 /** A Mathlib declaration to import: a catalog entry, or any name from the search. */
 type MathlibImport = Pick<MathlibCatalogEntry, 'id'> & { example?: string };
@@ -370,6 +373,25 @@ export function App() {
   const [leanSync, setLeanSync] = useState<LeanSyncPoint | null>(null);
   const [explorerTarget, setExplorerTarget] = useState<FlowTarget | null>(null);
   const [explorerLevel, setExplorerLevel] = useState<ExplorerLevel>('element');
+  const [explorerPresentation, setExplorerPresentation] = useState<ExplorerPresentation>(() => {
+    try {
+      return window.localStorage.getItem(STORAGE_EXPLORER_PRESENTATION_KEY) === 'cockpit'
+        ? 'cockpit'
+        : 'maps';
+    } catch {
+      return 'maps';
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_EXPLORER_PRESENTATION_KEY, explorerPresentation);
+    } catch {
+      // Not kept: the choice lasts for the session.
+    }
+  }, [explorerPresentation]);
+  /** The cockpit reads the map of the declaration, whatever level was last chosen. */
+  const explorerViewLevel: ExplorerLevel =
+    explorerPresentation === 'cockpit' ? 'element' : explorerLevel;
   /** Document whose header Lean could not read, or whose imports it could not load. */
   const [headerFailedSync, setHeaderFailedSync] = useState<LeanSyncPoint | null>(null);
   const [explorerSyncError, setExplorerSyncError] = useState<{
@@ -1586,7 +1608,7 @@ export function App() {
   const activeExplorerTarget =
     explorerTarget?.relativePath === explorerDocumentPath ? explorerTarget : null;
 
-  const isElementShown = activePage === 'explorer' && explorerLevel === 'element';
+  const isElementShown = activePage === 'explorer' && explorerViewLevel === 'element';
   const validationFlow = useValidationFlow({
     bridge,
     syncPoint: isElementShown && isInSync ? currentSync : null,
@@ -1618,7 +1640,9 @@ export function App() {
       project?.files ?? [],
     ),
     auto: true,
-    isDisplayed: activePage === 'explorer' && explorerLevel === 'project',
+    isDisplayed:
+      activePage === 'explorer' &&
+      (explorerLevel === 'project' || explorerPresentation === 'cockpit'),
     request: (signal) => bridge.getProjectGraph(session!.id, signal),
     onSessionLost: handleSessionLost,
   });
@@ -1627,7 +1651,8 @@ export function App() {
       session && explorerDocumentPath ? JSON.stringify([session.id, explorerDocumentPath]) : null,
     revision: isInSync && !isFileProcessing ? currentSync : null,
     auto: false,
-    isDisplayed: activePage === 'explorer' && explorerLevel === 'file',
+    isDisplayed:
+      activePage === 'explorer' && (explorerLevel === 'file' || explorerPresentation === 'cockpit'),
     request: (signal) =>
       bridge.getFileGraph(
         currentSync!.sessionId,
@@ -1641,17 +1666,33 @@ export function App() {
   const explorerSyncState = ((): ExplorerSyncState => {
     if (!bridgeAvailable) return 'no-bridge';
     if (!session) return 'no-session';
-    if (explorerLevel === 'project') return 'ready';
+    if (explorerViewLevel === 'project') return 'ready';
     if (explorerSyncFailed) return 'error';
     if (explorerDocumentPath && (isSyncing || !currentSync)) return 'syncing';
     if (explorerDocumentPath && !isInSync) return 'unsynced';
-    if (explorerLevel === 'file') {
+    if (explorerViewLevel === 'file') {
       return !explorerDocumentPath ? 'no-target' : isFileProcessing ? 'elaborating' : 'ready';
     }
     if (headerFailedSync !== null && headerFailedSync === currentSync) return 'header-failed';
     if (!activeExplorerTarget) return isFileProcessing ? 'elaborating' : 'no-target';
     return validationFlow.phase === 'idle' ? 'loading' : validationFlow.phase;
   })();
+
+  const analysisJournal = useAnalysisJournal({
+    key:
+      project && activeExplorerTarget
+        ? JSON.stringify([
+            project.rootPath,
+            activeExplorerTarget.relativePath,
+            activeExplorerTarget.name,
+            activeExplorerTarget.occurrence,
+          ])
+        : null,
+    syncState: explorerSyncState,
+    dependencyPhase: flowDependencies.phase,
+    flow: flowDependencies.flow,
+    documentVersion: currentSync?.version ?? null,
+  });
 
   const handleEditorChange = useCallback(
     (content: string) => {
@@ -2319,6 +2360,10 @@ export function App() {
             onCancelDependencies={flowDependencies.cancel}
             level={explorerLevel}
             onChangeLevel={setExplorerLevel}
+            presentation={explorerPresentation}
+            onChangePresentation={setExplorerPresentation}
+            journal={analysisJournal}
+            locale={locale}
             projectGraph={projectGraph}
             fileGraph={fileGraph}
             syncState={explorerSyncState}

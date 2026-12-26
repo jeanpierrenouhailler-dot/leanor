@@ -1,4 +1,5 @@
 import { flowTranslations, type FlowDictionary } from './flowTranslations';
+import { cockpitTranslations, type CockpitDictionary } from './cockpitTranslations';
 import { guideTranslations, type GuideDictionary } from './guideTranslations';
 import { screenTourTranslations, type ScreenTourDictionary } from './screenTourTranslations';
 import { learnGlossary, learnTranslations, type LearnDictionary } from './learnTranslations';
@@ -524,6 +525,7 @@ export interface TranslationDictionary {
     dragTip: string;
   };
   flow: FlowDictionary;
+  cockpit: CockpitDictionary;
   guide: GuideDictionary;
   learn: LearnDictionary;
   screenTour: ScreenTourDictionary;
@@ -1348,6 +1350,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       dragTip: 'Glissez cet en-tête pour déplacer le panneau.',
     },
     flow: flowTranslations.fr,
+    cockpit: cockpitTranslations.fr,
     guide: guideTranslations.fr,
     learn: learnTranslations.fr,
     screenTour: screenTourTranslations.fr,
@@ -2331,6 +2334,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       dragTip: 'Drag this header to move the panel.',
     },
     flow: flowTranslations.en,
+    cockpit: cockpitTranslations.en,
     guide: guideTranslations.en,
     learn: learnTranslations.en,
     screenTour: screenTourTranslations.en,

@@ -686,6 +686,29 @@ describe('Explorer page', () => {
     });
   });
 
+  it('offers the cockpit, remembers it, and leads back to the detailed map', async () => {
+    await openMap();
+    fireEvent.click(screen.getByRole('button', { name: t.cockpit.views.cockpit }));
+    await screen.findByText(t.cockpit.pipeline.title);
+    expect(window.localStorage.getItem('lvl.explorer.presentation')).toBe('cockpit');
+    expect(document.querySelector('[data-cockpit-verdict]')!.textContent).toBe(
+      t.cockpit.verdict.labels['accepted-unconfirmed'],
+    );
+    // The cockpit reads the project map on its own, and the file map only on request.
+    await waitFor(() => expect(requests.some((r) => r.path === '/proof-flow/project')).toBe(true));
+    expect(requests.some((r) => r.path === '/proof-flow/file')).toBe(false);
+    const chart = screen.getByRole('group', { name: t.cockpit.goals.chart });
+    fireEvent.click(within(chart).getAllByRole('button')[0]!);
+    fireEvent.click(screen.getByRole('button', { name: t.cockpit.goals.showInMap }));
+    expect(screen.getByRole('button', { name: t.cockpit.views.maps })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      await screen.findByRole('button', { name: /^Étape : constructor/, pressed: true }),
+    ).toBeInTheDocument();
+  });
+
   it('withdraws the statuses of a file map on an edit, until it is analysed again', async () => {
     await openMap();
     goToLevel(1);
