@@ -3,6 +3,30 @@
 Toutes les évolutions notables de Lean Visual Lab sont documentées ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les versions suivent le versionnement sémantique depuis la 0.1.0, publiées comme releases GitHub avec leur paquet Debian. Licence : MIT (`LICENSE`).
 
+## [Non publié]
+
+Aucun changement de l'application depuis la 0.3.0 : le paquet publié reste le bon.
+
+### Documentation
+
+- **README** :
+  - un tableau « Nouveautés de la 0.3.0 », avec l'endroit où trouver chaque nouveauté ;
+  - une section « Cockpit de preuve » : la déclaration, la chronologie gardée, le projet entier et l'export ;
+  - une section « Interface » sur la finition visuelle ;
+  - l'état des tests sous forme de tableau ;
+  - pour l'installation : `--reinstall` quand un paquet de même numéro est déjà installé, et le sha256 du paquet publié ;
+  - de nouvelles limites et deux nouvelles lignes de dépannage.
+- **CONTEXT** :
+  - le paquet publié est installé chez le mainteneur, et son binaire est vérifié par sha256 ;
+  - le tableau de suivi indique ce qui est publié en 0.3.0 ;
+  - l'architecture nomme les fichiers ajoutés en 0.3.0, et les données gardées par l'application sont listées ;
+  - les prochaines étapes sont détaillées, avec une liste d'essais de la 0.3.0 installée, et ce qui n'a pas été vérifié est mis à jour ;
+  - de nouvelles limites (cockpit, projets partagés, pluriels) et de nouveaux pièges (publication d'une release, `--reinstall`, vérification du binaire installé).
+
+### Vérifié
+
+- Le paquet publié `Lean.Visual.Lab_0.3.0_amd64.deb` est installé chez le mainteneur : `dpkg -s` donne `0.3.0`, et le binaire installé a le même sha256 que celui du paquet. L'application n'a pas encore été essayée dans sa fenêtre.
+
 ## [0.3.0] — 2026-12-26 — Cockpit de preuve
 
 ### Ajouté

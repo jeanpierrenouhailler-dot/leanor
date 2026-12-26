@@ -1,6 +1,6 @@
 # CONTEXT — Lean Visual Lab
 
-Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : **2026-12-26**.
+Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : **2026-12-26** (soir, après l’installation de la 0.3.0).
 
 **État** : version **0.3.0 publiée** le 26 décembre 2026 (release GitHub `v0.3.0`, paquet `Lean.Visual.Lab_0.3.0_amd64.deb`, sha256 `65dc22164cf5bd48173350ba787bc148c6ece3211bf159252927ef9978d33e74`). Elle contient tout ce qui a été fait depuis la 0.2.0 du 21 décembre 2026 :
 
@@ -15,7 +15,9 @@ Document de contexte à jour, destiné aux contributeurs humains et aux agents (
 - la création de projet, le nouveau fichier et le partage du Mathlib de `mathlib-demo` (`ee4a748`, `ca8d74a`) ;
 - la chronologie gardée entre deux sessions, le cockpit du projet, l’export du cockpit et la finition visuelle de la phase 5.1, section 9 (commit de la release, 26 décembre 2026).
 
-**Application installée chez le mainteneur** : paquet local `0.2.0+0a297a5` (non publié, numéro de version `0.2.0` dans le paquet), installé le 24 décembre 2026 au soir avec `sudo apt install --reinstall …` ; il contient **toutes** les nouveautés ci-dessus. Le binaire installé (`/usr/bin/lean-visual-lab-desktop`) date bien de cette construction. Aucun agent ne l’a lancé (cela ouvrirait une fenêtre chez le mainteneur) : les retours du mainteneur sur cette version sont attendus. La suite du travail est en section 5.
+**Application installée chez le mainteneur** : le paquet **publié** `0.3.0`, installé par le mainteneur le 26 décembre 2026 au soir (`sudo apt install ./…/v0.3.0/Lean.Visual.Lab_0.3.0_amd64.deb`, mot de passe tapé par lui). Vérifié par l'agent : `dpkg -s lean-visual-lab` donne `0.3.0`, et `/usr/bin/lean-visual-lab-desktop` (16:54:21) a le même sha256 que le binaire du paquet publié (`94dd84d3…9fd9`). Aucun agent ne l'a lancé (cela ouvrirait une fenêtre chez le mainteneur) : ses retours sur cette version sont attendus.
+
+**Rien n'est en attente sur `main`** après la release, sauf de la documentation : le code de `main` est celui de la 0.3.0. La suite du travail est en section 5.
 
 ## 1. Qu'est-ce que ce projet ?
 
@@ -33,12 +35,12 @@ Document de contexte à jour, destiné aux contributeurs humains et aux agents (
 
 Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 
-- `apps/web` — frontend React/TypeScript (Vite, Tailwind 4) : accueil, atelier de preuve, `GuidedWorkflow` (6 étapes déplaçables, masqué par défaut), `VerificationBadge`, `MathlibLibraryView` (avec « Ouvrir les exemples »), `ExplorerView`, `DocsView` (glossaire + encyclopédie), `MathlibSearchPanel` (recherche dans tout Mathlib, dans la Bibliothèque), `MathlibAlphabetPanel` (index alphabétique des théorèmes), `MathlibDeclarationItem` (ligne de résultat partagée par la recherche et l'index), `MathlibPatternPanel` (recherche par forme d’énoncé avec Lean), `GuidesView` (menu « Guides », guides de mise en œuvre), `LearnView` (menu « Fondamentaux », tutoriel), `ScreenTour` (aide contextuelle de chaque écran et carte de première visite), `AiAssistantCard`, `SettingsModal` (apparence, parcours guidé, aide à la première visite, OpenRouter, « État du système ») et visite guidée avec démo automatique.
+- `apps/web` — frontend React/TypeScript (Vite, Tailwind 4) : accueil, atelier de preuve, `GuidedWorkflow` (6 étapes déplaçables, masqué par défaut), `VerificationBadge`, `MathlibLibraryView` (avec « Ouvrir les exemples »), `ExplorerView`, `DocsView` (glossaire + encyclopédie), `MathlibSearchPanel` (recherche dans tout Mathlib, dans la Bibliothèque), `MathlibAlphabetPanel` (index alphabétique des théorèmes), `MathlibDeclarationItem` (ligne de résultat partagée par la recherche et l'index), `MathlibPatternPanel` (recherche par forme d’énoncé avec Lean), `GuidesView` (menu « Guides », guides de mise en œuvre), `LearnView` (menu « Fondamentaux », tutoriel), `ScreenTour` (aide contextuelle de chaque écran et carte de première visite), `AiAssistantCard`, `SettingsModal` (apparence, parcours guidé, aide à la première visite, OpenRouter, « État du système ») et visite guidée avec démo automatique. Ajouts de la 0.3.0 : `CreateProjectCard` (Accueil, créer un projet), `NewProjectFileForm` (nouveau fichier), `UnsavedChangesModal` (modifications non enregistrées), `ProofCockpit` (conteneur du cockpit, dans `ExplorerView`), et les modules `useAnalysisJournal.ts` (journal du cockpit, gardé), `useFileObservations.ts` (dernière carte lue de chaque fichier), `cockpitReport.ts` (rapport Markdown et contenu des exports du cockpit).
 - `apps/desktop` — shell Tauri 2 (`src-tauri/src/lib.rs`) ; lance le bridge en arrière-plan : `node <resource_dir>/lean-bridge.cjs` pour une version installée (même si le dépôt est présent), `node --import tsx` pour une compilation de développement ou avec `LEAN_VISUAL_LAB_ROOT`. Fermer la fenêtre arrête le bridge, Lean et libère le port `43120`.
-- `services/lean-bridge` — bridge Node (Express + WebSocket, port `43120` en autonome) : sessions LSP (`lean --server`, 2 sessions simultanées au maximum), RPC Lean (`$/lean/rpc/*`), API REST `/api/bridge/*` (Bearer), contrôle d'origine et d'hôte, confinement des chemins, Mathlib (`mathlib.ts` : statut, préparation, annulation, écriture de `Catalogue.lean` ; `mathlibSearch.ts` : index des déclarations lues dans les sources de Mathlib, recherche, index alphabétique des théorèmes (`buildAlphabetIndex`) et extraits de source ; `mathlibPattern.ts` : recherche par forme d’énoncé avec `#find`, dans un document caché de la session), OpenRouter `:free` (`openRouter.ts`), projets (scan, enregistrement, renommage, suppression), Explorateur (`proofFlow.ts`, `dependencyProbe.ts`, `projectGraph.ts`, `validationStages.ts`), widgets (`leanWidgets.ts`), détection d'outils avec repli sur `~/.elan/toolchains/*/bin` (`detector.ts`).
-- `packages/proof-model` — types partagés (`ProofTimeline`, `ProofStep`, `Goal`, `ProofGraph`, `ProofGoalBranch`, carte de validation…), `buildValidationFlow.ts`, `compareFlows.ts`, et **le catalogue Mathlib** (`mathlibCatalog.ts` : 18 entrées, `MATHLIB_CATALOG_FILE`, `catalogTheoremName`, `buildMathlibCatalogFile`), partagé par l'interface et le bridge.
-- `packages/i18n` — traductions **FR/EN** (`translations.ts`, `flowTranslations.ts` pour l'Explorateur, `guideTranslations.ts` pour les Guides, `screenTourTranslations.ts` pour l'aide de chaque écran, `learnTranslations.ts` pour le tutoriel et ses entrées de glossaire, `learnExamples.ts` pour son code Lean, `learnRecorded.json` pour les réponses de Lean, écrites par le script).
-- `packages/ui`, `packages/visualizations`, `packages/math-renderer`, `packages/lean-protocol` — composants (`InfoTip`, `Button`), visualiseurs (`ProofFlowVisualizer`, `ProofTreeGraph`, `ValidationFlowMap`), rendu mathématique, protocole LSP/RPC.
+- `services/lean-bridge` — bridge Node (Express + WebSocket, port `43120` en autonome) : sessions LSP (`lean --server`, 2 sessions simultanées au maximum), RPC Lean (`$/lean/rpc/*`), API REST `/api/bridge/*` (Bearer), contrôle d'origine et d'hôte, confinement des chemins, Mathlib (`mathlib.ts` : statut, préparation, annulation, écriture de `Catalogue.lean` ; `mathlibSearch.ts` : index des déclarations lues dans les sources de Mathlib, recherche, index alphabétique des théorèmes (`buildAlphabetIndex`) et extraits de source ; `mathlibPattern.ts` : recherche par forme d’énoncé avec `#find`, dans un document caché de la session), OpenRouter `:free` (`openRouter.ts`), projets (scan, enregistrement, renommage, suppression), Explorateur (`proofFlow.ts`, `dependencyProbe.ts`, `projectGraph.ts`, `validationStages.ts`), widgets (`leanWidgets.ts`), création de projet (`projectCreation.ts` : `ProjectCreator`, modes `download` / `share` / `none`, un seul travail à la fois), détection d'outils avec repli sur `~/.elan/toolchains/*/bin` (`detector.ts`).
+- `packages/proof-model` — types partagés (`ProofTimeline`, `ProofStep`, `Goal`, `ProofGraph`, `ProofGoalBranch`, carte de validation…), `buildValidationFlow.ts`, `compareFlows.ts`, et **le catalogue Mathlib** (`mathlibCatalog.ts` : 18 entrées, `MATHLIB_CATALOG_FILE`, `catalogTheoremName`, `buildMathlibCatalogFile`), partagé par l'interface et le bridge. Ajouts de la 0.3.0 : `proofAnalytics.ts` (modèle du cockpit d'une déclaration, journal, `sessionGroups`), `projectCockpit.ts` (cockpit du projet, observations de fichiers), `cockpitExport.ts` (schéma `lean-visual-lab/cockpit@1`), `analysisEnvironment.ts` (comparaison de l'environnement Lake), `factories.ts` (`NO_GOAL_AT_CURSOR`).
+- `packages/i18n` — traductions **FR/EN** (`translations.ts`, `flowTranslations.ts` pour l'Explorateur, `guideTranslations.ts` pour les Guides, `screenTourTranslations.ts` pour l'aide de chaque écran, `learnTranslations.ts` pour le tutoriel et ses entrées de glossaire, `learnExamples.ts` pour son code Lean, `learnRecorded.json` pour les réponses de Lean, écrites par le script ; ajouts de la 0.3.0 : `cockpitTranslations.ts`, `projectCreationTranslations.ts`, et `plural.ts` : `fill(modèle, valeurs)` et `pluralForm`, formes séparées par `|`, « one|other » ou « zero|one|other », choisies d'après `count`).
+- `packages/ui`, `packages/visualizations`, `packages/math-renderer`, `packages/lean-protocol` — composants (`InfoTip`, `Button`), visualiseurs (`ProofFlowVisualizer`, `ProofTreeGraph`, `ValidationFlowMap`, et `ProofCockpit/` : `VerdictCard`, `PipelineChart`, `GoalChart`, `TacticChart`, `DependencyChart`, `EventTimeline`, `SummaryPanel`, `ProjectOverview`, `CockpitExportMenu`, graphiques SVG écrits à la main, sans dépendance), rendu mathématique, protocole LSP/RPC.
 - `lean/examples/phase0-demo` — projet de démonstration isolé (`trusted-demo`, Lean `v4.14.0`) : `Phase0Demo/Basic.lean` (**ne jamais décaler ses lignes**, des tests en dépendent), `Phase0Demo/ProgressiveExamples.lean` ; l'entrée `Phase0Demo.lean` importe les deux sans symbole propre.
 - `lean/examples/fundamentals` — projet Lean **généré** (`npm run tutorial:export`) avec les exemples du tutoriel : `lakefile.lean` (Mathlib fixé au commit vérifié), `Fondamentaux/` (compile sans erreur), `Enonces/` (exercices avec `sorry`), `Erreurs/` (refusés par Lean). Jamais construit avec `lake` par un agent (il téléchargerait Mathlib).
 - `scripts/fundamentals/` — `leanCheck.ts` (compile chaque exemple avec `lean --json`, relève les états de preuve avec `trace_state`, compare à `learnRecorded.json`), `cli.ts` (`npm run tutorial:check`, `-- --record`), `export.ts` (`npm run tutorial:export`).
@@ -48,21 +50,28 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 
 ## 3. Ce qui a été fait (chronologie complète)
 
-| Phase | Périmètre                                                                                                 | État                      |
-| ----- | --------------------------------------------------------------------------------------------------------- | ------------------------- |
-| 0     | Fondation technique, Lean Bridge, validation LSP                                                          | ✅ Terminée               |
-| 1     | Visualisation interactive, cycle RPC, workspace trust, WebSocket temps réel                               | ✅ Terminée               |
-| 2     | Symboles de document, inspection de sous-expressions, diffs d'étapes, arbre de preuve ramifié, onboarding | ✅ Terminée               |
-| 3     | Résolution réelle des dépendances Lean, arbre de buts par `mvarId`/case, branches interactives            | ✅ Terminée               |
-| —     | Explorateur de validation, phases 1 à 4, et compléments                                                   | ✅ Terminé                |
-| —     | Version 0.2.0 publiée                                                                                     | ✅ Publiée                |
-| —     | Parcours guidé masqué par défaut, exemples Mathlib prêts à l'emploi                                       | ✅ Sur `main`, non publié |
-| —     | Menu « Guides » (guide Fermat/Beal, documentation seule)                                                  | ✅ Sur `main`, non publié |
-| —     | Aide contextuelle sur chaque écran                                                                        | ✅ Sur `main`, non publié |
-| —     | Recherche par forme d’énoncé (`#find`)                                                                    | ✅ Sur `main`, non publié |
-| —     | Recherche dans tout Mathlib                                                                               | ✅ Sur `main`, non publié |
-| —     | Tutoriel « Les Fondamentaux de Lean » (menu « Fondamentaux »)                                             | ✅ Sur `main`, non publié |
-| —     | Index alphabétique des théorèmes (Bibliothèque)                                                           | ✅ Sur `main`, non publié |
+| Phase | Périmètre                                                                                                 | État                 |
+| ----- | --------------------------------------------------------------------------------------------------------- | -------------------- |
+| 0     | Fondation technique, Lean Bridge, validation LSP                                                          | ✅ Terminée          |
+| 1     | Visualisation interactive, cycle RPC, workspace trust, WebSocket temps réel                               | ✅ Terminée          |
+| 2     | Symboles de document, inspection de sous-expressions, diffs d'étapes, arbre de preuve ramifié, onboarding | ✅ Terminée          |
+| 3     | Résolution réelle des dépendances Lean, arbre de buts par `mvarId`/case, branches interactives            | ✅ Terminée          |
+| —     | Explorateur de validation, phases 1 à 4, et compléments                                                   | ✅ Publié en 0.2.0   |
+| —     | Version 0.2.0                                                                                             | ✅ Publiée (21 déc.) |
+| —     | Parcours guidé masqué par défaut, exemples Mathlib prêts à l'emploi                                       | ✅ Publié en 0.3.0   |
+| —     | Menu « Guides » (guide Fermat/Beal, documentation seule)                                                  | ✅ Publié en 0.3.0   |
+| —     | Aide contextuelle sur chaque écran                                                                        | ✅ Publiée en 0.3.0  |
+| —     | Recherche dans tout Mathlib, index alphabétique, recherche par forme d'énoncé (`#find`)                   | ✅ Publiés en 0.3.0  |
+| —     | Tutoriel « Les Fondamentaux de Lean » (menu « Fondamentaux »)                                             | ✅ Publié en 0.3.0   |
+| —     | Modifications non enregistrées signalées et protégées                                                     | ✅ Publiées en 0.3.0 |
+| 5.1   | Sections 1 à 5 (P0 noyau et Lake, P1 `mutual`, couverture, cas Lean 4)                                    | ✅ Publiées en 0.3.0 |
+| 5.1   | Section 6 (performances, invalidation) ; le cache de la sonde reste à décider                             | ✅ Publiée en 0.3.0  |
+| 5.1   | Section 7 (mini-carte accessible)                                                                         | ✅ Publiée en 0.3.0  |
+| 5.1   | Section 8 (Windows et macOS)                                                                              | ⏳ À faire           |
+| 5.1   | Section 9 (finition visuelle) ; reste : encadrés « Exemple statique »                                     | ✅ Publiée en 0.3.0  |
+| 6     | Cockpit de preuve, chronologie gardée, cockpit du projet, export                                          | ✅ Publiés en 0.3.0  |
+| —     | Créer un projet (dont le partage du Mathlib de `mathlib-demo`), nouveau fichier                           | ✅ Publiés en 0.3.0  |
+| —     | Version 0.3.0                                                                                             | ✅ Publiée (26 déc.) |
 
 ### 13 décembre 2026 — Fondation (phase 0)
 
@@ -297,14 +306,24 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
   - lint, format, 500 tests unitaires, frontend et sécurité, 64 tests d'intégration, `npm run tutorial:check` ;
   - parcours dans Chromium avec le vrai Lean 4.14.0 ;
   - l'empreinte de `mathlib-demo` est inchangée.
-- **Release 0.3.0** : `.deb` construit sans réseau et publié comme release GitHub. Il n'a pas été essayé installé par un agent.
+- **Release 0.3.0** (commit `bda1efb`, poussé sur `main` avec l'accord du mainteneur) :
+  - `.deb` construit sans réseau à 16:54 (4 174 750 octets), copié dans `bundle/deb/v0.3.0/` pour ne pas écraser le `Lean.Visual.Lab_0.3.0_amd64.deb` du matin, construit avant le cockpit ;
+  - tag annoté `v0.3.0` poussé d'abord : `gh release create --target bda1efb` était refusé (« target_commitish is invalid »), d'où `gh release create v0.3.0 --verify-tag` ;
+  - release marquée « Latest », avec le paquet ; le fichier publié, retéléchargé, a bien le sha256 `65dc2216…3e74`.
+
+### 26 décembre 2026, soir — Installation de la 0.3.0 et documentation
+
+- Le mainteneur a installé le paquet publié. Piège rencontré : un paquet local de même numéro (`0.3.0+ee4a748`) était déjà installé ; sans `--reinstall`, `apt` peut répondre que la version la plus récente est déjà là. Ici, l'installation a abouti : le binaire installé est celui du paquet publié (sha256 comparé par l'agent).
+- README : tableau « Nouveautés de la 0.3.0 », section « Cockpit de preuve » (déclaration, chronologie gardée, projet, export), section « Interface », état des tests en tableau, `--reinstall` et sha256 du paquet, nouvelles limites et lignes de dépannage. CONTEXT et CHANGELOG mis à jour. Aucun changement de code : pas de nouveau numéro de version ni de nouveau paquet.
 
 ## 4. Environnement local du mainteneur
 
 - Debian 13, Node.js ≥ 22, elan avec Lean **4.14.0** (démo) et **4.37.0-rc2** (`mathlib-demo`), Rust/Cargo pour Tauri. `rustfmt` n'est pas installé.
 - `mathlib-demo` : `~/.local/share/LeanVisualLab/workspace/mathlib-demo` (9 paquets dans `.lake/packages`). **Ne jamais modifier ses fichiers dans les tests** : travailler sur une copie et comparer une empreinte avant/après (`find … -printf '%p %T@ %s\n' | sort | sha256sum`).
 - Le port `3000` peut être pris par un autre projet du mainteneur : ne pas l'arrêter. Les serveurs de test d'un agent tournent sur `3100` (en patchant `listen`, puisque `server.ts` code le port en dur).
-- Application installée : `/usr/bin/lean-visual-lab-desktop`, bridge dans `/usr/lib/Lean Visual Lab/lean-bridge.cjs` ; version installée au 24 décembre 2026 : paquet local `0.2.0+0a297a5`.
+- Application installée : `/usr/bin/lean-visual-lab-desktop`, bridge dans `/usr/lib/Lean Visual Lab/lean-bridge.cjs` ; version installée au 26 décembre 2026 au soir : le paquet **publié** `0.3.0` (binaire du 26 décembre, 16:54:21).
+- elan a aussi Lean **4.37.1** (version par défaut, prise par `lake new`) : un projet créé « avec sa propre copie de Mathlib » est en 4.37.1, alors que `mathlib-demo` est en 4.37.0-rc2.
+- Données gardées par l'application (navigateur ou WebView de l'application de bureau, `localStorage`) : `lvl.theme`, `lvl.locale`, `lvl.disclosureLevel`, `lvl.onboarding.seen`, `lvl.workflow.collapsed`, `lvl.workflow.position`, `lvl.guidedWorkflow.visible`, `lvl.screenTour.seen`, `lvl.screenTour.prompts`, `lvl.learn.solved`, `lvl.explorer.presentation`, `lvl.cockpit.journals.v1`, `lvl.cockpit.files.v1`. L'historique des versions des cartes est dans IndexedDB (`versionHistory.ts`). Un changement de format de `lvl.cockpit.*` doit changer le suffixe `.v1` et relire sans planter l'ancien format.
 - Paquets présents dans `apps/desktop/src-tauri/target/release/bundle/deb/` : `0.1.1`, `0.2.0` (publié, deux noms), `0.2.0+095eabe`, `+cbaf616`, `+4151d47`, `+927414c`, `+0a297a5`, `+ceac1c3`, `0.3.0` (deux noms, construits le matin du 26 décembre, avant la release), les paquets locaux `0.3.0+<commit>`, et le paquet publié dans `v0.3.0/Lean.Visual.Lab_0.3.0_amd64.deb`. Ne rien y supprimer sans l'accord du mainteneur.
 - Pour essayer la Bibliothèque avec le vrai Mathlib dans le serveur de test : `LEAN_WORKSPACE_ROOT=$HOME/.local/share/LeanVisualLab/workspace` (lecture seule tant qu'on ne prépare pas Mathlib ni ne rapatrie de théorème ; pour un rapatriement, travailler sur une copie).
 
@@ -312,34 +331,54 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 
 ### 5.1 Prochaines étapes, dans l'ordre conseillé
 
-0. **Essayer la 0.3.0 installée** (`sudo apt install ./Lean.Visual.Lab_0.3.0_amd64.deb`), écran par écran, et corriger ce que le mainteneur signale :
-   - créer un projet, d'abord en partageant le Mathlib de `mathlib-demo`, puis éventuellement avec sa propre copie (noter la durée réelle du téléchargement) ;
-   - le cockpit d'une déclaration, puis « Tout le projet », l'export JSON et Markdown dans l'application de bureau (boîte d'enregistrement de Tauri), et la chronologie après avoir relancé l'application.
+0. **Essayer la 0.3.0 installée** (elle l'est depuis le 26 décembre au soir), écran par écran, et corriger ce que le mainteneur signale. Liste à parcourir :
+   - **Cockpit** : ouvrir l'Explorateur, choisir « Cockpit », une déclaration validée puis une en erreur ; vérifier verdict, pipeline, objectifs, tactiques, dépendances.
+   - **Chronologie gardée** : analyser une déclaration, **fermer puis relancer l'application**, vérifier que la session précédente s'affiche à part et datée ; essayer « Effacer l'historique de cette déclaration ».
+   - **Cockpit du projet** : « Tout le projet », analyser deux fichiers, vérifier les chiffres ; relancer l'application et vérifier que les analyses anciennes sont datées sans être comptées.
+   - **Export dans l'application de bureau** : JSON puis Markdown, pour une déclaration puis pour le projet. Vérifier où le fichier arrive (boîte d'enregistrement ou dossier Téléchargements de la WebView), son nom `cockpit-<nom>-AAAAMMJJ-HHMM`, et qu'il s'ouvre. **Jamais vérifié en vrai** : seulement par les tests et dans Chromium.
+   - **Créer un projet** en partageant le Mathlib de `mathlib-demo` (quelques secondes attendues), puis y créer un fichier, rapatrier un théorème, enregistrer, synchroniser.
+   - Éventuellement, **créer un projet avec sa propre copie de Mathlib** et noter la durée réelle et l'espace pris (environ 0,5 Go téléchargés, 8 Go sur le disque) : jamais fait jusqu'au bout.
+   - **Modifications non enregistrées** : fermer la fenêtre avec un fichier non enregistré (déjà confirmé par le mainteneur en `+ceac1c3`), message après un rapatriement depuis la Bibliothèque avec le vrai Mathlib.
+   - **Finition visuelle** dans la vraie fenêtre : thème sombre, fenêtre étroite, infobulles de la barre d'outils, barre d'état « Lean 4.x ».
+   - **Aide contextuelle** et **index alphabétique** dans l'application de bureau (jamais essayés par un agent dans la fenêtre).
 1. **Pistes reportées du cockpit**, à décider avec le mainteneur :
-   - observer en vrai une erreur que Lean ne situe dans aucune étape ;
-   - un bouton « Analyser tous les fichiers » pour remplir le cockpit du projet sans ouvrir chaque fichier.
-2. **Phase 5.1, section 8** (Windows et macOS), et la décision sur le cache de la sonde.
-3. **Finition visuelle, reste** : fusionner les trois encadrés « Exemple statique » de l'espace de travail hors connexion (voir le rapport, section 5).
-4. **Modifications non enregistrées** (25 décembre 2026, commitées et poussées) : faire essayer au mainteneur la fermeture de la fenêtre avec un fichier non enregistré et le message après rapatriement.
-5. **Contrôles manquants de l'index alphabétique** : thème sombre, mobile (375 px) et anglais dans Chromium ; essai dans l'application installée (avec l'accord du mainteneur pour ouvrir une fenêtre, ou par lui-même).
-6. Ensuite, selon les souhaits du mainteneur, les pistes de 5.3 (index : virtualisation des longues listes, regroupement par thème ; tutoriel : bouton « Essayer », vérification planifiée ; recherche par forme : libérer la mémoire ; port configurable…).
+   - un bouton **« Analyser tous les fichiers »** pour remplir le cockpit du projet sans ouvrir chaque fichier (attention à la mémoire avec Mathlib : une sonde par fichier, 13 Gio de pic mesurés) ;
+   - observer en vrai une erreur que Lean ne situe dans aucune étape du pipeline ;
+   - comparer deux exports du cockpit (deux sessions, deux versions d'un fichier) ;
+   - garder aussi le choix « Cette déclaration / Tout le projet » entre deux lancements.
+2. **Phase 5.1, section 8 : Windows et macOS**. Aucun paquet depuis la 0.1.3. Il faut une machine (ou une VM) de chaque système, Rust et les SDK natifs ; vérifier le lancement du bridge, la recherche de Node.js et de Lean, les chemins avec espaces, la fermeture de la fenêtre avec un fichier non enregistré, l'export. Rien ne s'installe sans l'accord du mainteneur.
+3. **Décider du cache de la sonde** (phase 5.1, section 6) : deux analyses de suite prennent le même temps (2 à 6 s, 13 Gio de pic avec Mathlib). Un cache devrait être invalidé par l'empreinte du projet (`stampImports`) et ne jamais confirmer un résultat périmé.
+4. **Finition visuelle, reste** : fusionner les trois encadrés « Exemple statique » presque identiques de l'espace de travail hors connexion (rapport `docs/reports/VISUAL_FINISH_PHASE_5_1.md`, section 5).
+5. **Contrôles manquants de l'index alphabétique** : thème sombre, mobile (375 px) et anglais dans Chromium.
+6. **Prochaine version** (0.3.1 pour des corrections, 0.4.0 pour des nouveautés) quand il y aura du code nouveau : changer le numéro dans les 14 fichiers de version (voir le commit `27551ea`), mettre à jour le CHANGELOG (`[Non publié]` → numéro et date), construire le `.deb` sans réseau, puis, avec l'accord du mainteneur, tag annoté, `gh release create <tag> --verify-tag`, paquet joint, sha256 vérifié après retéléchargement.
+7. Ensuite, selon les souhaits du mainteneur, les pistes de 5.3 (index : virtualisation des longues listes, regroupement par thème ; tutoriel : bouton « Essayer », vérification planifiée ; recherche par forme : libérer la mémoire ; port configurable ; `Catalogue.lean` versionné…).
 
 ### 5.2 Non vérifié
 
-- **Windows et macOS** : aucun paquet 0.2.0 ; la 0.1.3 Windows n'a été essayée que sous Wine ; le correctif macOS 0.1.3 (Node.js depuis le Finder) n'a pas été essayé sur un vrai Mac.
+- **Application installée 0.3.0** : aucun agent ne l'a lancée. Le cockpit, la chronologie après une relance, le cockpit du projet, l'export, la création de projet et la finition visuelle n'ont été essayés que dans Chromium (serveur de développement, port 3100).
+- **Enregistrement réel d'un export du cockpit** dans l'application de bureau : seulement les tests (`tests/frontend/cockpitHistoryExport.test.tsx`) et le menu ouvert dans Chromium. Les exports de carte, eux, ont été essayés dans l'application en 0.2.0.
+- **Création d'un projet avec sa propre copie de Mathlib** jusqu'au bout (téléchargement) : seulement jusqu'à l'écran de confirmation.
+- **Windows et macOS** : aucun paquet 0.2.0 ni 0.3.0 ; la 0.1.3 Windows n'a été essayée que sous Wine ; le correctif macOS 0.1.3 (Node.js depuis le Finder) n'a pas été essayé sur un vrai Mac.
 - **Réponse réelle d'OpenRouter** (explication d'un élément, explications jointes aux exports) : il faut la clé du mainteneur, qu'il saisit lui-même. Les tests utilisent un faux serveur (`tests/e2e/fakeOpenRouter.cjs`).
-- **Fluidité de l'Explorateur sur de très grandes cartes** (projet Mathlib entier).
+- **Fluidité de l'Explorateur et du cockpit sur de très grandes cartes** (projet Mathlib entier, `Catalogue.lean` dans le cockpit du projet).
+- **Mini-carte** : pas essayée avec un vrai lecteur d'écran ni en contraste forcé.
 - **Paquets RPM, AppImage et pacman** : non reconstruits depuis la 0.1.x.
-- **Application installée `0.2.0+0a297a5`** : aucun agent ne l'a lancée ; tutoriel, recherche, index alphabétique et recherche par forme n'ont été essayés que dans Chromium (serveur de développement). L'aide contextuelle n'a jamais été essayée par un agent dans l'application de bureau.
 - **Index alphabétique** : thème sombre, affichage mobile et anglais non contrôlés ; comportement avec une lettre très chargée (I : 1 127 sujets affichés d'un coup) non mesuré sur une machine lente.
 - **Projet exporté du tutoriel** (`lean/examples/fundamentals`) : `lake build` jamais lancé (téléchargerait Mathlib) ; seuls `lake translate-config` et la compilation fichier par fichier avec le Mathlib de `mathlib-demo` ont été faits.
-- **Préparation complète de Mathlib depuis zéro** avec la version non publiée (téléchargement de Mathlib) : seul le cas « projet déjà prêt, fichier manquant » a été essayé de bout en bout ; l'écriture pendant `runSetup` est couverte par les tests unitaires.
+- **Préparation complète de Mathlib depuis zéro** (téléchargement) avec les versions 0.2.x et 0.3.0 : seul le cas « projet déjà prêt, fichier manquant » a été essayé de bout en bout ; l'écriture pendant `runSetup` est couverte par les tests unitaires.
 
 ### 5.3 Limites connues, à traiter si le mainteneur le souhaite
 
 - **Widgets** qui ont besoin de leur JavaScript (`InteractiveExpr`, `PenroseDiagram`, graphiques) : seulement nommés. Le Markdown de `MarkdownDisplay` est affiché brut.
 - **Historique des versions** lié au chemin du projet : un projet renommé ou déplacé repart à zéro. Les explications de l'IA ne durent que la session.
-- **Application de bureau** : « Fichier préparé » s'affiche même si l'enregistrement d'un export échoue.
+- **Application de bureau** : « Fichier préparé » s'affiche même si l'enregistrement d'un export échoue (cartes et cockpit).
+- **Cockpit** :
+  - Lean ne date pas l'exécution des tactiques et ne donne pas les dépendances transitives (seulement les axiomes atteints) : la courbe des objectifs suit l'ordre du texte, et il n'y a ni durée par tactique ni progression simulée ;
+  - le journal ne garde que les événements observés (40 déclarations × 100 événements), les plus anciens sont oubliés sans prévenir ; il est lié à l'ordinateur et au navigateur ou à l'application (le serveur web et l'application de bureau ont chacun le leur) ;
+  - le cockpit du projet ne compte que les fichiers analysés dans la session en cours (200 fichiers gardés au plus) ;
+  - le nom d'une déclaration sert de clé : une déclaration renommée repart à zéro.
+- **Projets partagés** : un projet qui partage le Mathlib de `mathlib-demo` suit sa version ; préparer à nouveau Mathlib dans la Bibliothèque le change de version, et supprimer `mathlib-demo` le casse. Si ce Mathlib devient périmé, ouvrir l'un ou l'autre projet le recompile au même endroit. Le garde-fou « ligne `Built` » arrive après l'écriture du module : la vérification `--no-build` préalable est la vraie protection.
+- **Pluriels** : `fill` choisit la forme d'après une valeur `count` ; un nouveau texte compté doit utiliser `|` et passer `count`, sinon il reste figé (le test `tests/unit/plural.test.ts` couvre la règle, pas chaque texte).
 - **Explorateur du projet de démonstration** : le premier fichier proposé (`Phase0Demo.lean`) ne contient aucune déclaration ; il faut choisir `Phase0Demo/Basic.lean`.
 - **`Catalogue.lean` jamais mis à jour** : si le catalogue change dans une version future, l'ancien fichier reste ; il faut le supprimer pour obtenir le nouveau. Une idée : un en-tête de version dans le fichier, et proposer (sans l'imposer) une mise à jour.
 - **Deux clics pour voir les exemples** : après « Ouvrir les exemples », il faut encore « Connecter Lean » puis « Synchroniser avec Lean » (c'est le fonctionnement voulu de l'atelier). Un enchaînement proposé, après accord du mainteneur, rendrait la découverte plus directe.
@@ -414,9 +453,12 @@ Pièges connus côté local :
 - tuer le wrapper `npx tsx` laisse tourner le serveur enfant : le retrouver avec `ss -ltnp` ;
 - le `.deb` est produit avec des espaces dans son nom (`Lean Visual Lab_…`) ; celui publié sur GitHub s'appelle `Lean.Visual.Lab_…`. Pour un paquet local non publié, le copier sous `Lean.Visual.Lab_<version>+<commit>_amd64.deb` (ex. `0.2.0+cbaf616`) ;
 - la construction Tauri lance elle-même `npm run build` et `npm run build:bridge` (`beforeBuildCommand`) ; elle dure quelques minutes : la lancer en arrière-plan. L'interface est compressée dans le binaire : pour vérifier son contenu, chercher dans `dist/assets/*.js` ;
-- le dossier `bundle/deb/` garde les anciens paquets (0.1.1, 0.2.0, `+095eabe`, `+cbaf616`, `+4151d47`, `+927414c`, `+0a297a5`) : ne rien y supprimer sans l'accord du mainteneur ;
+- le dossier `bundle/deb/` garde les anciens paquets (0.1.1, 0.2.0, `0.2.0+095eabe`, `+cbaf616`, `+4151d47`, `+927414c`, `+0a297a5`, `+ceac1c3`, `0.3.0` du matin du 26 décembre, `0.3.0+f684772`, `+ee4a748`, `+ca8d74a`, et le paquet publié dans `v0.3.0/`) : ne rien y supprimer sans l'accord du mainteneur. Ne pas écraser un paquet de même nom : le copier dans un sous-dossier ;
 - `sudo` demande le mot de passe du mainteneur : un agent ne le saisit jamais. Lancer la commande d'installation dans un onglet du terminal de l'application, puis laisser le mainteneur taper son mot de passe ;
-- vérifier que le paquet installé est le bon : `dpkg -s lean-visual-lab` (la version reste `0.2.0`) et la date de `/usr/bin/lean-visual-lab-desktop` ;
+- vérifier que le paquet installé est le bon : `dpkg -s lean-visual-lab` donne le numéro (les paquets locaux gardent le numéro de la version, sans le commit), donc comparer surtout le sha256 de `/usr/bin/lean-visual-lab-desktop` avec celui du paquet (`dpkg-deb --fsys-tarfile <paquet> | tar -xO usr/bin/lean-visual-lab-desktop | sha256sum`) ;
+- pour remplacer un paquet installé de même numéro, il faut `sudo apt install --reinstall …` ;
+- publier une release : pousser d'abord un tag annoté, puis `gh release create <tag> --verify-tag` (`--target <sha>` est refusé) ; retélécharger le paquet publié et comparer son sha256 ;
+- le serveur de test sur le port 3100 : ses processus enfants ne s'arrêtent pas toujours avec SIGTERM ; arrêter avec `kill -9` uniquement les PID qu'on a lancés ;
 - le serveur de test sur le port 3100 se lance depuis une copie de `server.ts` (`sed 's/const port = 3000;/const port = 3100;/' server.ts > .server3100.tmp.ts`), à supprimer ensuite ; arrêter seulement le processus lancé (son PID, via `ss -ltnp`) ;
 - lancer l'application installée depuis un agent ouvre une vraie fenêtre chez le mainteneur : ne le faire qu'avec son accord.
 

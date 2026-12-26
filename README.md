@@ -17,7 +17,10 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 ## 📑 Sommaire
 
 - [📍 État du projet](#-état-du-projet)
+- [🆕 Nouveautés de la 0.3.0](#-nouveautés-de-la-030)
 - [✨ Fonctionnalités](#-fonctionnalités)
+  - [📊 Cockpit de preuve](#-cockpit-de-preuve)
+  - [🎨 Interface](#-interface)
 - [🚀 Démarrage rapide](#-démarrage-rapide)
 - [🧰 Prérequis](#-prérequis)
 - [⚙️ Installation et configuration](#️-installation-et-configuration)
@@ -50,8 +53,29 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 | 📊 **Cockpit de preuve** — v0.3.0          | Vue graphique de synthèse dans l'Explorateur : verdict, pipeline, objectifs, tactiques, dépendances, chronologie gardée d'une session à l'autre, cockpit du projet entier, export JSON et Markdown                                                                                                   |  ✅  |
 | 🆕 **Aussi dans la 0.3.0**                 | Création de projet (avec ou sans Mathlib, ou en partageant celui de `mathlib-demo`), nouveau fichier, parcours guidé masqué par défaut, `Catalogue.lean`, menu **Guides**, aide contextuelle, recherche dans tout Mathlib, `#find`, index alphabétique, tutoriel **Fondamentaux**, finition visuelle |  ✅  |
 
-📦 Dernière version publiée : [v0.3.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.0), paquet Debian/Ubuntu (amd64). Les nouveautés non publiées se construisent en paquet local (voir [Application de bureau](#️-application-de-bureau-debianubuntu)).
+📦 Dernière version publiée : [v0.3.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.0) du 26 décembre 2026, paquet Debian/Ubuntu (amd64), sha256 `65dc2216…3e74`. Les nouveautés non publiées se construisent en paquet local (voir [Application de bureau](#️-application-de-bureau-debianubuntu)).
 🧭 La liste complète de ce qui a été fait et de ce qui reste à faire se trouve dans [`CONTEXT.md`](CONTEXT.md). L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+## 🆕 Nouveautés de la 0.3.0
+
+|     | Nouveauté                                                                                   | Où la trouver                          |
+| :-: | ------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 📊  | **Cockpit de preuve** : verdict, pipeline, objectifs, tactiques, dépendances, chronologie   | Explorateur › **Cockpit**              |
+| 🕓  | **Chronologie gardée** d'une session à l'autre                                              | Cockpit › Chronologie                  |
+| 🗂️  | **Cockpit du projet entier**                                                                | Cockpit › **Tout le projet**           |
+| 💾  | **Export du cockpit** en JSON ou en Markdown                                                | Cockpit › **Exporter**                 |
+| 🆕  | **Créer un projet**, avec ou sans Mathlib, ou en partageant celui de `mathlib-demo`         | Accueil                                |
+| 📄  | **Nouveau fichier** dans un projet approuvé                                                 | Espace de travail › Fichiers du projet |
+| 🟠  | **Modifications non enregistrées** signalées, confirmation avant de les perdre              | Espace de travail                      |
+| 🔎  | **Recherche dans tout Mathlib**, **index alphabétique**, **recherche par forme** (`#find`)  | Bibliothèque                           |
+| 🎓  | **Tutoriel « Les Fondamentaux de Lean »**                                                   | Menu **Fondamentaux**                  |
+| 🧭  | **Guides** et **aide contextuelle** sur chaque écran                                        | Menu **Guides**, bouton ❓             |
+| 🛡️  | **Noyau plus strict** : import compilé sans le noyau refusé, options du lakefile appliquées | Explorateur                            |
+| 🎨  | **Finition visuelle** : rien ne déborde sur mobile, pluriels, traductions, thème sombre     | Partout                                |
+
+Le détail est dans [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
@@ -78,20 +102,64 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 - 🔎 **Se repérer** : recherche, filtres, mini-carte, niveaux Découverte / Intermédiaire / Expert.
 - 💾 **Exporter et comparer** : exports SVG, PNG et JSON, et comparaison avec les versions précédentes, conservées après la fermeture.
 - 🤖 **Explication d'un élément par l'IA**, toujours marquée « Proposition d'IA ».
-- 📊 **Cockpit de preuve** : le sélecteur « Cockpit / Cartes détaillées » affiche une vue graphique de la déclaration choisie :
-  - le verdict, vert seulement si le noyau a confirmé ;
-  - le pipeline de validation (7 étapes, 8 états) ;
-  - l'évolution des objectifs tactique par tactique ;
-  - la répartition des tactiques ;
-  - le graphe des dépendances directes et les axiomes atteints ;
-  - une chronologie qui sépare ce que l'application a vu de ce qu'elle lit dans la réponse de Lean ;
-  - une synthèse par portée (projet, fichier, déclaration).
-
-  La chronologie est **gardée d'une session à l'autre** sur l'ordinateur : les événements d'une session précédente sont montrés à part, datés, et un bouton les efface. Le sélecteur « Cette déclaration / Tout le projet » ouvre le **cockpit du projet** : fichiers, imports et en-têtes lus par Lean, profondeur des imports, déclarations des fichiers analysés dans cette session (une observation plus ancienne est montrée sans être comptée) et déclarations suivies. Le bouton **Exporter** enregistre l'un ou l'autre cockpit en JSON (`lean-visual-lab/cockpit@1`) ou en rapport Markdown ; rien n'est envoyé.
-
-  Tout vient des réponses de Lean : une donnée absente s'affiche « non analysé » ou « non observable ». Chaque élément mène à la carte, au code ou à l'atelier. [Rapport de la phase 6](docs/reports/PROOF_ANALYTICS_PHASE_6.md).
-
+- 📊 **Cockpit de preuve** : une vue graphique de synthèse ([détails](#-cockpit-de-preuve)).
 - 📄 [Spécification complète](docs/specifications/VALIDATION_FLOW_MAP.md).
+
+### 📊 Cockpit de preuve
+
+Dans l'**Explorateur**, le sélecteur **« Cockpit / Cartes détaillées »** (sous le titre) affiche le cockpit. Le choix est mémorisé ; les cartes détaillées restent la présentation par défaut.
+
+> [!IMPORTANT]
+> 🛡️ Tout vient des réponses de Lean déjà reçues. Une donnée absente s'affiche « non analysé » ou « non observable », jamais 0. Le **vert** est réservé à ce que le noyau a confirmé.
+
+#### 🎯 Cette déclaration
+
+|     | Panneau                       | Ce qu'il montre                                                                                 |
+| :-: | ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| ✅  | **Verdict**                   | « Validé par le noyau », « Accepté, noyau non confirmé », « Erreur », « En cours », « Périmé »… |
+| 🏁  | **Pipeline de validation**    | 7 étapes et 8 états, avec le détail et les messages de Lean de chaque étape                     |
+| 📉  | **Évolution des objectifs**   | les objectifs avant et après chaque tactique, dans l'ordre du texte, les divisions de la preuve |
+| 🧮  | **Répartition des tactiques** | par mot-clé, par résultat et par effet                                                          |
+| 🔗  | **Dépendances**               | graphe radial des dépendances directes, par module, et axiomes atteints                         |
+| 🕓  | **Chronologie**               | ce que l'application a vu, séparé de ce qu'elle lit dans la réponse finale de Lean              |
+| 🧾  | **Synthèse**                  | chaque chiffre dit sa portée : projet, fichier ou déclaration                                   |
+
+Chaque élément mène à la carte détaillée, au code ou à l'atelier (Proof Tree, Proof Timeline).
+
+#### 🕓 Chronologie gardée d'une session à l'autre
+
+- 💾 Les événements **observés** sont enregistrés sur l'ordinateur : au plus 40 déclarations et 100 événements par déclaration.
+- 📅 Après une relance, chaque session précédente s'affiche à part, sous un titre daté, avant « Cette session ».
+- 🧹 Le bouton **« Effacer l'historique de cette déclaration »** les oublie.
+
+#### 🗂️ Tout le projet
+
+Le sélecteur **« Cette déclaration / Tout le projet »** ouvre le cockpit du projet :
+
+- 📁 les fichiers, les imports entre fichiers, les en-têtes en erreur, les modules introuvables et la profondeur des imports, tels que Lean les lit ;
+- 🧮 les déclarations des fichiers analysés **dans cette session** : acceptées, avertissements, erreurs, en cours, non vérifiées ;
+- 🕰️ une analyse d'une session précédente est montrée dans le tableau des fichiers, datée, **sans être comptée** ;
+- 📌 la liste des déclarations suivies ; chaque fichier et chaque déclaration ouvre son cockpit.
+
+> [!TIP]
+> Les chiffres d'un fichier n'apparaissent qu'après l'avoir analysé : ouvrez-le dans l'Explorateur, puis **« Analyser le fichier »**.
+
+#### 💾 Exporter
+
+Le bouton **Exporter** enregistre le cockpit d'une déclaration ou du projet :
+
+- 🧩 en **JSON** (schéma `lean-visual-lab/cockpit@1`, qui sépare cette session des précédentes) ;
+- 📝 ou en **rapport Markdown** lisible.
+
+Le fichier s'appelle `cockpit-<nom>-AAAAMMJJ-HHMM.json` ou `.md`. Rien n'est envoyé. [Rapport de la phase 6](docs/reports/PROOF_ANALYTICS_PHASE_6.md).
+
+### 🎨 Interface
+
+- 🌗 Thèmes **clair** et **sombre** ; les barres de défilement et les listes suivent le thème.
+- 🌍 **Français** et **anglais** partout ; les textes comptés s'accordent (« 0 erreur », « 2 tactiques », « 1 objectif initial »).
+- 📱 Rien ne déborde en largeur, du mobile (375 px) au bureau ; entre 1024 et 1280 px, l'espace de travail passe sur deux colonnes.
+- ℹ️ La barre d'état affiche la version courte de Lean (« Lean 4.37.1 »), la version complète au survol.
+- 🖼️ [Rapport de la finition visuelle](docs/reports/VISUAL_FINISH_PHASE_5_1.md), avec captures avant / après.
 
 ### 🧩 Widgets Lean
 
@@ -264,7 +332,8 @@ sudo apt install ./Lean.Visual.Lab_0.3.0_amd64.deb
 ```
 
 - ▶️ L'application se lance depuis le menu ou avec `lean-visual-lab-desktop`.
-- 🔄 Le paquet remplace une version 0.1.x ou 0.2.0.
+- 🔄 Le paquet remplace une version 0.1.x ou 0.2.0. Si un paquet local `0.3.0+<commit>` est déjà installé, ajoutez `--reinstall` : sans lui, `apt` répond que la version la plus récente est déjà là et ne remplace rien.
+- 🔐 Vérifier le paquet téléchargé : `sha256sum Lean.Visual.Lab_0.3.0_amd64.deb` doit donner `65dc22164cf5bd48173350ba787bc148c6ece3211bf159252927ef9978d33e74`.
 - 🧩 Elle a besoin de **Node.js** pour son service et de **Lean 4** (elan) pour vérifier les preuves.
 - 📁 Les projets Mathlib sont créés dans `~/.local/share/LeanVisualLab/workspace`.
 
@@ -400,7 +469,14 @@ npm run test:integration  # vrai serveur LSP Lean 4 (dépendances, chronologies,
 npm run tutorial:check    # exemples du tutoriel « Fondamentaux », compilés par Lean
 ```
 
-📊 État au 26 décembre 2026 : **457 tests** unitaires, frontend et sécurité passent. Les **64 tests d'intégration** passaient au 25 décembre 2026, et `tutorial:check` (64 exemples, 76 compilations) au 24 décembre 2026.
+📊 État au 26 décembre 2026 (release 0.3.0) :
+
+| Vérification                                |          Résultat           |
+| ------------------------------------------- | :-------------------------: |
+| 🔤 `npm run lint` et `npm run format:check` |             ✅              |
+| 🧪 Tests unitaires, frontend et sécurité    |  ✅ **500** (51 fichiers)   |
+| 🔌 Tests d'intégration avec le vrai Lean    |   ✅ **64** (7 fichiers)    |
+| 🎓 `npm run tutorial:check`                 | ✅ 76 compilations, 0 écart |
 
 🧪 `tests/integration` s'exécute contre un vrai `lean --server` lorsqu'il est installé, et signale les tests ignorés quand `lean` est absent. Des scénarios de navigateur (Chromium + vrai Lean) se trouvent dans `tests/e2e/`.
 
@@ -416,6 +492,9 @@ npm run tutorial:check    # exemples du tutoriel « Fondamentaux », compilés p
 - 🧩 Widgets `ProofWidgets4` : ceux qui ont besoin de leur JavaScript (`InteractiveExpr`, `PenroseDiagram`…) sont seulement nommés ; le Markdown reste brut ([détails](docs/specifications/LEAN_WIDGETS.md)).
 - 🕓 L'historique des versions est lié au chemin du projet ; les explications de l'IA ne durent que la session.
 - 📊 Cockpit de preuve : Lean ne date pas l'exécution des tactiques et ne donne pas les dépendances transitives (seulement les axiomes atteints). La courbe des objectifs suit donc l'ordre du texte, et la chronologie est un journal tenu par l'application (gardé dans le navigateur ou l'application, 40 déclarations et 100 événements chacune au plus). Les chiffres du fichier demandent « Analyser le fichier ».
+- 🗂️ Cockpit du projet : il ne compte que les fichiers analysés dans la session en cours ; il n'y a pas encore de bouton « Analyser tous les fichiers ». L'historique gardé est lié à l'ordinateur et au navigateur (ou à l'application) : il ne se partage pas.
+- 💾 Dans l'application de bureau, « Fichier préparé » s'affiche même si l'enregistrement d'un export échoue.
+- 🗃️ Un projet qui partage le Mathlib de `mathlib-demo` suit sa version et ne fonctionne plus si `mathlib-demo` est supprimé.
 - 🔎 La recherche dans tout Mathlib et l'index alphabétique lisent le **texte** des sources : environ 99,3 % des noms sont exacts (échantillon de 3 000), seul le `#check` de Lean fait foi. Les déclarations créées par des commandes (`alias`, `@[to_additive]`…) n'y figurent pas. L'index reste en mémoire (environ 110 Mo) tant que le service tourne ; relancez l'application après une mise à jour de Mathlib.
 - 🔤 Dans l'index alphabétique, un théorème est rangé sous l'espace de noms qui le contient : `Nat.prime_two` est sous **N › Nat**, pas sous **P › Prime**. Le bouton « Chercher « sujet » dans tout Mathlib » complète l'index.
 - 🧩 La recherche par forme d'énoncé est lente la première fois (plusieurs minutes), gourmande en mémoire (environ 8 Go) et limitée à 20 résultats.
@@ -441,6 +520,8 @@ npm run tutorial:check    # exemples du tutoriel « Fondamentaux », compilés p
 | ⏳ Recherche par forme : « Lean cherche… » long   | Normal la première fois dans une session (plusieurs minutes) ; les suivantes prennent quelques secondes |
 | 💾 Théorème vérifié mais pas sur le disque        | Cliquez sur **Enregistrer** : rapatrier et synchroniser n'écrivent rien dans le fichier                 |
 | 🎓 Fondamentaux : « version différente »          | La session utilise une autre version de Lean que les exemples ; lancez `npm run tutorial:check`         |
+| 📦 `apt` : « déjà la version la plus récente »    | Un paquet de même numéro est installé : relancez la commande avec `--reinstall`                         |
+| 📊 Cockpit du projet vide                         | Ouvrez chaque fichier dans l'Explorateur et lancez « Analyser le fichier » dans cette session           |
 | 🖥️ Bureau : échec de chargement `libstdc++.so.6`  | Lancez le binaire avec `env -u LD_LIBRARY_PATH -u LD_PRELOAD` (environnement pollué par le bureau hôte) |
 
 ---
