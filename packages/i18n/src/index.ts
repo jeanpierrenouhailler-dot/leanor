@@ -6,3 +6,4 @@ export * from './learnTranslations';
 export * from './learnExamples';
 export * from './learnRecord';
 export * from './cockpitTranslations';
+export * from './projectCreationTranslations';

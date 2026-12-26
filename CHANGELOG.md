@@ -7,6 +7,16 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Ajouté
 
+- **Créer un projet** (Accueil) : un nouveau projet Lean dans l'espace de travail.
+  - Création avec `lake new <nom> math` (avec Mathlib, environ 8,1 Go mesurés sur `mathlib-demo`, puis `lake exe cache get` et `lake build`) ou `lake new <nom> lib` (rien n'est téléchargé).
+  - Avant le lancement : la commande, le dossier, la taille à télécharger et l'espace libre du disque, avec un avertissement s'il est faible.
+  - Pendant la création : les étapes, la dernière ligne de Lake et un bouton « Arrêter ».
+  - Un dossier déjà existant n'est jamais réutilisé.
+  - Nouvelles routes `GET /api/bridge/projects/create-status`, `POST …/projects/create` et `POST …/projects/create-cancel`.
+- **Nouveau fichier** (Espace de travail) : un fichier `.lean` vide dans un dossier existant d'un projet approuvé, qui commence par `import Mathlib` si le projet dépend de Mathlib.
+  - Il est refusé dans le projet de démonstration et par-dessus un fichier existant (écriture exclusive).
+  - Il s'ouvre aussitôt dans l'éditeur.
+  - Nouvelle route `POST /api/bridge/projects/create-file`.
 - **Phase 6, cockpit de preuve** (Explorateur) : un sélecteur « Cockpit / Cartes détaillées » sous le titre de la page. Le cockpit résume la déclaration choisie, uniquement à partir des réponses de Lean déjà reçues :
   - un **verdict** (« Validé par le noyau », « Accepté, noyau non confirmé », « Erreur », « En cours », « Périmé »…), vert seulement quand le noyau a confirmé ;
   - le **pipeline de validation** en 7 étapes et 8 états (en attente, en cours, confirmée, échec, interrompue, non applicable, non observable, résultat incomplet), horizontal sur ordinateur et vertical sur tablette et mobile, avec le détail et les messages de Lean de chaque étape ;
@@ -77,6 +87,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ### Vérifié
 
+- Créer un projet et Nouveau fichier : 472 tests unitaires, frontend et sécurité (15 nouveaux) et 64 tests d'intégration passent. Dans Chromium, sur un espace de travail temporaire : projet `Seul` créé sans Mathlib par le vrai Lake (Lean 4.37.1), approuvé, puis fichier `Seul/MesTheoremes.lean` créé et ouvert. La création avec Mathlib (téléchargement) n'a été vérifiée que jusqu'à l'écran de confirmation.
 - Cockpit de preuve : lint, format et build OK ; 457 tests unitaires, frontend et sécurité passent (27 nouveaux) ; validation dans Chromium avec le vrai Lean 4.14.0 sur `phase0-demo` (bureau, tablette, mobile ; clair et sombre ; français et anglais ; théorème validé, théorème en erreur, analyse en cours, données partielles, Lean déconnecté). Tests d'intégration non relancés (pont Lean inchangé). Pas encore essayé dans l'application installée.
 - Les 18 théorèmes de `Catalogue.lean` compilent avec Lean 4.37.0-rc2 et Mathlib, sans erreur ni avertissement.
 - Un paquet local `0.2.0+095eabe` (non publié) a été installé et essayé par le mainteneur le 22 décembre 2026 : l'application installée crée `Catalogue.lean` dans `mathlib-demo` et l'ouvre depuis la Bibliothèque.

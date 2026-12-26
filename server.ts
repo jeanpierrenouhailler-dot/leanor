@@ -55,7 +55,11 @@ async function startServer() {
     demoProjectPath,
   });
   const tokenManager = new SessionTokenManager(config.tokenTtlMs);
-  const { router: bridgeRouter, mathlibManager } = createLeanBridgeRouter({
+  const {
+    router: bridgeRouter,
+    mathlibManager,
+    projectCreator,
+  } = createLeanBridgeRouter({
     service: bridgeService,
     config,
     tokenManager,
@@ -99,6 +103,7 @@ async function startServer() {
 
   const cleanup = async () => {
     mathlibManager.stop();
+    projectCreator.stop();
     await bridgeService.shutdownAll();
     httpServer.close(() => process.exit(0));
   };

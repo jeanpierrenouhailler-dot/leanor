@@ -16,6 +16,7 @@ import {
   type AiFocusKind,
 } from './openRouter';
 import { MathlibProjectManager, MathlibSetupError } from './mathlib';
+import { ProjectCreationError, ProjectCreator } from './projectCreation';
 import {
   MATHLIB_ALPHABET_LETTERS,
   MATHLIB_SEARCH_MAX_LIMIT,
@@ -42,6 +43,7 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
   router: Router;
   tokenManager: SessionTokenManager;
   mathlibManager: MathlibProjectManager;
+  projectCreator: ProjectCreator;
 } {
   const { service, config } = options;
   const tokenManager = options.tokenManager ?? new SessionTokenManager(config.tokenTtlMs);
@@ -51,6 +53,11 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
     model: config.openRouterModel ?? null,
   });
   const mathlibManager = new MathlibProjectManager(
+    options.mathlibWorkspaceRoot ?? null,
+    config.allowedRoots,
+    (level, message) => service.appendLog(level, 'process', message),
+  );
+  const projectCreator = new ProjectCreator(
     options.mathlibWorkspaceRoot ?? null,
     config.allowedRoots,
     (level, message) => service.appendLog(level, 'process', message),
@@ -254,6 +261,54 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
     } catch (err) {
       next(err);
     }
+  });
+
+  router.post('/projects/create-file', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { projectPath, relativePath } = req.body ?? {};
+      if (typeof projectPath !== 'string' || typeof relativePath !== 'string') {
+        throw new BridgeSecurityError(
+          'projectPath and relativePath strings are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      const document = await service.createProjectFile(projectPath, relativePath);
+      res.status(201).json({ document });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ── New projects in the user workspace (`lake new`) ─────────────────────
+  router.get('/projects/create-status', (_req: Request, res: Response) => {
+    res.json(projectCreator.getStatus());
+  });
+
+  router.post('/projects/create', (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { name, withMathlib } = req.body ?? {};
+      if (typeof name !== 'string' || typeof withMathlib !== 'boolean') {
+        throw new BridgeSecurityError(
+          'name string and withMathlib boolean are required.',
+          'INVALID_INPUT',
+          400,
+        );
+      }
+      // The job runs in the background: progress goes to /projects/create-status.
+      res.status(202).json(projectCreator.start(name, withMathlib));
+    } catch (err) {
+      if (err instanceof ProjectCreationError) {
+        res.status(err.httpStatus).json({ error: err.code, message: err.message });
+        return;
+      }
+      next(err);
+    }
+  });
+
+  router.post('/projects/create-cancel', (_req: Request, res: Response) => {
+    const cancelled = projectCreator.cancel();
+    res.json({ cancelled, status: projectCreator.getStatus() });
   });
 
   router.post('/projects/trust', async (req: Request, res: Response, next: NextFunction) => {
@@ -942,7 +997,7 @@ export function createLeanBridgeRouter(options: CreateBridgeServerOptions): {
     res.status(500).json({ error: 'BRIDGE_ERROR', message });
   });
 
-  return { router, tokenManager, mathlibManager };
+  return { router, tokenManager, mathlibManager, projectCreator };
 }
 
 export function attachLeanBridgeWebSocket(params: {

@@ -112,6 +112,24 @@ export interface MathlibStatusResponse {
   catalogFile?: string | null;
 }
 
+/** Mirrors `ProjectCreationStatus` of the bridge (`lake new` in the user workspace). */
+export type ProjectCreationStep = 'lake-new' | 'cache-get' | 'build';
+export interface ProjectCreationStatusResponse {
+  workspaceRoot: string | null;
+  freeBytes: number | null;
+  mathlibProjectBytes: number;
+  busy: boolean;
+  name: string | null;
+  withMathlib: boolean;
+  step: ProjectCreationStep | null;
+  steps: ProjectCreationStep[];
+  lastOutput: string | null;
+  createdPath: string | null;
+  folderExists: boolean;
+  error: string | null;
+  cancelled: boolean;
+}
+
 export interface AiExplainRequest {
   language: 'fr' | 'en';
   theoremName: string | null;
@@ -334,6 +352,14 @@ export class LeanBridgeClient {
     return res.document;
   }
 
+  public async createProjectFile(projectPath: string, relativePath: string): Promise<Document> {
+    const res = await this.request<{ document: Document }>('/projects/create-file', {
+      method: 'POST',
+      body: JSON.stringify({ projectPath, relativePath }),
+    });
+    return res.document;
+  }
+
   public async readProjectFile(projectPath: string, relativePath: string): Promise<Document> {
     const res = await this.request<{ document: Document }>('/projects/file', {
       method: 'POST',
@@ -515,6 +541,30 @@ export class LeanBridgeClient {
 
   public async getAiStatus(): Promise<AiStatusResponse> {
     return this.request<AiStatusResponse>('/ai/status', { method: 'GET' });
+  }
+
+  public async getProjectCreationStatus(): Promise<ProjectCreationStatusResponse> {
+    return this.request<ProjectCreationStatusResponse>('/projects/create-status', {
+      method: 'GET',
+    });
+  }
+
+  public async createProject(
+    name: string,
+    withMathlib: boolean,
+  ): Promise<ProjectCreationStatusResponse> {
+    return this.request<ProjectCreationStatusResponse>('/projects/create', {
+      method: 'POST',
+      body: JSON.stringify({ name, withMathlib }),
+    });
+  }
+
+  public async cancelProjectCreation(): Promise<ProjectCreationStatusResponse> {
+    const res = await this.request<{ cancelled: boolean; status: ProjectCreationStatusResponse }>(
+      '/projects/create-cancel',
+      { method: 'POST' },
+    );
+    return res.status;
   }
 
   public async getMathlibStatus(): Promise<MathlibStatusResponse> {

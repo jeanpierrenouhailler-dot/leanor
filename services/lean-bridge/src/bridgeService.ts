@@ -141,6 +141,9 @@ export interface LocalLeanBridgeOptions {
   clientReconnectGraceMs?: number;
 }
 
+/** A new file: folders and name made of letters, digits and `_`, starting with a letter. */
+const NEW_FILE_PATH = /^(?:[A-Za-z][A-Za-z0-9_]{0,63}\/){0,4}[A-Za-z][A-Za-z0-9_]{0,63}\.lean$/;
+
 export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeService {
   private readonly config: BridgeConfig;
   private readonly demoProjectPath: string;
@@ -438,6 +441,62 @@ export class LocalLeanBridgeService extends EventEmitter implements LeanBridgeSe
       'info',
       'bridge',
       `File saved: ${sanitizeLogMessage(relativePath)} in '${sanitizeLogMessage(project.name)}'.`,
+    );
+    return this.readProjectFile(projectPath, relativePath);
+  }
+
+  /**
+   * Creates a new, empty Lean file in an existing folder of an approved user project.
+   * Never overwrites: a file already there is refused. The file starts with
+   * `import Mathlib` when the project depends on Mathlib.
+   */
+  public async createProjectFile(projectPath: string, relativePath: string): Promise<Document> {
+    if (typeof relativePath !== 'string' || !NEW_FILE_PATH.test(relativePath)) {
+      throw new BridgeSecurityError(
+        'The file name must be a Lean module path such as Folder/MyFile.lean.',
+        'INVALID_FILE_NAME',
+        400,
+      );
+    }
+    const project = await this.inspectProject(projectPath);
+    this.assertProjectNotDemo(project.rootPath);
+    if (project.trustStatus !== 'trusted-user') {
+      throw new BridgeSecurityError(
+        'Creating a file requires an approved (trusted) user project.',
+        'PROJECT_NOT_TRUSTED',
+        403,
+      );
+    }
+    const safeFile = resolveSafeRelativePath(project.rootPath, relativePath);
+    if (!safeFile.startsWith(project.rootPath + path.sep)) {
+      throw new BridgeSecurityError(
+        'Relative path escapes the project.',
+        'INVALID_RELATIVE_PATH',
+        400,
+      );
+    }
+    const parent = path.dirname(safeFile);
+    if (!fs.existsSync(parent) || !fs.lstatSync(parent).isDirectory()) {
+      throw new BridgeSecurityError(
+        'The folder of the new file does not exist in the project.',
+        'FOLDER_NOT_FOUND',
+        400,
+      );
+    }
+    const content = project.hasMathlib ? 'import Mathlib\n\n' : '';
+    try {
+      // 'wx' fails if anything already exists at that path: nothing is ever overwritten.
+      fs.writeFileSync(safeFile, content, { encoding: 'utf8', flag: 'wx' });
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
+        throw new BridgeSecurityError('A file with this name already exists.', 'FILE_EXISTS', 409);
+      }
+      throw err;
+    }
+    this.appendLog(
+      'info',
+      'bridge',
+      `File created: ${sanitizeLogMessage(relativePath)} in '${sanitizeLogMessage(project.name)}'.`,
     );
     return this.readProjectFile(projectPath, relativePath);
   }

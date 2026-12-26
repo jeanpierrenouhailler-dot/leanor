@@ -239,6 +239,21 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 
 - Paquet local `0.3.0+<commit de la documentation de la phase 6>` reconstruit après ce commit. Il n'a pas été essayé installé.
 
+### 26 décembre 2026 — Créer un projet et Nouveau fichier (poussé sur `main`)
+
+- Demandé par le mainteneur après l'installation de `0.3.0+f684772` : rapatrier un théorème ailleurs que dans le projet de démonstration (protégé, jamais écrit).
+- **Nouveau fichier** :
+  - côté bridge, `createProjectFile` dans `bridgeService.ts` : chemin de module Lean, dossier existant, projet approuvé hors démonstration, écriture `wx` ;
+  - côté interface, `NewProjectFileForm.tsx` dans l'Espace de travail.
+- **Créer un projet** :
+  - côté bridge, `projectCreation.ts` (`ProjectCreator`, un seul travail à la fois, commande injectable pour les tests) ;
+  - côté interface, `CreateProjectCard.tsx` sur l'Accueil ;
+  - textes dans `projectCreationTranslations.ts`.
+
+  `lake new … math` épingle la version de Lean par défaut d'elan (4.37.1 chez le mainteneur) et télécharge Mathlib lui-même (`updateManifest`).
+
+- **Vérifications** : 472 tests, 64 tests d'intégration ; essai réel sans Mathlib dans Chromium. Non essayé : la création avec Mathlib jusqu'au bout (8 Go), et l'application installée.
+
 ## 4. Environnement local du mainteneur
 
 - Debian 13, Node.js ≥ 22, elan avec Lean **4.14.0** (démo) et **4.37.0-rc2** (`mathlib-demo`), Rust/Cargo pour Tauri. `rustfmt` n'est pas installé.
@@ -252,7 +267,8 @@ Monorepo npm (workspaces `apps/*`, `packages/*`, `services/*`) :
 
 ### 5.1 Prochaines étapes, dans l'ordre conseillé
 
-0. **Cockpit de preuve (phase 6)** : le faire essayer au mainteneur dans l'application installée, puis corriger ce qu'il signale. Pistes reportées, à décider avec lui :
+0. **Créer un projet avec Mathlib** : à essayer par le mainteneur dans l'application installée (téléchargement d'environ 8 Go, durée réelle à noter).
+   **Cockpit de preuve (phase 6)** : le faire essayer au mainteneur dans l'application installée, puis corriger ce qu'il signale. Pistes reportées, à décider avec lui :
    - garder le journal de la chronologie entre deux sessions ;
    - un cockpit à l'échelle du projet ;
    - un export du cockpit ;

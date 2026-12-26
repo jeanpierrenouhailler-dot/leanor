@@ -11,6 +11,8 @@ export interface WelcomeScreenProps {
   onOpenWorkbench: () => void;
   onOpenDemoAndWorkbench: () => void;
   onOpenDocs: () => void;
+  /** The « Créer un projet » card, shown under the hero. */
+  createProject?: React.ReactNode;
   t: TranslationDictionary;
 }
 
@@ -20,6 +22,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   onOpenWorkbench,
   onOpenDemoAndWorkbench,
   onOpenDocs,
+  createProject,
   t,
 }) => {
   // The detailed diagnosis lives in Settings ("État du système"); the home
@@ -69,6 +72,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
           </span>
         </div>
       </section>
+
+      {createProject}
 
       {environmentIssue ? (
         <section

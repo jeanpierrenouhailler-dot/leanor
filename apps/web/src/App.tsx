@@ -61,6 +61,8 @@ import { useValidationFlow, type FlowTarget, type LeanSyncPoint } from './useVal
 import { TopHeader, type ActivePage } from './components/TopHeader';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { WorkbenchView } from './components/WorkbenchView';
+import type { NewFileError } from './components/NewProjectFileForm';
+import { CreateProjectCard } from './components/CreateProjectCard';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { WorkspaceTrustModal } from './components/WorkspaceTrustModal';
 import { UnsavedChangesModal } from './components/UnsavedChangesModal';
@@ -1240,6 +1242,33 @@ export function App() {
     [confirmLeaveDocument],
   );
 
+  /** Creates an empty Lean file in the open project, then opens it. */
+  const handleCreateFile = useCallback(
+    async (relativePath: string): Promise<NewFileError | null> => {
+      if (!project) {
+        return { message: 'No project is open.' };
+      }
+      try {
+        await bridge.createProjectFile(project.rootPath, relativePath);
+      } catch (err) {
+        if (err instanceof BridgeHttpError) {
+          if (err.code === 'FILE_EXISTS') return 'exists';
+          if (err.code === 'FOLDER_NOT_FOUND') return 'folderMissing';
+          if (err.code === 'INVALID_FILE_NAME') return 'invalid';
+        }
+        return { message: err instanceof Error ? err.message : 'Unable to create the file' };
+      }
+      // The file list comes from the bridge: read it again so the new file appears.
+      const updated = await bridge.inspectProject(project.rootPath).catch(() => null);
+      const target = updated ?? project;
+      if (updated) setProject(updated);
+      guarded(() => selectFile(target, relativePath, session));
+      void refreshLogs();
+      return null;
+    },
+    [bridge, guarded, project, refreshLogs, selectFile, session],
+  );
+
   // A browser asks before leaving a page with unsaved changes.
   useEffect(() => {
     if (!hasUnsavedChanges || '__TAURI_INTERNALS__' in window) return;
@@ -2256,6 +2285,23 @@ export function App() {
                 setActivePage('workbench');
               })
             }
+            createProject={
+              <CreateProjectCard
+                t={t}
+                locale={locale}
+                lakeInstalled={Boolean(environment?.lake.installed)}
+                getStatus={() => bridge.getProjectCreationStatus()}
+                create={(name, withMathlib) => bridge.createProject(name, withMathlib)}
+                cancel={() => bridge.cancelProjectCreation()}
+                onOpenProject={(projectPath) =>
+                  guarded(() => {
+                    void refreshAvailableProjects();
+                    void handleInspectExternalProject(projectPath);
+                    setActivePage('workbench');
+                  })
+                }
+              />
+            }
             t={t}
           />
         ) : null}
@@ -2311,6 +2357,7 @@ export function App() {
                 guarded(() => selectFile(project, rel, session));
               }
             }}
+            onCreateFile={handleCreateFile}
             onSelectDeclaration={(decl) => void handleSelectDeclaration(decl)}
             onChangeEditorContent={handleEditorChange}
             onCursorChange={(pos) => {

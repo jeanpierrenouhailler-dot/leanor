@@ -51,6 +51,7 @@ import { AiAssistantCard } from './AiAssistantCard';
 import { LeanWidgetsCard } from './LeanWidgetsCard';
 import { DisclosureLevelSwitch } from './DisclosureLevelSwitch';
 import { ProjectDeleteModal, ProjectRenameModal } from './ProjectActionModal';
+import { NewProjectFileForm, type NewFileError } from './NewProjectFileForm';
 import { VerificationBadge } from './VerificationBadge';
 import type { BridgeLogRecord } from '../bridgeClient';
 import { useDisclosureLevel } from '../useDisclosureLevel';
@@ -118,6 +119,8 @@ export interface WorkbenchViewProps {
   onRequestTrustApproval: () => void;
   onCloseProject: () => void;
   onSelectFile: (relativePath: string) => void;
+  /** Creates an empty Lean file in the open project and opens it. */
+  onCreateFile?: (relativePath: string) => Promise<NewFileError | null>;
   onSelectDeclaration?: (declaration: DocumentDeclaration) => void;
   onChangeEditorContent: (value: string) => void;
   onCursorChange: (pos: DocumentPosition) => void;
@@ -180,6 +183,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   onRequestTrustApproval,
   onCloseProject,
   onSelectFile,
+  onCreateFile,
   onSelectDeclaration,
   onChangeEditorContent,
   onCursorChange,
@@ -541,6 +545,27 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                     {t.project.filesHeading}
                     <InfoTip text={t.tooltips.wbFiles} />
                   </div>
+                  {onCreateFile ? (
+                    <NewProjectFileForm
+                      t={t}
+                      blocked={
+                        project.isIsolatedDemo
+                          ? 'demo'
+                          : project.trustStatus !== 'trusted-user'
+                            ? 'untrusted'
+                            : null
+                      }
+                      hasMathlib={Boolean(project.hasMathlib)}
+                      suggestedFolder={
+                        project.files
+                          .find(
+                            (file) => file.extension === '.lean' && file.relativePath.includes('/'),
+                          )
+                          ?.relativePath.replace(/\/[^/]*$/, '') ?? null
+                      }
+                      onCreate={onCreateFile}
+                    />
+                  ) : null}
                   <ul className="space-y-1">
                     {project.files.map((file) => {
                       const isSelected = activeDocument?.relativePath === file.relativePath;

@@ -157,6 +157,67 @@ describe('Lean Bridge project mutations', () => {
     });
   });
 
+  it('creates a new Lean file only in a trusted user project, never over an existing file', async () => {
+    const dir = makeProject('creatable');
+    await expect(service.createProjectFile(dir, 'Notes.lean')).rejects.toMatchObject({
+      code: 'PROJECT_NOT_TRUSTED',
+    });
+    await expect(service.createProjectFile(demoDir, 'Notes.lean')).rejects.toMatchObject({
+      code: 'DEMO_PROJECT_PROTECTED',
+    });
+
+    await service.trustProject(dir);
+    const created = await service.createProjectFile(dir, 'Notes.lean');
+    expect(created.relativePath).toBe('Notes.lean');
+    expect(fs.readFileSync(path.join(dir, 'Notes.lean'), 'utf8')).toBe('');
+
+    // Never overwrites, whatever is there.
+    await expect(service.createProjectFile(dir, 'Main.lean')).rejects.toMatchObject({
+      code: 'FILE_EXISTS',
+    });
+    expect(fs.readFileSync(path.join(dir, 'Main.lean'), 'utf8')).toBe(
+      'theorem demo : True := trivial\n',
+    );
+
+    // Only Lean module paths, in a folder that already exists.
+    for (const bad of [
+      '../x.lean',
+      '.hidden.lean',
+      'a b.lean',
+      'x.txt',
+      'Dir/.lake.lean',
+      '1x.lean',
+    ]) {
+      await expect(service.createProjectFile(dir, bad)).rejects.toMatchObject({
+        code: 'INVALID_FILE_NAME',
+      });
+    }
+    await expect(service.createProjectFile(dir, 'Missing/New.lean')).rejects.toMatchObject({
+      code: 'FOLDER_NOT_FOUND',
+    });
+    fs.mkdirSync(path.join(dir, 'Sub'));
+    await service.createProjectFile(dir, 'Sub/New.lean');
+    expect(fs.existsSync(path.join(dir, 'Sub', 'New.lean'))).toBe(true);
+
+    // A folder that links outside the project is refused.
+    const outside = path.join(tmpDir, 'outside-dir');
+    fs.mkdirSync(outside);
+    fs.symlinkSync(outside, path.join(dir, 'Link'));
+    await expect(service.createProjectFile(dir, 'Link/Escape.lean')).rejects.toThrow();
+    expect(fs.readdirSync(outside)).toEqual([]);
+  });
+
+  it('starts a new file with import Mathlib when the project depends on Mathlib', async () => {
+    const dir = makeProject('with-mathlib');
+    fs.writeFileSync(
+      path.join(dir, 'lakefile.toml'),
+      'name = "m"\n[[require]]\nname = "mathlib"\ngit = "x"\n',
+    );
+    await service.trustProject(dir);
+    await service.createProjectFile(dir, 'Uses.lean');
+    expect(fs.readFileSync(path.join(dir, 'Uses.lean'), 'utf8')).toBe('import Mathlib\n\n');
+  });
+
   it('forbids deleting or renaming a workspace root and rejects hidden/symlink/oversized file saves', async () => {
     await expect(service.deleteProject(workspaceRoot)).rejects.toMatchObject({
       code: 'WORKSPACE_ROOT_PROTECTED',

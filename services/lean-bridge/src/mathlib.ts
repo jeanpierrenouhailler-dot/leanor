@@ -417,7 +417,7 @@ function appendLogLine(
   }
 }
 
-function withElanPath(): NodeJS.ProcessEnv {
+export function withElanPath(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   const elanBin = path.join(os.homedir(), '.elan', 'bin');
   env.PATH = `${elanBin}${path.delimiter}${env.PATH ?? ''}`;

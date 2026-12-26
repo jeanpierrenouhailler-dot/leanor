@@ -1,5 +1,10 @@
 import { flowTranslations, type FlowDictionary } from './flowTranslations';
 import { cockpitTranslations, type CockpitDictionary } from './cockpitTranslations';
+import {
+  projectCreationEn,
+  projectCreationFr,
+  type ProjectCreationDictionary,
+} from './projectCreationTranslations';
 import { guideTranslations, type GuideDictionary } from './guideTranslations';
 import { screenTourTranslations, type ScreenTourDictionary } from './screenTourTranslations';
 import { learnGlossary, learnTranslations, type LearnDictionary } from './learnTranslations';
@@ -99,6 +104,21 @@ export interface TranslationDictionary {
     technicalDetails: string;
     filesHeading: string;
     readOnlyNote: string;
+    newFile: {
+      button: string;
+      label: string;
+      placeholder: string;
+      create: string;
+      cancel: string;
+      hint: string;
+      mathlibHint: string;
+      demo: string;
+      untrusted: string;
+      invalid: string;
+      exists: string;
+      folderMissing: string;
+      created: string;
+    };
     configBadge: string;
     workspaceHeading: string;
     searchPlaceholder: string;
@@ -526,6 +546,7 @@ export interface TranslationDictionary {
   };
   flow: FlowDictionary;
   cockpit: CockpitDictionary;
+  projectCreation: ProjectCreationDictionary;
   guide: GuideDictionary;
   learn: LearnDictionary;
   screenTour: ScreenTourDictionary;
@@ -637,6 +658,21 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       filesHeading: 'Fichiers du projet',
       readOnlyNote:
         'Ouverture non destructive : aucun fichier source utilisateur n’est altéré automatiquement.',
+      newFile: {
+        button: 'Nouveau fichier',
+        label: 'Chemin du nouveau fichier',
+        placeholder: 'Dossier/MonFichier.lean',
+        create: 'Créer',
+        cancel: 'Annuler',
+        hint: 'Lettres, chiffres et « _ », en commençant par une lettre ; le dossier doit déjà exister. Un fichier existant n’est jamais remplacé.',
+        mathlibHint: 'Le projet contient Mathlib : le fichier commencera par « import Mathlib ».',
+        demo: 'Le projet de démonstration est protégé : ouvrez un projet de l’espace de travail pour créer un fichier.',
+        untrusted: 'Approuvez d’abord le projet pour y créer un fichier.',
+        invalid: 'Nom invalide : utilisez par exemple MathlibDemo/MesTheoremes.lean.',
+        exists: 'Un fichier de ce nom existe déjà : choisissez un autre nom.',
+        folderMissing: 'Ce dossier n’existe pas dans le projet.',
+        created: 'Fichier « {file} » créé et ouvert.',
+      },
     },
     editor: {
       staticExampleTitle: 'Exemple statique — Hors connexion moteur Lean',
@@ -1351,6 +1387,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     },
     flow: flowTranslations.fr,
     cockpit: cockpitTranslations.fr,
+    projectCreation: projectCreationFr,
     guide: guideTranslations.fr,
     learn: learnTranslations.fr,
     screenTour: screenTourTranslations.fr,
@@ -1626,6 +1663,21 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       filesHeading: 'Project files',
       readOnlyNote:
         'Non-destructive inspection: existing project files are never altered automatically.',
+      newFile: {
+        button: 'New file',
+        label: 'Path of the new file',
+        placeholder: 'Folder/MyFile.lean',
+        create: 'Create',
+        cancel: 'Cancel',
+        hint: 'Letters, digits and “_”, starting with a letter; the folder must already exist. An existing file is never replaced.',
+        mathlibHint: 'The project contains Mathlib: the file will start with “import Mathlib”.',
+        demo: 'The demo project is protected: open a workspace project to create a file.',
+        untrusted: 'Approve the project first to create a file in it.',
+        invalid: 'Invalid name: use for instance MathlibDemo/MyTheorems.lean.',
+        exists: 'A file with this name already exists: choose another name.',
+        folderMissing: 'This folder does not exist in the project.',
+        created: 'File “{file}” created and opened.',
+      },
     },
     editor: {
       staticExampleTitle: 'Static example — Lean engine offline',
@@ -2335,6 +2387,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
     },
     flow: flowTranslations.en,
     cockpit: cockpitTranslations.en,
+    projectCreation: projectCreationEn,
     guide: guideTranslations.en,
     learn: learnTranslations.en,
     screenTour: screenTourTranslations.en,

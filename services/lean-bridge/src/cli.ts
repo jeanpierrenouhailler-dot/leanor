@@ -51,7 +51,7 @@ async function main() {
   const demoProjectPath = path.resolve(resolveDemoRoot(), 'phase0-demo');
   const service = new LocalLeanBridgeService({ config, demoProjectPath });
   const tokenManager = new SessionTokenManager(config.tokenTtlMs);
-  const { router, mathlibManager } = createLeanBridgeRouter({
+  const { router, mathlibManager, projectCreator } = createLeanBridgeRouter({
     service,
     config,
     tokenManager,
@@ -72,6 +72,7 @@ async function main() {
     stopping = true;
     server.close(); // No new session while the existing ones end.
     mathlibManager.stop();
+    projectCreator.stop();
     await service.shutdownAll();
     // Open event streams would keep the server, hence this process, alive.
     process.exit(0);
