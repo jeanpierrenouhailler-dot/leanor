@@ -3,7 +3,7 @@
 Toutes les évolutions notables de Lean Visual Lab sont documentées ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les versions suivent le versionnement sémantique depuis la 0.1.0, publiées comme releases GitHub avec leur paquet Debian. Licence : MIT (`LICENSE`).
 
-## [0.3.1] — Vitrine LEANOR et mises à jour
+## [0.3.1] — 2026-12-27 — Vitrine LEANOR et mises à jour
 
 ### Ajouté
 
@@ -11,7 +11,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 - Pour ce dépôt privé, la vérification du bureau utilise GitHub CLI authentifié localement ; aucun jeton GitHub n’est envoyé au frontend ni intégré au paquet.
 - Accès à la page officielle des téléchargements depuis l’application, avec les instructions d’installation du paquet Debian/Ubuntu.
 - Vitrine responsive LEANOR, son audit préalable, son identité visuelle, sa structure et son rapport de validation.
-- Publication automatisée du paquet Debian/Ubuntu amd64 et de son fichier SHA-256 à chaque tag `v*` correspondant à la version des paquets.
+- Paquet Debian amd64 construit localement et joint manuellement à la release GitHub avec son fichier SHA-256 ; la publication ne dépend pas de GitHub Actions.
 
 ### Modifié
 

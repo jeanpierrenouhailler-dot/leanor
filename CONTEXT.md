@@ -1,8 +1,8 @@
 # CONTEXT — Lean Visual Lab
 
-Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : **2026-12-26** (après la préparation de la 0.3.1).
+Document de contexte à jour, destiné aux contributeurs humains et aux agents (cloud ou local). Dernière mise à jour : **2026-12-27** (release 0.3.1 publiée).
 
-**État** : la version **0.3.1** prépare la vitrine LEANOR et l’annonce des mises à jour ; elle n'est pas encore publiée. Le workflow `.github/workflows/release.yml` doit construire et joindre le paquet Debian/Ubuntu amd64 et son fichier SHA-256 à la release déclenchée par le tag `v0.3.1`. La version **0.3.0** précédente a été publiée le 26 décembre 2026 (paquet `Lean.Visual.Lab_0.3.0_amd64.deb`, sha256 `65dc22164cf5bd48173350ba787bc148c6ece3211bf159252927ef9978d33e74`). La 0.3.0 contient tout ce qui a été fait depuis la 0.2.0 du 21 décembre 2026 :
+**État** : la version **0.3.1** a été publiée le 27 décembre 2026 comme release GitHub `v0.3.1`, avec le paquet `Lean.Visual.Lab_0.3.1_amd64.deb` (Debian amd64, sha256 `f8214f915b3004616b65ef637307bd4d296c736a347efe5ea05aef8a8d8e1b74`) et son fichier `.sha256`. Le paquet a été construit localement puis envoyé directement avec GitHub CLI, sans runner GitHub Actions. La version **0.3.0** précédente a été publiée le 26 décembre 2026 (paquet `Lean.Visual.Lab_0.3.0_amd64.deb`, sha256 `65dc22164cf5bd48173350ba787bc148c6ece3211bf159252927ef9978d33e74`). La 0.3.0 contient tout ce qui a été fait depuis la 0.2.0 du 21 décembre 2026 :
 
 - le parcours guidé masqué par défaut et les exemples Mathlib prêts à l’emploi (commit `095eabe`, 22 décembre 2026) ;
 - le menu « Guides » (commit `cbaf616`, 23 décembre 2026) ;
@@ -17,7 +17,7 @@ Document de contexte à jour, destiné aux contributeurs humains et aux agents (
 
 **Application installée chez le mainteneur** : le paquet **publié** `0.3.0`, installé par le mainteneur le 26 décembre 2026 au soir (`sudo apt install ./…/v0.3.0/Lean.Visual.Lab_0.3.0_amd64.deb`, mot de passe tapé par lui). Vérifié par l'agent : `dpkg -s lean-visual-lab` donne `0.3.0`, et `/usr/bin/lean-visual-lab-desktop` (16:54:21) a le même sha256 que le binaire du paquet publié (`94dd84d3…9fd9`). Aucun agent ne l'a lancé (cela ouvrirait une fenêtre chez le mainteneur) : ses retours sur cette version sont attendus.
 
-Le paquet actuellement installé chez le mainteneur est la 0.3.0 ; la version 0.3.1 est préparée sur la branche de travail. Ne pas considérer la vitrine comme déployée : aucun hébergement public n'est configuré.
+Le paquet actuellement installé chez le mainteneur est la 0.3.0 ; la 0.3.1 est publiée mais pas encore installée. Ne pas considérer la vitrine comme déployée : aucun hébergement public n'est configuré.
 
 ## 1. Qu'est-ce que ce projet ?
 

@@ -12,6 +12,6 @@ The `apps/desktop` package wraps the common React frontend (`apps/web` / root `d
 | **Windows** | Microsoft Edge WebView2 | MSVC Build Tools + WebView2 Runtime | Uses `.exe` suffix (`lean.exe`, `lake.exe`, `elan.exe`) and Windows job/process termination. |
 | **macOS** | WKWebView | Xcode Command Line Tools | GUI `.app` bundles omit shell `PATH` entries; Lean Bridge checks `$HOME/.elan/bin` directly. |
 
-## Verification Status in Phase 0
+## Verification Status
 
-In the current build container, `rustc`, `cargo`, and native WebKitGTK/Tauri system libraries are **not installed**. Therefore, `cargo check` / `tauri build` have **not** been executed here and cross-platform compatibility is **not claimed as verified** until compiled on each target OS.
+The Linux amd64 Tauri app and Debian package were built locally for v0.3.1 with Rust stable and Debian 13 WebKitGTK 4.1 development libraries. The `.deb` was uploaded to the v0.3.1 GitHub release. The package has not been installed or launched in this environment; Windows and macOS builds are not verified.
