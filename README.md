@@ -56,7 +56,7 @@ Le dépôt comprend aussi une vitrine indépendante pour **LEANOR** (interface a
 | 📊 **Cockpit de preuve** — v0.3.0          | Vue graphique de synthèse dans l'Explorateur : verdict, pipeline, objectifs, tactiques, dépendances, chronologie gardée d'une session à l'autre, cockpit du projet entier, export JSON et Markdown                                                                                                   |  ✅  |
 | 🆕 **Aussi dans la 0.3.0**                 | Création de projet (avec ou sans Mathlib, ou en partageant celui de `mathlib-demo`), nouveau fichier, parcours guidé masqué par défaut, `Catalogue.lean`, menu **Guides**, aide contextuelle, recherche dans tout Mathlib, `#find`, index alphabétique, tutoriel **Fondamentaux**, finition visuelle |  ✅  |
 
-📦 Dernière version publiée : [v0.3.1](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.1), avec paquet Debian/Ubuntu (amd64) et fichier de vérification SHA-256. L’application signale les nouvelles versions et ouvre la page officielle de téléchargement.
+📦 Dernière version publiée : [v0.3.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.0) (Debian/Ubuntu amd64, SHA-256 `65dc22164cf5bd48173350ba787bc148c6ece3211bf159252927ef9978d33e74`). La version 0.3.1 est préparée, mais sa release et son paquet ne sont pas encore publiés.
 🧭 La liste complète de ce qui a été fait et de ce qui reste à faire se trouve dans [`CONTEXT.md`](CONTEXT.md). L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
@@ -355,15 +355,16 @@ La procédure de déploiement n'est pas configurée dans le dépôt ; publier `d
 
 ### 📦 Installer le paquet
 
-Téléchargez `Lean.Visual.Lab_0.3.1_amd64.deb` et `Lean.Visual.Lab_0.3.1_amd64.deb.sha256` depuis la [page de la dernière version](https://github.com/jeanpierrenouhailler-dot/leanor/releases/latest), puis vérifiez et installez le paquet :
+Téléchargez `Lean.Visual.Lab_0.3.0_amd64.deb` depuis la [page de la dernière version publiée](https://github.com/jeanpierrenouhailler-dot/leanor/releases/latest), puis vérifiez et installez le paquet :
 
 ```bash
-sha256sum -c Lean.Visual.Lab_0.3.1_amd64.deb.sha256
-sudo apt install ./Lean.Visual.Lab_0.3.1_amd64.deb
+sha256sum Lean.Visual.Lab_0.3.0_amd64.deb
+# Résultat attendu : 65dc22164cf5bd48173350ba787bc148c6ece3211bf159252927ef9978d33e74
+sudo apt install ./Lean.Visual.Lab_0.3.0_amd64.deb
 ```
 
 - ▶️ L'application se lance depuis le menu ou avec `lean-visual-lab-desktop`.
-- 🔄 Dans l’application, le bandeau annonce les nouvelles versions ; le bouton **Ouvrir les téléchargements** mène à la page officielle. Les paramètres proposent aussi une vérification manuelle et indiquent comment installer le `.deb`.
+- 🔄 Dans la version 0.3.1, le bandeau annonce les nouvelles versions ; le bouton **Ouvrir les téléchargements** mène à la page officielle. Les paramètres proposent aussi une vérification manuelle et indiquent comment installer le `.deb`.
 - 📦 Pour remplacer une version locale ayant le même numéro, ajoutez `--reinstall` à la commande `apt`.
 - 🧩 Elle a besoin de **Node.js** pour son service et de **Lean 4** (elan) pour vérifier les preuves.
 - 🔐 Le dépôt étant privé, la vérification automatique des mises à jour nécessite **GitHub CLI** (`gh`) installé et connecté (`gh auth login`). Sans cela, la page des releases reste ouvrable manuellement.
