@@ -1,7 +1,7 @@
 {
   "name": "lean-visual-lab",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "license": "MIT",
   "type": "module",
   "workspaces": [
@@ -12,6 +12,9 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
+    "landing:dev": "npm run dev --workspace=@lvl/landing",
+    "landing:build": "npm run build --workspace=@lvl/landing",
+    "landing:preview": "npm run preview --workspace=@lvl/landing",
     "build": "vite build",
     "build:bridge": "esbuild services/lean-bridge/src/cli.ts --bundle --platform=node --format=cjs --tsconfig=tsconfig.json --outfile=dist-bridge/lean-bridge.cjs",
     "preview": "vite preview",

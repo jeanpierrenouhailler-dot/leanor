@@ -255,6 +255,19 @@ export interface TranslationDictionary {
     systemSectionTitle: string;
     systemSectionDescription: string;
     technicalSectionTitle: string;
+    updateSectionTitle: string;
+    updateVersionLabel: string;
+    updateChecking: string;
+    updateAvailableLabel: string;
+    updateUpToDate: string;
+    updateAhead: string;
+    updateCheckFailed: string;
+    updateCheckButton: string;
+    updateCheckingButton: string;
+    updateDownloadButton: string;
+    updateDownloadHelp: string;
+    updateBannerTitle: string;
+    updateOpenFailed: string;
     aiSectionTitle: string;
     aiSectionDescription: string;
     aiStatusLabel: string;
@@ -815,6 +828,22 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       systemSectionDescription:
         'Outils Lean détectés sur cet ordinateur et garanties techniques de l’application. Si un outil est manquant, installez elan (gestionnaire officiel de Lean 4, voir lean-lang.org), redémarrez l’application, puis cliquez sur « Vérifier environnement » ci-dessous.',
       technicalSectionTitle: 'Informations techniques : faisabilité & protocole',
+      updateSectionTitle: 'Mises à jour',
+      updateVersionLabel: 'Version installée',
+      updateChecking: 'Recherche de la dernière version publiée…',
+      updateAvailableLabel: 'Nouvelle version disponible :',
+      updateUpToDate: 'Vous utilisez la dernière version publiée.',
+      updateAhead: 'Cette version est plus récente que la dernière version publiée.',
+      updateCheckFailed:
+        'Impossible de vérifier les mises à jour. Vérifiez la connexion et, sur le bureau, l’installation et la connexion de GitHub CLI (gh auth login) ; vous pouvez aussi ouvrir la page des versions.',
+      updateCheckButton: 'Vérifier les mises à jour',
+      updateCheckingButton: 'Vérification…',
+      updateDownloadButton: 'Ouvrir les téléchargements',
+      updateDownloadHelp:
+        'Depuis la page officielle, téléchargez le .deb et son fichier .sha256, vérifiez-le, puis installez-le sur Debian/Ubuntu avec :',
+      updateBannerTitle: 'Une nouvelle version de Lean Visual Lab est disponible :',
+      updateOpenFailed:
+        'La page n’a pas pu être ouverte automatiquement. Copiez ce lien dans votre navigateur :',
       aiSectionTitle: 'Assistant pédagogique (IA OpenRouter)',
       aiSectionDescription:
         'Modèles gratuits OpenRouter uniquement (ids « :free »). L’IA explique les étapes de preuve ; elle ne vérifie jamais rien — Lean 4 reste la seule autorité formelle.',
@@ -1822,6 +1851,22 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       systemSectionDescription:
         'Lean tools detected on this computer and technical guarantees of the application. If a tool is missing, install elan (the official Lean 4 manager, see lean-lang.org), restart the application, then click "Check environment" below.',
       technicalSectionTitle: 'Technical information: feasibility & protocol',
+      updateSectionTitle: 'Application updates',
+      updateVersionLabel: 'Installed version',
+      updateChecking: 'Checking the latest published version…',
+      updateAvailableLabel: 'New version available:',
+      updateUpToDate: 'You are using the latest published version.',
+      updateAhead: 'This version is newer than the latest published release.',
+      updateCheckFailed:
+        'Could not check for updates. Check your connection and, on desktop, that GitHub CLI is installed and signed in (gh auth login); you can also open the releases page.',
+      updateCheckButton: 'Check for updates',
+      updateCheckingButton: 'Checking…',
+      updateDownloadButton: 'Open downloads',
+      updateDownloadHelp:
+        'From the official releases page, download the .deb and its .sha256 file, verify it, then install it on Debian/Ubuntu with:',
+      updateBannerTitle: 'A new version of Lean Visual Lab is available:',
+      updateOpenFailed:
+        'The page could not be opened automatically. Copy this link into a browser:',
       aiSectionTitle: 'Pedagogical assistant (OpenRouter AI)',
       aiSectionDescription:
         'OpenRouter free models only (":free" ids). The AI explains proof steps; it never verifies anything — Lean 4 remains the sole formal authority.',
