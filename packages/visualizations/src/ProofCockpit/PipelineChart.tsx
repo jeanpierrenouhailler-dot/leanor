@@ -71,7 +71,7 @@ export const PipelineChart: React.FC<PipelineChartProps> = ({
             {p.cancel}
           </Button>
         ) : onAnalyse ? (
-          <Button size="sm" variant="primary" onClick={onAnalyse}>
+          <Button size="sm" variant="primary" onClick={onAnalyse} data-tour="video-analyse-proof">
             {p.analyse}
           </Button>
         ) : null}

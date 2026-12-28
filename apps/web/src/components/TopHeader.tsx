@@ -40,6 +40,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('welcome')}
+          data-tour="nav-welcome"
           className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
         >
           {t.appName}
@@ -135,6 +136,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             size="sm"
             disabled={isBusy}
             onClick={onPrimaryEngineAction}
+            data-tour="video-connect-lean"
           >
             {isConnected ? t.actions.disconnectLean : t.actions.connectLean}
           </Button>

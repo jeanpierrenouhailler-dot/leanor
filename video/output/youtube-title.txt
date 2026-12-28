@@ -1,0 +1,6 @@
+Titre principal
+Lean Visual Lab : explorer et vérifier une preuve Lean 4 | Tutoriel débutant
+
+Variantes
+1. Découvrir Lean Visual Lab : lire une preuve Lean 4 pas à pas
+2. Tutoriel Lean Visual Lab en français : atelier, buts et validation avec Lean 4

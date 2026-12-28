@@ -1,0 +1,80 @@
+{
+  "status": "export_interrupted",
+  "video": {
+    "mp4_generated": false,
+    "export_progress_before_stop_percent": 70,
+    "stop_reason": "Export arrêté à la demande de l’utilisateur avant l’extinction du PC.",
+    "target_duration_seconds": 600,
+    "composed_timeline_duration_seconds": 600.3,
+    "recorded_source_duration_seconds": 586.6,
+    "requested_resolution": "1920x1080",
+    "requested_fps": 30,
+    "final_codec_verified": false
+  },
+  "scenario": {
+    "id": "tutoriel-fr",
+    "executed_steps": 33,
+    "narration_segments": 86,
+    "narration_duration": "8 min 35 s",
+    "subtitle_cues": 152,
+    "chapter_count": 10
+  },
+  "features": [
+    {
+      "name": "Projet de démonstration et connexion Lean",
+      "status": "verified",
+      "evidence": "Projet phase0-demo ouvert; synchronisation réelle avec Lean 4.14.0; aucune erreur remontée pour la déclaration montrée."
+    },
+    {
+      "name": "Chronologie, arbre de buts et cockpit",
+      "status": "verified",
+      "evidence": "Parcours capturé sur la preuve or_comm_and_demo; les vues présentent les états et tactiques issus de Lean."
+    },
+    {
+      "name": "Analyse complémentaire des dépendances",
+      "status": "not_verified",
+      "evidence": "La tentative locale de préparation n’a pas rendu de résultat exploitable; le scénario indique explicitement que la carte reste non calculée."
+    },
+    {
+      "name": "Fondamentaux, Bibliothèque, Guides et paramètres",
+      "status": "verified",
+      "evidence": "Navigation réelle exécutée pendant le smoke test; aucune dépendance à un service externe pour ces séquences."
+    }
+  ],
+  "chapters_from_composed_timeline": [
+    { "timestamp": "00:00", "title": "Introduction" },
+    { "timestamp": "00:17", "title": "Découvrir l’application" },
+    { "timestamp": "02:36", "title": "Vérifier une preuve avec Lean" },
+    { "timestamp": "03:13", "title": "Lire la preuve pas à pas" },
+    { "timestamp": "04:24", "title": "Explorer le parcours de validation" },
+    { "timestamp": "05:51", "title": "Interpréter les résultats" },
+    { "timestamp": "06:28", "title": "Continuer à apprendre" },
+    { "timestamp": "07:19", "title": "Ressources complémentaires" },
+    { "timestamp": "08:47", "title": "À retenir" },
+    { "timestamp": "09:41", "title": "Conclusion" }
+  ],
+  "limitations": [
+    "Aucune URL publique de démonstration ou de documentation n’a été fournie; le dépôt GitHub est privé et n’a pas de homepage publique configurée.",
+    "L’analyse complémentaire des dépendances n’a pas été vérifiée et n’est pas présentée comme réussie."
+  ],
+  "saved_files": [
+    "video/video.config.ts",
+    "video/scenarios/tutoriel-fr.ts",
+    "video/tutoriel-fr.md",
+    "video/recordings/tutoriel-fr/screen.mp4",
+    "video/recordings/tutoriel-fr/capture.json",
+    "video/build/tutoriel-fr/timeline.json",
+    "video/output/tutoriel-fr.srt",
+    "video/output/tutoriel-fr.vtt",
+    "video/output/tutoriel-fr.chapters.txt",
+    "video/output/youtube-title.txt",
+    "video/output/youtube-tags.txt",
+    "video/output/youtube-comment.txt",
+    "video/output/youtube-social-post.txt"
+  ],
+  "pending": [
+    "Relancer le rendu depuis la chronologie sauvegardée avec video-studio render --config video/video.config.ts --scenario tutoriel-fr.",
+    "Contrôler la durée, le codec et la lecture complète du MP4 final; inspecter les changements de chapitre et vérifier la synchronisation voix/sous-titres.",
+    "Créer ou actualiser youtube-description.txt après validation du MP4, en reprenant les chapitres mesurés."
+  ]
+}

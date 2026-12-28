@@ -1,0 +1,1 @@
+Quelle partie de Lean Visual Lab vous a le plus aidé à comprendre une preuve : l’atelier, la vue pas à pas ou le cockpit de validation ? Posez vos questions en commentaire, et indiquez la version de Lean utilisée si vous rencontrez un comportement différent.

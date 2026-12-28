@@ -609,6 +609,11 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onSelectFile(file.relativePath)}
+                            data-tour={
+                              file.relativePath === 'Phase0Demo/ProgressiveExamples.lean'
+                                ? 'video-demo-progressive-file'
+                                : undefined
+                            }
                             title={configTip}
                             className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-colors cursor-pointer ${
                               savedState === 'saved'
@@ -700,6 +705,11 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onSelectDeclaration?.(decl)}
+                                data-tour={
+                                  decl.name.endsWith('or_comm_and_demo')
+                                    ? 'video-demo-branching-declaration'
+                                    : undefined
+                                }
                                 title={t.tooltips.wbDeclarationEntry}
                                 className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left transition-colors cursor-pointer ${
                                   isSelected
@@ -1107,6 +1117,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                       type="button"
                       role="tab"
                       aria-selected={rightTab === 'flow'}
+                      data-tour="video-proof-flow-tab"
                       onClick={() => setRightTab('flow')}
                       className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                         rightTab === 'flow'

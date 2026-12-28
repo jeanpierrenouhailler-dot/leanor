@@ -353,6 +353,7 @@ export const ProofFlowVisualizer: React.FC<ProofFlowVisualizerProps> = ({
               type="button"
               role="tab"
               aria-selected={viewMode === 'tree'}
+              data-tour="video-proof-tree-mode"
               onClick={() => setViewMode('tree')}
               className={`px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                 viewMode === 'tree'
