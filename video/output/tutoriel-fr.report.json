@@ -2,8 +2,9 @@
   "status": "export_interrupted",
   "video": {
     "mp4_generated": false,
-    "export_progress_before_stop_percent": 70,
-    "stop_reason": "Export arrêté à la demande de l’utilisateur avant l’extinction du PC.",
+    "export_progress_before_stop_percent": 0,
+    "previous_export_progress_percent": 70,
+    "stop_reason": "Nouvelle tentative arrêtée proprement après environ 8 minutes, alors que Video Studio affichait encore 0 %; aucun MP4 final créé.",
     "target_duration_seconds": 600,
     "composed_timeline_duration_seconds": 600.3,
     "recorded_source_duration_seconds": 586.6,
