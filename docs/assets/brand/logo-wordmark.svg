@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 300" role="img" aria-labelledby="title">
+  <title id="title">Lean Visual Lab</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e3a6e"/>
+      <stop offset="1" stop-color="#142338"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(22 22) scale(0.5)">
+    <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+    <g transform="translate(-11 -11)">
+      <path fill="#f1f5ff" d="M164 104a32 32 0 0 1 32 32v86h98a28 28 0 0 1 0 56h-98v74h98a28 28 0 0 1 0 56H160a28 28 0 0 1-28-28V136a32 32 0 0 1 32-32z"/>
+      <circle cx="352" cy="250" r="50" fill="#315feb" stroke="#ffffff" stroke-width="12"/>
+      <circle cx="352" cy="380" r="50" fill="#16a37f" stroke="#ffffff" stroke-width="12"/>
+      <path d="M330 381l15 15 29-31" fill="none" stroke="#ffffff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+  <text x="330" y="160" font-family="'Plus Jakarta Sans','DM Sans','Inter','Segoe UI',Helvetica,Arial,sans-serif" font-size="112" font-weight="800" letter-spacing="-3" fill="#315feb">Lean <tspan fill="#8aa4c8">Visual Lab</tspan></text>
+  <text x="334" y="228" font-family="'DM Sans','Inter','Segoe UI',Helvetica,Arial,sans-serif" font-size="38" font-weight="500" fill="#8aa4c8">Les preuves Lean 4, lisibles.</text>
+</svg>

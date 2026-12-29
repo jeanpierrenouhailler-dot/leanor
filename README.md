@@ -1,25 +1,47 @@
-# 🧪 Lean Visual Lab
+<p align="center">
+  <img src="docs/assets/brand/logo-wordmark.png" alt="Lean Visual Lab — Les preuves Lean 4, lisibles." width="560" />
+</p>
 
-![Version](https://img.shields.io/badge/version-0.3.1-blue)
-![Licence](https://img.shields.io/badge/licence-MIT-green)
-![Lean 4](https://img.shields.io/badge/Lean-4-purple)
-![Tauri 2](https://img.shields.io/badge/Tauri-2-orange)
-![React](https://img.shields.io/badge/React-TypeScript-61dafb)
-![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933)
+<p align="center">
+  <a href="https://github.com/jeanpierrenouhailler-dot/leanor/releases/latest"><img src="https://img.shields.io/badge/version-0.3.2-315feb" alt="Version 0.3.2" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-16a37f" alt="Licence MIT" /></a>
+  <img src="https://img.shields.io/badge/Lean-4-7c3aed" alt="Lean 4" />
+  <img src="https://img.shields.io/badge/Tauri-2-f59e0b" alt="Tauri 2" />
+  <img src="https://img.shields.io/badge/React-TypeScript-61dafb" alt="React et TypeScript" />
+  <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933" alt="Node.js 22 ou plus" />
+  <img src="https://img.shields.io/badge/Debian%2FUbuntu-.deb-a81d33" alt="Paquet Debian et Ubuntu" />
+</p>
+
+<p align="center">
+  <a href="https://leanor.pages.dev"><b>🌐 Site</b></a> ·
+  <a href="https://www.youtube.com/watch?v=CS5uGDH4ggM"><b>🎬 Tutoriel vidéo</b></a> ·
+  <a href="https://github.com/jeanpierrenouhailler-dot/leanor/releases/latest"><b>📦 Télécharger</b></a> ·
+  <a href="#-démarrage-rapide"><b>🚀 Démarrer</b></a> ·
+  <a href="CHANGELOG.md"><b>📝 Changements</b></a>
+</p>
+
+# 🧪 Lean Visual Lab
 
 Une application pour **explorer et comprendre** les preuves formelles écrites en **Lean 4**. Elle montre leur chronologie, leur arbre de buts, leurs dépendances et les étapes de leur validation.
 
 > [!IMPORTANT]
 > 🛡️ **Lean 4 est le seul juge.** L'application ne simule jamais une vérification formelle. Elle sépare toujours ce que Lean 4 a répondu, ce qui en est déduit, les exemples statiques et les propositions de l'IA.
 
-Le dépôt comprend aussi une vitrine indépendante pour **LEANOR** (interface actuelle : Lean Visual Lab). Son audit préalable, son identité graphique, sa structure et sa validation sont documentés dans [`reports/landing-page/`](reports/landing-page/). La vitrine ne remplace ni l'application web ni l'entrée utilisée par Tauri ; aucune URL de production ou démo hébergée n'est actuellement configurée.
+<p align="center">
+  <img src="docs/assets/screenshots/05-cockpit.jpg" alt="Le cockpit de preuve de l'Explorateur : verdict, pipeline de validation, évolution des objectifs et répartition des tactiques, d'après les réponses de Lean." width="900" />
+  <br />
+  <sub>Le cockpit de preuve, sur la déclaration <code>or_comm_and_demo</code> du projet de démonstration, connecté au vrai Lean 4.</sub>
+</p>
+
+Le dépôt comprend aussi la vitrine **LEANOR**, publiée sur **<https://leanor.pages.dev>** ; son audit, son identité graphique, sa structure et sa validation sont documentés dans [`reports/landing-page/`](reports/landing-page/). Elle ne remplace ni l'application web ni l'entrée utilisée par Tauri.
 
 ---
 
 ## 📑 Sommaire
 
+- [📸 Aperçu](#-aperçu)
 - [📍 État du projet](#-état-du-projet)
-- [🆕 Nouveautés de la 0.3.1](#-nouveautés-de-la-031)
+- [🆕 Nouveautés de la 0.3.2](#-nouveautés-de-la-032)
 - [✨ Fonctionnalités](#-fonctionnalités)
   - [📊 Cockpit de preuve](#-cockpit-de-preuve)
   - [🎨 Interface](#-interface)
@@ -43,6 +65,47 @@ Le dépôt comprend aussi une vitrine indépendante pour **LEANOR** (interface a
 
 ---
 
+## 📸 Aperçu
+
+> 🎬 **Tutoriel vidéo (10 min, en français, sous-titré)** : [regarder sur YouTube](https://www.youtube.com/watch?v=CS5uGDH4ggM). Du projet de démonstration jusqu'au cockpit de validation, avec le vrai moteur Lean 4.
+
+Toutes les captures viennent de l'application, connectée à Lean 4 sur le projet de démonstration `phase0-demo`.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/screenshots/02-atelier.jpg" alt="Espace de travail : projet et fichiers, code Lean, état de preuve avec hypothèses et but à démontrer." />
+      <p>🛠️ <b>Espace de travail</b><br /><sub>Projet, code synchronisé avec Lean, hypothèses et but courant lus dans l'InfoView.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/screenshots/03-chronologie.jpg" alt="Chronologie jouable des tactiques, avec le nombre de buts après chaque étape." />
+      <p>🎞️ <b>Chronologie</b><br /><sub>Les tactiques dans l'ordre du fichier, avec les buts avant et après chacune.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/screenshots/04-arbre-des-buts.jpg" alt="Arbre de preuve : branches de sous-buts identifiées par mvarId et fermées par Lean." />
+      <p>🌳 <b>Arbre des buts</b><br /><sub>Les branches créées par <code>cases</code> et <code>constructor</code>, suivies par <code>mvarId</code>.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/screenshots/07-cockpit-sombre.jpg" alt="Cockpit de preuve en thème sombre." />
+      <p>🌙 <b>Thème sombre</b><br /><sub>Le cockpit de l'Explorateur, en sombre comme en clair.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/screenshots/06-fondamentaux.jpg" alt="Page Fondamentaux : tutoriel écrit progressif, exemples vérifiés par Lean." />
+      <p>🎓 <b>Fondamentaux</b><br /><sub>Un tutoriel écrit, dont chaque exemple a été vérifié par Lean.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/screenshots/01-accueil.jpg" alt="Page d'accueil : ouvrir le projet de démonstration ou créer un projet." />
+      <p>🏠 <b>Accueil</b><br /><sub>Ouvrir l'exemple fourni ou créer un projet Lean, avec ou sans Mathlib.</sub></p>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## 📍 État du projet
 
 | Étape                                      | Contenu                                                                                                                                                                                                                                                                                              | État |
@@ -56,8 +119,18 @@ Le dépôt comprend aussi une vitrine indépendante pour **LEANOR** (interface a
 | 📊 **Cockpit de preuve** — v0.3.0          | Vue graphique de synthèse dans l'Explorateur : verdict, pipeline, objectifs, tactiques, dépendances, chronologie gardée d'une session à l'autre, cockpit du projet entier, export JSON et Markdown                                                                                                   |  ✅  |
 | 🆕 **Aussi dans la 0.3.0**                 | Création de projet (avec ou sans Mathlib, ou en partageant celui de `mathlib-demo`), nouveau fichier, parcours guidé masqué par défaut, `Catalogue.lean`, menu **Guides**, aide contextuelle, recherche dans tout Mathlib, `#find`, index alphabétique, tutoriel **Fondamentaux**, finition visuelle |  ✅  |
 
-📦 Dernière version publiée : [v0.3.1](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.1) (Debian amd64, SHA-256 `f8214f915b3004616b65ef637307bd4d296c736a347efe5ea05aef8a8d8e1b74`). Le paquet et son fichier de vérification sont joints à la release.
+📦 Version 0.3.2 : paquet Debian amd64 construit localement, SHA-256 `ac1e42e387d56ee2379518530c06af6e23daaa055173172aeb2db4fd8e235d93`. Dernière version publiée sur GitHub : [v0.3.1](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.1) ; voir la [page des versions](https://github.com/jeanpierrenouhailler-dot/leanor/releases/latest).
 🧭 La liste complète de ce qui a été fait et de ce qui reste à faire se trouve dans [`CONTEXT.md`](CONTEXT.md). L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+## 🆕 Nouveautés de la 0.3.2
+
+- 🎨 **Un logo** : un L qui se lit aussi comme le symbole ⊢ (« prouve »), avec un but ouvert (bleu) et un but fermé (vert). Il sert d'icône à l'application de bureau, de favicon, et apparaît dans l'en-tête ; les fichiers sont dans [`docs/assets/brand/`](docs/assets/brand/).
+- 🔄 **Mises à jour sans GitHub CLI** : le dépôt étant public, l'application lit la dernière release sur l'API publique de GitHub, sur le web comme sur le bureau.
+- 🌐 **Vitrine en ligne** : <https://leanor.pages.dev>, avec le tutoriel vidéo et ses chapitres.
+- 🎬 **Tutoriel vidéo** en français, sous-titré, avec son scénario et ses sous-titres dans [`video/`](video/).
+- 📸 **README illustré** : captures réelles de l'application.
 
 ---
 
@@ -65,7 +138,7 @@ Le dépôt comprend aussi une vitrine indépendante pour **LEANOR** (interface a
 
 - **Mises à jour de l’application** : Lean Visual Lab vérifie au lancement la dernière release publiée. Si une version plus récente existe, un bandeau l’indique ; les paramètres permettent aussi de relancer la vérification.
 - **Téléchargement Debian/Ubuntu** : le bouton ouvre la page officielle des releases GitHub. Téléchargez le paquet `.deb` et son fichier `.sha256`, vérifiez-le avec `sha256sum -c`, puis installez-le avec `sudo apt install ./Lean.Visual.Lab_<version>_amd64.deb`.
-- **Vitrine LEANOR** : page de présentation responsive, construite séparément de l’application ; voir [`apps/landing/`](apps/landing/) et les documents de conception dans [`reports/landing-page/`](reports/landing-page/). Aucun hébergement de production n’est configuré.
+- **Vitrine LEANOR** : page de présentation responsive, construite séparément de l’application ; voir [`apps/landing/`](apps/landing/) et les documents de conception dans [`reports/landing-page/`](reports/landing-page/).
 
 ---
 
@@ -347,7 +420,11 @@ npm run landing:build
 npm run landing:preview  # aperçu local du build sur http://localhost:4174
 ```
 
-La procédure de déploiement n'est pas configurée dans le dépôt ; publier `dist-landing/` nécessite un hébergement statique à choisir.
+🌐 La vitrine est publiée sur Cloudflare Pages (projet `leanor`) : **<https://leanor.pages.dev>**. Pour la republier après une modification (une connexion `npx wrangler login` suffit, une fois par machine) :
+
+```bash
+npm run landing:deploy
+```
 
 ---
 
@@ -355,11 +432,11 @@ La procédure de déploiement n'est pas configurée dans le dépôt ; publier `d
 
 ### 📦 Installer le paquet
 
-Téléchargez `Lean.Visual.Lab_0.3.1_amd64.deb` et son fichier `.sha256` depuis la [page de la dernière version publiée](https://github.com/jeanpierrenouhailler-dot/leanor/releases/latest), puis vérifiez et installez le paquet :
+Téléchargez `Lean.Visual.Lab_0.3.2_amd64.deb` et son fichier `.sha256` depuis la [page de la dernière version publiée](https://github.com/jeanpierrenouhailler-dot/leanor/releases/latest), puis vérifiez et installez le paquet :
 
 ```bash
-sha256sum -c Lean.Visual.Lab_0.3.1_amd64.deb.sha256
-sudo apt install ./Lean.Visual.Lab_0.3.1_amd64.deb
+sha256sum -c Lean.Visual.Lab_0.3.2_amd64.deb.sha256
+sudo apt install ./Lean.Visual.Lab_0.3.2_amd64.deb
 ```
 
 - ▶️ L'application se lance depuis le menu ou avec `lean-visual-lab-desktop`.
@@ -395,10 +472,10 @@ Le paquet est produit dans `apps/desktop/src-tauri/target/release/bundle/deb/`.
 > 🧪 Pour essayer un paquet local par-dessus une version déjà installée de même numéro :
 >
 > ```bash
-> sudo apt install --reinstall "./apps/desktop/src-tauri/target/release/bundle/deb/Lean.Visual.Lab_0.3.0+<commit>_amd64.deb"
+> sudo apt install --reinstall "./apps/desktop/src-tauri/target/release/bundle/deb/Lean.Visual.Lab_0.3.2+<commit>_amd64.deb"
 > ```
 >
-> Le paquet produit s'appelle `Lean Visual Lab_0.3.0_amd64.deb` (avec des espaces) ; on le copie sous `Lean.Visual.Lab_<version>+<commit>_amd64.deb` pour reconnaître le commit qu'il contient.
+> Le paquet produit s'appelle `Lean Visual Lab_0.3.2_amd64.deb` (avec des espaces) ; on le copie sous `Lean.Visual.Lab_<version>+<commit>_amd64.deb` pour reconnaître le commit qu'il contient.
 
 > [!NOTE]
 > Une fois installée, l'application lance `node <resource_dir>/lean-bridge.cjs` (bridge et projet `phase0-demo` embarqués), même sur un ordinateur qui contient aussi le dépôt. `LEAN_VISUAL_LAB_ROOT` lui fait utiliser les sources. Une compilation de développement utilise les sources du dépôt avec `node --import tsx`.
@@ -572,3 +649,6 @@ npm run tutorial:check    # exemples du tutoriel « Fondamentaux », compilés p
 | 🔐 [`SECURITY.md`](SECURITY.md), `docs/security/`           | Politique de sécurité et modèle de menace             |
 | 🤝 [`CONTRIBUTING.md`](CONTRIBUTING.md)                     | Contribuer au projet                                  |
 | 🚢 [`docs/RELEASE_READINESS.md`](docs/RELEASE_READINESS.md) | Préparer une version                                  |
+| 🎨 [`docs/assets/brand/`](docs/assets/brand/)               | Logo (SVG et PNG) et logotype                         |
+| 📸 [`docs/assets/screenshots/`](docs/assets/screenshots/)   | Captures d'écran du README                            |
+| 🎬 [`video/`](video/)                                       | Scénario, narration et sous-titres du tutoriel vidéo  |

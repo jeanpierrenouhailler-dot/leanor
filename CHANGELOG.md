@@ -20,15 +20,23 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ## [Non publié]
 
+Aucun changement après la préparation de la version 0.3.2.
+
+## [0.3.2] — 2026-12-29 — Logo, vitrine en ligne et tutoriel vidéo
+
 ### Ajouté
 
 - Vitrine LEANOR : section « Tutoriel vidéo » avec le tutoriel français intégré depuis YouTube (mode confidentialité renforcée, chargement différé) et ses chapitres cliquables ; entrée « Tutoriel » dans la navigation.
 - Vitrine publiée sur Cloudflare Pages : https://leanor.pages.dev ; script `npm run landing:deploy` pour la republier.
+- Logo de l’application (un L qui se lit aussi ⊢, avec un but ouvert et un but fermé) : icône du bureau (PNG 512 px et ICO), favicon de l’application web et de la vitrine, et logo dans l’en-tête. Sources SVG et logotype dans `docs/assets/brand/`.
+- Tutoriel vidéo en français (scénario, narration, sous-titres, chapitres, textes YouTube) dans `video/`.
+- README illustré : logotype, liens rapides, captures réelles de l’application (`docs/assets/screenshots/`) et section « Nouveautés de la 0.3.2 ».
 
 ### Modifié
 
 - Vitrine : version annoncée et liens de téléchargement mis à jour vers la release v0.3.1.
 - Le dépôt étant devenu public, la vérification des mises à jour lit directement l'API publique de GitHub, y compris dans l'application de bureau : GitHub CLI n'est plus nécessaire. La commande native `get_latest_release` est retirée.
+- Numéro de version de l’application et de ses espaces de travail : `0.3.2` ; paquet Debian amd64 construit localement (SHA-256 `ac1e42e387d56ee2379518530c06af6e23daaa055173172aeb2db4fd8e235d93`).
 
 ### Documentation
 

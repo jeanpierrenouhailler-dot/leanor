@@ -4,6 +4,9 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { APP_VERSION, compareVersions, useAppUpdates } from '../../apps/web/src/useAppUpdates';
 
+const [major, minor, patch] = APP_VERSION.split('.').map(Number);
+const NEWER_TAG = `v${major}.${minor}.${patch + 1}`;
+
 function releaseResponse(tagName: string) {
   return {
     ok: true,
@@ -25,12 +28,12 @@ describe('application update checks', () => {
   });
 
   it('announces a newer release and offers manual rechecks', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(releaseResponse('v0.3.2'));
+    const fetchMock = vi.fn().mockResolvedValue(releaseResponse(NEWER_TAG));
     vi.stubGlobal('fetch', fetchMock);
     const { result } = renderHook(() => useAppUpdates());
 
     await waitFor(() =>
-      expect(result.current.status).toEqual({ status: 'available', version: 'v0.3.2' }),
+      expect(result.current.status).toEqual({ status: 'available', version: NEWER_TAG }),
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
@@ -46,12 +49,12 @@ describe('application update checks', () => {
       configurable: true,
       value: { invoke },
     });
-    const fetchMock = vi.fn().mockResolvedValue(releaseResponse('v0.3.2'));
+    const fetchMock = vi.fn().mockResolvedValue(releaseResponse(NEWER_TAG));
     vi.stubGlobal('fetch', fetchMock);
     const { result } = renderHook(() => useAppUpdates());
 
     await waitFor(() =>
-      expect(result.current.status).toEqual({ status: 'available', version: 'v0.3.2' }),
+      expect(result.current.status).toEqual({ status: 'available', version: NEWER_TAG }),
     );
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.github.com/repos/jeanpierrenouhailler-dot/leanor/releases/latest',
