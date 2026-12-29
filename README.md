@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://leanor.pages.dev"><b>🌐 Site</b></a> ·
+  <a href="https://leanor.swinux.ch"><b>🌐 Site</b></a> ·
   <a href="https://www.youtube.com/watch?v=CS5uGDH4ggM"><b>🎬 Tutoriel vidéo</b></a> ·
   <a href="https://github.com/jeanpierrenouhailler-dot/leanor/releases/latest"><b>📦 Télécharger</b></a> ·
   <a href="#-démarrage-rapide"><b>🚀 Démarrer</b></a> ·
@@ -33,7 +33,7 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
   <sub>Le cockpit de preuve, sur la déclaration <code>or_comm_and_demo</code> du projet de démonstration, connecté au vrai Lean 4.</sub>
 </p>
 
-Le dépôt comprend aussi la vitrine **LEANOR**, publiée sur **<https://leanor.pages.dev>** ; son audit, son identité graphique, sa structure et sa validation sont documentés dans [`reports/landing-page/`](reports/landing-page/). Elle ne remplace ni l'application web ni l'entrée utilisée par Tauri.
+Le dépôt comprend aussi la vitrine **LEANOR**, publiée sur **<https://leanor.swinux.ch>** ; son audit, son identité graphique, sa structure et sa validation sont documentés dans [`reports/landing-page/`](reports/landing-page/). Elle ne remplace ni l'application web ni l'entrée utilisée par Tauri.
 
 ---
 
@@ -119,7 +119,7 @@ Toutes les captures viennent de l'application, connectée à Lean 4 sur le proje
 | 📊 **Cockpit de preuve** — v0.3.0          | Vue graphique de synthèse dans l'Explorateur : verdict, pipeline, objectifs, tactiques, dépendances, chronologie gardée d'une session à l'autre, cockpit du projet entier, export JSON et Markdown                                                                                                   |  ✅  |
 | 🆕 **Aussi dans la 0.3.0**                 | Création de projet (avec ou sans Mathlib, ou en partageant celui de `mathlib-demo`), nouveau fichier, parcours guidé masqué par défaut, `Catalogue.lean`, menu **Guides**, aide contextuelle, recherche dans tout Mathlib, `#find`, index alphabétique, tutoriel **Fondamentaux**, finition visuelle |  ✅  |
 
-📦 Dernière version publiée : [v0.3.2](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.2) (Debian amd64, SHA-256 `ac1e42e387d56ee2379518530c06af6e23daaa055173172aeb2db4fd8e235d93`). Le paquet et son fichier de vérification sont joints à la release ; installation en une commande : `curl -fsSL https://leanor.pages.dev/install.sh | sh`.
+📦 Dernière version publiée : [v0.3.2](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.2) (Debian amd64, SHA-256 `ac1e42e387d56ee2379518530c06af6e23daaa055173172aeb2db4fd8e235d93`). Le paquet et son fichier de vérification sont joints à la release ; installation en une commande : `curl -fsSL https://leanor.swinux.ch/install.sh | sh`.
 🧭 La liste complète de ce qui a été fait et de ce qui reste à faire se trouve dans [`CONTEXT.md`](CONTEXT.md). L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
@@ -128,8 +128,8 @@ Toutes les captures viennent de l'application, connectée à Lean 4 sur le proje
 
 - 🎨 **Un logo** : un L qui se lit aussi comme le symbole ⊢ (« prouve »), avec un but ouvert (bleu) et un but fermé (vert). Il sert d'icône à l'application de bureau, de favicon, et apparaît dans l'en-tête ; les fichiers sont dans [`docs/assets/brand/`](docs/assets/brand/).
 - 🔄 **Mises à jour sans GitHub CLI** : le dépôt étant public, l'application lit la dernière release sur l'API publique de GitHub, sur le web comme sur le bureau.
-- ⚡ **Installation en une commande** : `curl -fsSL https://leanor.pages.dev/install.sh | sh` télécharge, vérifie (SHA-256) et installe le paquet ; macOS et Windows sont déjà reconnus, pour leurs futurs paquets.
-- 🌐 **Vitrine en ligne** : <https://leanor.pages.dev>, avec le tutoriel vidéo, ses chapitres et une section « Installer ».
+- ⚡ **Installation en une commande** : `curl -fsSL https://leanor.swinux.ch/install.sh | sh` télécharge, vérifie (SHA-256) et installe le paquet ; macOS et Windows sont déjà reconnus, pour leurs futurs paquets.
+- 🌐 **Vitrine en ligne** : <https://leanor.swinux.ch>, avec le tutoriel vidéo, ses chapitres et une section « Installer ».
 - 🎬 **Tutoriel vidéo** en français, sous-titré, avec son scénario et ses sous-titres dans [`video/`](video/).
 - 📸 **README illustré** : captures réelles de l'application.
 
@@ -421,7 +421,7 @@ npm run landing:build
 npm run landing:preview  # aperçu local du build sur http://localhost:4174
 ```
 
-🌐 La vitrine est publiée sur Cloudflare Pages (projet `leanor`) : **<https://leanor.pages.dev>**. Pour la republier après une modification (une connexion `npx wrangler login` suffit, une fois par machine) :
+🌐 La vitrine est publiée sur Cloudflare Pages (projet `leanor`) : **<https://leanor.swinux.ch>** (l'adresse d'origine <https://leanor.pages.dev> reste active). Pour la republier après une modification (une connexion `npx wrangler login` suffit, une fois par machine) :
 
 ```bash
 npm run landing:deploy
@@ -434,7 +434,7 @@ npm run landing:deploy
 ### ⚡ Installation en une commande
 
 ```bash
-curl -fsSL https://leanor.pages.dev/install.sh | sh
+curl -fsSL https://leanor.swinux.ch/install.sh | sh
 ```
 
 Le script [`install.sh`](apps/landing/public/install.sh) (servi par la vitrine) reconnaît le système, télécharge le paquet de la dernière release GitHub, **vérifie son empreinte SHA-256** puis l'installe avec `apt` (votre mot de passe `sudo` est demandé). Il signale ensuite si Node.js ou Lean 4 (Elan) manquent.

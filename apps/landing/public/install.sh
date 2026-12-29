@@ -1,7 +1,7 @@
 #!/bin/sh
 # Lean Visual Lab (LEANOR) — universal installer.
 #
-#   curl -fsSL https://leanor.pages.dev/install.sh | sh
+#   curl -fsSL https://leanor.swinux.ch/install.sh | sh
 #
 # Options (environment variables):
 #   LEANOR_VERSION=v0.3.2   install this release instead of the latest one

@@ -34,7 +34,7 @@ const tutorialChapters = [
   { time: '09:40', seconds: 580, title: 'Conclusion' },
 ];
 
-const INSTALL_COMMAND = 'curl -fsSL https://leanor.pages.dev/install.sh | sh';
+const INSTALL_COMMAND = 'curl -fsSL https://leanor.swinux.ch/install.sh | sh';
 
 const installPlatforms = [
   { name: 'Debian / Ubuntu', detail: 'amd64 · paquet .deb installé avec apt', available: true },

@@ -33,6 +33,6 @@ Le build de l'application existante conserve ses avertissements Vite préexistan
 - Aperçu du build : `npm run landing:preview`, servi sur `http://localhost:4174`.
 - Build : `npm run landing:build`, fichiers produits dans `dist-landing/`.
 
-La landing page est publiée sur Cloudflare Pages, projet `leanor` (Pages classique, envoi direct du dossier construit, sans intégration Git) : **https://leanor.pages.dev**. Pour republier après une modification : `npm run landing:deploy` (construit `dist-landing/` puis l'envoie avec Wrangler ; nécessite `npx wrangler login` une fois sur la machine). L'URL `http://localhost:4174` reste un aperçu local.
+La landing page est publiée sur Cloudflare Pages, projet `leanor` (Pages classique, envoi direct du dossier construit, sans intégration Git) : **https://leanor.swinux.ch** (domaine personnalisé ; l'adresse d'origine `https://leanor.pages.dev` reste active). Pour republier après une modification : `npm run landing:deploy` (construit `dist-landing/` puis l'envoie avec Wrangler ; nécessite `npx wrangler login` une fois sur la machine). L'URL `http://localhost:4174` reste un aperçu local.
 
 Les boutons de téléchargement pointent vers la release GitHub v0.3.1. Le dépôt étant public depuis le 29 décembre 2026, la release et le paquet `.deb` sont accessibles sans compte GitHub (vérifié sans authentification).

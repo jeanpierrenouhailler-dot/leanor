@@ -20,7 +20,9 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ## [Non publié]
 
-Aucun changement après la préparation de la version 0.3.2.
+### Modifié
+
+- Vitrine servie sur le domaine **https://leanor.swinux.ch** (l’adresse `leanor.pages.dev` reste active) ; la commande d’installation devient `curl -fsSL https://leanor.swinux.ch/install.sh | sh`. URL canonique et image de partage absolues pour les aperçus de liens.
 
 ## [0.3.2] — 2026-12-29 — Logo, vitrine en ligne et tutoriel vidéo
 
