@@ -23,6 +23,11 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 ### Ajouté
 
 - Vitrine LEANOR : section « Tutoriel vidéo » avec le tutoriel français intégré depuis YouTube (mode confidentialité renforcée, chargement différé) et ses chapitres cliquables ; entrée « Tutoriel » dans la navigation.
+- Vitrine publiée sur Cloudflare Pages : https://leanor.pages.dev ; script `npm run landing:deploy` pour la republier.
+
+### Modifié
+
+- Vitrine : version annoncée et liens de téléchargement mis à jour vers la release v0.3.1.
 
 ### Documentation
 

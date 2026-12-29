@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 
 const GITHUB_URL = 'https://github.com/jeanpierrenouhailler-dot/leanor';
-const RELEASE_URL = `${GITHUB_URL}/releases/tag/v0.3.0`;
+const RELEASE_URL = `${GITHUB_URL}/releases/tag/v0.3.1`;
 
 const TUTORIAL_VIDEO_ID = 'CS5uGDH4ggM';
 const TUTORIAL_WATCH_URL = `https://www.youtube.com/watch?v=${TUTORIAL_VIDEO_ID}`;
@@ -204,7 +204,7 @@ export default function LandingPage() {
               </a>
             </div>
             <p className="release-note">
-              Version 0.3.0 <span aria-hidden="true">·</span> paquet Debian / Ubuntu, amd64
+              Version 0.3.1 <span aria-hidden="true">·</span> paquet Debian / Ubuntu, amd64
             </p>
             <div className="hero-principle">
               <ShieldCheck size={18} aria-hidden="true" />
@@ -597,7 +597,7 @@ export default function LandingPage() {
             <details>
               <summary>Peut-on télécharger ou essayer Leanor en ligne ?</summary>
               <p>
-                La version 0.3.0 publiée propose un paquet Debian/Ubuntu amd64. Le dépôt ne
+                La version 0.3.1 publiée propose un paquet Debian/Ubuntu amd64. Le dépôt ne
                 documente pas de démo hébergée ni de téléchargement Windows ou macOS pour cette
                 version.
               </p>
@@ -632,7 +632,7 @@ export default function LandingPage() {
                 target="_blank"
                 rel="noreferrer"
               >
-                Voir la version 0.3.0 <ArrowUpRight size={17} aria-hidden="true" />
+                Voir la version 0.3.1 <ArrowUpRight size={17} aria-hidden="true" />
               </a>
               <a className="closing-github" href={GITHUB_URL} target="_blank" rel="noreferrer">
                 <Code2 size={17} aria-hidden="true" /> Parcourir le dépôt GitHub

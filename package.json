@@ -14,6 +14,7 @@
     "start": "tsx server.ts",
     "landing:dev": "npm run dev --workspace=@lvl/landing",
     "landing:build": "npm run build --workspace=@lvl/landing",
+    "landing:deploy": "npm run landing:build && cd dist-landing && npx wrangler pages deploy . --project-name leanor --branch main",
     "landing:preview": "npm run preview --workspace=@lvl/landing",
     "build": "vite build",
     "build:bridge": "esbuild services/lean-bridge/src/cli.ts --bundle --platform=node --format=cjs --tsconfig=tsconfig.json --outfile=dist-bridge/lean-bridge.cjs",
