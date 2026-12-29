@@ -119,7 +119,7 @@ Toutes les captures viennent de l'application, connectée à Lean 4 sur le proje
 | 📊 **Cockpit de preuve** — v0.3.0          | Vue graphique de synthèse dans l'Explorateur : verdict, pipeline, objectifs, tactiques, dépendances, chronologie gardée d'une session à l'autre, cockpit du projet entier, export JSON et Markdown                                                                                                   |  ✅  |
 | 🆕 **Aussi dans la 0.3.0**                 | Création de projet (avec ou sans Mathlib, ou en partageant celui de `mathlib-demo`), nouveau fichier, parcours guidé masqué par défaut, `Catalogue.lean`, menu **Guides**, aide contextuelle, recherche dans tout Mathlib, `#find`, index alphabétique, tutoriel **Fondamentaux**, finition visuelle |  ✅  |
 
-📦 Version 0.3.2 : paquet Debian amd64 construit localement, SHA-256 `ac1e42e387d56ee2379518530c06af6e23daaa055173172aeb2db4fd8e235d93`. Dernière version publiée sur GitHub : [v0.3.1](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.1) ; voir la [page des versions](https://github.com/jeanpierrenouhailler-dot/leanor/releases/latest).
+📦 Dernière version publiée : [v0.3.2](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.2) (Debian amd64, SHA-256 `ac1e42e387d56ee2379518530c06af6e23daaa055173172aeb2db4fd8e235d93`). Le paquet et son fichier de vérification sont joints à la release ; installation en une commande : `curl -fsSL https://leanor.pages.dev/install.sh | sh`.
 🧭 La liste complète de ce qui a été fait et de ce qui reste à faire se trouve dans [`CONTEXT.md`](CONTEXT.md). L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
@@ -128,7 +128,8 @@ Toutes les captures viennent de l'application, connectée à Lean 4 sur le proje
 
 - 🎨 **Un logo** : un L qui se lit aussi comme le symbole ⊢ (« prouve »), avec un but ouvert (bleu) et un but fermé (vert). Il sert d'icône à l'application de bureau, de favicon, et apparaît dans l'en-tête ; les fichiers sont dans [`docs/assets/brand/`](docs/assets/brand/).
 - 🔄 **Mises à jour sans GitHub CLI** : le dépôt étant public, l'application lit la dernière release sur l'API publique de GitHub, sur le web comme sur le bureau.
-- 🌐 **Vitrine en ligne** : <https://leanor.pages.dev>, avec le tutoriel vidéo et ses chapitres.
+- ⚡ **Installation en une commande** : `curl -fsSL https://leanor.pages.dev/install.sh | sh` télécharge, vérifie (SHA-256) et installe le paquet ; macOS et Windows sont déjà reconnus, pour leurs futurs paquets.
+- 🌐 **Vitrine en ligne** : <https://leanor.pages.dev>, avec le tutoriel vidéo, ses chapitres et une section « Installer ».
 - 🎬 **Tutoriel vidéo** en français, sous-titré, avec son scénario et ses sous-titres dans [`video/`](video/).
 - 📸 **README illustré** : captures réelles de l'application.
 
@@ -430,7 +431,26 @@ npm run landing:deploy
 
 ## 🖥️ Application de bureau (Debian/Ubuntu)
 
-### 📦 Installer le paquet
+### ⚡ Installation en une commande
+
+```bash
+curl -fsSL https://leanor.pages.dev/install.sh | sh
+```
+
+Le script [`install.sh`](apps/landing/public/install.sh) (servi par la vitrine) reconnaît le système, télécharge le paquet de la dernière release GitHub, **vérifie son empreinte SHA-256** puis l'installe avec `apt` (votre mot de passe `sudo` est demandé). Il signale ensuite si Node.js ou Lean 4 (Elan) manquent.
+
+| Système                  | État                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| 🐧 Debian / Ubuntu amd64 | ✅ Disponible (`.deb`)                                                                |
+| 🍎 macOS                 | 🔜 Reconnu par le script ; paquet à venir                                             |
+| 🪟 Windows               | 🔜 Reconnu dans Git Bash ; paquet à venir (sous WSL, le script agit comme sur Ubuntu) |
+
+Options, à placer devant `sh` : `LEANOR_VERSION=v0.3.2` pour une version précise, `LEANOR_DRY_RUN=1` pour tout simuler sans rien installer.
+
+> [!TIP]
+> 🧩 Pour ajouter un système, il suffit de joindre son paquet et son `.sha256` à la release, puis d'ajouter une ligne dans la fonction `asset_name` du script : la commande reste la même pour tout le monde.
+
+### 📦 Installer le paquet à la main
 
 Téléchargez `Lean.Visual.Lab_0.3.2_amd64.deb` et son fichier `.sha256` depuis la [page de la dernière version publiée](https://github.com/jeanpierrenouhailler-dot/leanor/releases/latest), puis vérifiez et installez le paquet :
 

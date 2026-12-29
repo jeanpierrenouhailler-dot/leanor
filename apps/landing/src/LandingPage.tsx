@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowRight,
@@ -6,15 +6,17 @@ import {
   BookOpen,
   Check,
   Code2,
+  Copy,
   GitBranch,
   Menu,
   ShieldCheck,
   Sparkles,
+  Terminal,
   X,
 } from 'lucide-react';
 
 const GITHUB_URL = 'https://github.com/jeanpierrenouhailler-dot/leanor';
-const RELEASE_URL = `${GITHUB_URL}/releases/tag/v0.3.1`;
+const RELEASE_URL = `${GITHUB_URL}/releases/tag/v0.3.2`;
 
 const TUTORIAL_VIDEO_ID = 'CS5uGDH4ggM';
 const TUTORIAL_WATCH_URL = `https://www.youtube.com/watch?v=${TUTORIAL_VIDEO_ID}`;
@@ -32,12 +34,89 @@ const tutorialChapters = [
   { time: '09:40', seconds: 580, title: 'Conclusion' },
 ];
 
+const INSTALL_COMMAND = 'curl -fsSL https://leanor.pages.dev/install.sh | sh';
+
+const installPlatforms = [
+  { name: 'Debian / Ubuntu', detail: 'amd64 · paquet .deb installé avec apt', available: true },
+  { name: 'macOS', detail: 'reconnu par le script, paquet à venir', available: false },
+  {
+    name: 'Windows',
+    detail: 'reconnu dans Git Bash, paquet à venir · WSL : comme Ubuntu',
+    available: false,
+  },
+];
+
+function InstallCommand() {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'selected'>('idle');
+  const codeRef = useRef<HTMLElement>(null);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(INSTALL_COMMAND);
+      setStatus('copied');
+    } catch {
+      // Clipboard refused (permissions, insecure context): select the command instead.
+      const code = codeRef.current;
+      const selection = window.getSelection();
+      if (code && selection) {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      setStatus('selected');
+    }
+    window.setTimeout(() => setStatus('idle'), 4000);
+  }
+
+  const copied = status === 'copied';
+
+  return (
+    <div className="install-terminal">
+      <div className="install-terminal-bar">
+        <span className="install-terminal-dots" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </span>
+        <span className="install-terminal-title">
+          <Terminal size={13} aria-hidden="true" /> Terminal
+        </span>
+      </div>
+      <div className="install-terminal-body">
+        <code>
+          <span className="install-prompt" aria-hidden="true">
+            ${' '}
+          </span>
+          <span ref={codeRef}>{INSTALL_COMMAND}</span>
+        </code>
+        <button type="button" className="install-copy" onClick={copy}>
+          {copied ? (
+            <>
+              <Check size={14} aria-hidden="true" /> Copié
+            </>
+          ) : (
+            <>
+              <Copy size={14} aria-hidden="true" /> Copier
+            </>
+          )}
+        </button>
+      </div>
+      <p className="install-terminal-status" role="status">
+        {status === 'copied' && 'Commande copiée dans le presse-papiers.'}
+        {status === 'selected' && 'Commande sélectionnée : copiez-la avec Ctrl+C (⌘C sur Mac).'}
+      </p>
+    </div>
+  );
+}
+
 const navigation = [
   { label: 'Présentation', href: '#presentation' },
   { label: 'Fonctionnalités', href: '#fonctionnalites' },
   { label: 'Tutoriel', href: '#tutoriel' },
   { label: 'Fonctionnement', href: '#fonctionnement' },
   { label: 'Avantages', href: '#avantages' },
+  { label: 'Installer', href: '#installer' },
   { label: 'FAQ', href: '#faq' },
 ];
 
@@ -204,7 +283,7 @@ export default function LandingPage() {
               </a>
             </div>
             <p className="release-note">
-              Version 0.3.1 <span aria-hidden="true">·</span> paquet Debian / Ubuntu, amd64
+              Version 0.3.2 <span aria-hidden="true">·</span> paquet Debian / Ubuntu, amd64
             </p>
             <div className="hero-principle">
               <ShieldCheck size={18} aria-hidden="true" />
@@ -562,6 +641,50 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section className="install-section section-shell section-space" id="installer">
+          <div className="section-heading" data-reveal>
+            <p className="eyebrow">
+              <span className="eyebrow-dot" /> INSTALLER
+            </p>
+            <h2>Une seule commande, sur chaque système.</h2>
+            <p>
+              Le script reconnaît votre système, télécharge le paquet de la dernière version publiée
+              sur GitHub, vérifie son empreinte SHA-256, puis l'installe.
+            </p>
+          </div>
+          <div className="install-layout" data-reveal>
+            <div>
+              <InstallCommand />
+              <p className="install-note">
+                Vous pouvez{' '}
+                <a href="/install.sh" target="_blank" rel="noreferrer">
+                  lire le script
+                </a>{' '}
+                avant de l'exécuter. Pour une version précise : <code>LEANOR_VERSION=v0.3.2</code> ;
+                pour simuler sans rien installer : <code>LEANOR_DRY_RUN=1</code>, placés devant{' '}
+                <code>sh</code>.
+              </p>
+            </div>
+            <ul className="install-platforms">
+              {installPlatforms.map((platform) => (
+                <li key={platform.name}>
+                  <span
+                    className={`install-badge${platform.available ? ' install-badge-ready' : ''}`}
+                  >
+                    {platform.available ? 'Disponible' : 'À venir'}
+                  </span>
+                  <span className="install-platform-name">{platform.name}</span>
+                  <span className="install-platform-detail">{platform.detail}</span>
+                </li>
+              ))}
+              <li className="install-requirements">
+                L'application a aussi besoin de <b>Node.js 22+</b> et de <b>Lean 4</b> (Elan) ; le
+                script indique ce qui manque.
+              </li>
+            </ul>
+          </div>
+        </section>
+
         <section className="faq-section section-shell section-space" id="faq">
           <div className="faq-intro" data-reveal>
             <p className="eyebrow">
@@ -597,9 +720,9 @@ export default function LandingPage() {
             <details>
               <summary>Peut-on télécharger ou essayer Leanor en ligne ?</summary>
               <p>
-                La version 0.3.1 publiée propose un paquet Debian/Ubuntu amd64. Le dépôt ne
-                documente pas de démo hébergée ni de téléchargement Windows ou macOS pour cette
-                version.
+                La version 0.3.2 publiée propose un paquet Debian/Ubuntu amd64, installable en une
+                commande (voir « Installer »). Il n'y a pas encore de paquet Windows ou macOS ni de
+                démo hébergée.
               </p>
             </details>
             <details>
@@ -632,7 +755,7 @@ export default function LandingPage() {
                 target="_blank"
                 rel="noreferrer"
               >
-                Voir la version 0.3.1 <ArrowUpRight size={17} aria-hidden="true" />
+                Voir la version 0.3.2 <ArrowUpRight size={17} aria-hidden="true" />
               </a>
               <a className="closing-github" href={GITHUB_URL} target="_blank" rel="noreferrer">
                 <Code2 size={17} aria-hidden="true" /> Parcourir le dépôt GitHub

@@ -1281,6 +1281,192 @@ summary:focus-visible {
   }
 }
 
+.install-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.85fr);
+  align-items: start;
+  gap: 28px;
+}
+
+.install-terminal {
+  overflow: hidden;
+  border: 1px solid #23344d;
+  border-radius: 12px;
+  background: var(--ink-deep);
+  box-shadow: 0 24px 60px -34px rgb(20 35 56 / 55%);
+}
+
+.install-terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+}
+
+.install-terminal-dots {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.install-terminal-dots span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 18%);
+}
+
+.install-terminal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #8aa0bb;
+  font-size: 12px;
+}
+
+.install-terminal-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 18px 6px;
+}
+
+.install-terminal-body code {
+  overflow-x: auto;
+  color: #f1f5ff;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.install-prompt {
+  color: #5f86f5;
+}
+
+.install-copy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 8px;
+  padding: 0 12px;
+  color: #fff;
+  background: rgb(255 255 255 / 6%);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.install-copy:hover,
+.install-copy:focus-visible {
+  background: rgb(255 255 255 / 14%);
+}
+
+.install-terminal-status {
+  min-height: 18px;
+  margin: 0;
+  padding: 0 18px 12px;
+  color: #6fd3b0;
+  font-size: 11px;
+}
+
+.install-note {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.install-note a {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.install-note code {
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: var(--ink);
+  background: #e7ebf1;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+
+.install-platforms {
+  margin: 0;
+  padding: 6px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  list-style: none;
+}
+
+.install-platforms li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: center;
+  padding: 13px 0;
+}
+
+.install-platforms li + li {
+  border-top: 1px solid var(--line);
+}
+
+.install-badge {
+  grid-row: span 2;
+  border-radius: 999px;
+  padding: 3px 9px;
+  color: var(--muted);
+  background: #eef1f5;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.install-badge-ready {
+  color: var(--green);
+  background: #e3f4ee;
+}
+
+.install-platform-name {
+  color: var(--ink-deep);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.install-platform-detail {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.install-platforms .install-requirements {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 1050px) {
+  .install-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .install-terminal-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .install-terminal-body code {
+    white-space: normal;
+    word-break: break-all;
+  }
+}
+
 @media (min-width: 1500px) {
   .hero {
     min-height: 735px;
