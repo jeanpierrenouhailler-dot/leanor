@@ -28,6 +28,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 ### Modifié
 
 - Vitrine : version annoncée et liens de téléchargement mis à jour vers la release v0.3.1.
+- Le dépôt étant devenu public, la vérification des mises à jour lit directement l'API publique de GitHub, y compris dans l'application de bureau : GitHub CLI n'est plus nécessaire. La commande native `get_latest_release` est retirée.
 
 ### Documentation
 

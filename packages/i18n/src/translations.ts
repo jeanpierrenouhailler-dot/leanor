@@ -835,7 +835,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       updateUpToDate: 'Vous utilisez la dernière version publiée.',
       updateAhead: 'Cette version est plus récente que la dernière version publiée.',
       updateCheckFailed:
-        'Impossible de vérifier les mises à jour. Vérifiez la connexion et, sur le bureau, l’installation et la connexion de GitHub CLI (gh auth login) ; vous pouvez aussi ouvrir la page des versions.',
+        'Impossible de vérifier les mises à jour. Vérifiez la connexion Internet ; vous pouvez aussi ouvrir la page des versions.',
       updateCheckButton: 'Vérifier les mises à jour',
       updateCheckingButton: 'Vérification…',
       updateDownloadButton: 'Ouvrir les téléchargements',
@@ -1858,7 +1858,7 @@ export const translations: Record<SupportedLocale, TranslationDictionary> = {
       updateUpToDate: 'You are using the latest published version.',
       updateAhead: 'This version is newer than the latest published release.',
       updateCheckFailed:
-        'Could not check for updates. Check your connection and, on desktop, that GitHub CLI is installed and signed in (gh auth login); you can also open the releases page.',
+        'Could not check for updates. Check your internet connection; you can also open the releases page.',
       updateCheckButton: 'Check for updates',
       updateCheckingButton: 'Checking…',
       updateDownloadButton: 'Open downloads',

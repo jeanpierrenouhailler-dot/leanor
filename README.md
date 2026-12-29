@@ -366,7 +366,7 @@ sudo apt install ./Lean.Visual.Lab_0.3.1_amd64.deb
 - 🔄 Le bandeau annonce les nouvelles versions ; le bouton **Ouvrir les téléchargements** mène à la page officielle. Les paramètres proposent aussi une vérification manuelle et indiquent comment installer le `.deb`.
 - 📦 Pour remplacer une version locale ayant le même numéro, ajoutez `--reinstall` à la commande `apt`.
 - 🧩 Elle a besoin de **Node.js** pour son service et de **Lean 4** (elan) pour vérifier les preuves.
-- 🔐 Le dépôt étant privé, la vérification automatique des mises à jour nécessite **GitHub CLI** (`gh`) installé et connecté (`gh auth login`). Sans cela, la page des releases reste ouvrable manuellement.
+- 🔎 La vérification automatique des mises à jour lit l'API publique de GitHub (dernière release du dépôt public), sans compte ni GitHub CLI. Hors connexion, la page des releases reste ouvrable manuellement.
 - 📁 Les projets Mathlib sont créés dans `~/.local/share/LeanVisualLab/workspace`.
 
 La release est créée manuellement avec GitHub CLI après le build local ; aucun runner GitHub Actions n'est nécessaire.

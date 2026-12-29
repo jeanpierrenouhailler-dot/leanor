@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import packageJson from '../../../package.json';
-import { getTauriInternals } from './releasePage';
 
 const LATEST_RELEASE_API =
   'https://api.github.com/repos/jeanpierrenouhailler-dot/leanor/releases/latest';
@@ -41,15 +40,6 @@ export function compareVersions(candidate: string, baseline: string): number {
 }
 
 async function fetchLatestReleaseVersion(signal: AbortSignal): Promise<string> {
-  const internals = getTauriInternals();
-  if (internals) {
-    const tag = await internals.invoke('get_latest_release');
-    if (typeof tag !== 'string') {
-      throw new Error('GitHub CLI returned a release without a valid tag.');
-    }
-    return normalizeReleaseVersion(tag);
-  }
-
   const response = await fetch(LATEST_RELEASE_API, {
     headers: { Accept: 'application/vnd.github+json' },
     signal,

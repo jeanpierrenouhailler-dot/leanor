@@ -40,21 +40,24 @@ describe('application update checks', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('uses the authenticated desktop command for the private repository', async () => {
-    const invoke = vi.fn().mockResolvedValue('v0.3.2');
+  it('reads the public GitHub API on the desktop too, without a native command', async () => {
+    const invoke = vi.fn();
     Object.defineProperty(window, '__TAURI_INTERNALS__', {
       configurable: true,
       value: { invoke },
     });
-    const fetchMock = vi.fn();
+    const fetchMock = vi.fn().mockResolvedValue(releaseResponse('v0.3.2'));
     vi.stubGlobal('fetch', fetchMock);
     const { result } = renderHook(() => useAppUpdates());
 
     await waitFor(() =>
       expect(result.current.status).toEqual({ status: 'available', version: 'v0.3.2' }),
     );
-    expect(invoke).toHaveBeenCalledWith('get_latest_release');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.github.com/repos/jeanpierrenouhailler-dot/leanor/releases/latest',
+      expect.objectContaining({ headers: { Accept: 'application/vnd.github+json' } }),
+    );
+    expect(invoke).not.toHaveBeenCalled();
   });
 
   it('reports the current release and surfaces failed checks', async () => {

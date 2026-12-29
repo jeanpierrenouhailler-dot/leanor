@@ -52,36 +52,6 @@ fn open_release_page() -> Result<(), String> {
         .map_err(|error| format!("Could not open the Lean Visual Lab releases page: {error}"))
 }
 
-#[tauri::command]
-fn get_latest_release() -> Result<String, String> {
-    let output = Command::new("gh")
-        .args([
-            "api",
-            "repos/jeanpierrenouhailler-dot/leanor/releases/latest",
-            "--jq",
-            ".tag_name",
-        ])
-        .output()
-        .map_err(|error| {
-            if error.kind() == std::io::ErrorKind::NotFound {
-                "GitHub CLI is required to check releases for this private repository. Install gh and sign in with `gh auth login`.".to_string()
-            } else {
-                format!("Could not run GitHub CLI to check for releases: {error}")
-            }
-        })?;
-
-    if !output.status.success() {
-        return Err(format!(
-            "GitHub CLI could not read the latest release: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
-    }
-
-    String::from_utf8(output.stdout)
-        .map(|tag| tag.trim().to_string())
-        .map_err(|error| format!("GitHub CLI returned an invalid release tag: {error}"))
-}
-
 /// Set by the page while the editor holds changes that are not saved to disk.
 struct UnsavedChangesState(AtomicBool);
 
@@ -387,7 +357,6 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_bridge_status,
-            get_latest_release,
             open_release_page,
             set_unsaved_changes,
             close_main_window
