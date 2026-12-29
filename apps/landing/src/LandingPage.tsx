@@ -16,9 +16,26 @@ import {
 const GITHUB_URL = 'https://github.com/jeanpierrenouhailler-dot/leanor';
 const RELEASE_URL = `${GITHUB_URL}/releases/tag/v0.3.0`;
 
+const TUTORIAL_VIDEO_ID = 'CS5uGDH4ggM';
+const TUTORIAL_WATCH_URL = `https://www.youtube.com/watch?v=${TUTORIAL_VIDEO_ID}`;
+
+const tutorialChapters = [
+  { time: '00:00', seconds: 0, title: 'Introduction' },
+  { time: '00:17', seconds: 17, title: 'Découvrir l’application' },
+  { time: '02:36', seconds: 156, title: 'Vérifier une preuve avec Lean' },
+  { time: '03:13', seconds: 193, title: 'Lire la preuve pas à pas' },
+  { time: '04:23', seconds: 263, title: 'Explorer le parcours de validation' },
+  { time: '05:50', seconds: 350, title: 'Interpréter les résultats' },
+  { time: '06:27', seconds: 387, title: 'Continuer à apprendre' },
+  { time: '07:18', seconds: 438, title: 'Ressources complémentaires' },
+  { time: '08:48', seconds: 528, title: 'À retenir' },
+  { time: '09:40', seconds: 580, title: 'Conclusion' },
+];
+
 const navigation = [
   { label: 'Présentation', href: '#presentation' },
   { label: 'Fonctionnalités', href: '#fonctionnalites' },
+  { label: 'Tutoriel', href: '#tutoriel' },
   { label: 'Fonctionnement', href: '#fonctionnement' },
   { label: 'Avantages', href: '#avantages' },
   { label: 'FAQ', href: '#faq' },
@@ -385,6 +402,56 @@ export default function LandingPage() {
               <span className="gallery-note-rule" /> Captures réalisées sur l'application —
               interface en français et en anglais.
             </p>
+          </div>
+        </section>
+
+        <section className="video-section section-shell section-space" id="tutoriel">
+          <div className="section-heading" data-reveal>
+            <p className="eyebrow">
+              <span className="eyebrow-dot" /> TUTORIEL VIDÉO
+            </p>
+            <h2>Dix minutes pour suivre une preuve avec Lean.</h2>
+            <p>
+              Du projet de démonstration jusqu'au cockpit de validation : un parcours commenté en
+              français, sous-titré, réalisé sur l'application avec le vrai moteur Lean 4.
+            </p>
+          </div>
+          <div className="video-layout" data-reveal>
+            <div className="video-frame">
+              <iframe
+                src={`https://www.youtube-nocookie.com/embed/${TUTORIAL_VIDEO_ID}`}
+                title="Tutoriel LEANOR : vérifier et explorer une preuve Lean 4"
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            </div>
+            <div className="video-chapters">
+              <p className="video-chapters-title">Chapitres</p>
+              <ol>
+                {tutorialChapters.map((chapter) => (
+                  <li key={chapter.seconds}>
+                    <a
+                      href={`${TUTORIAL_WATCH_URL}&t=${chapter.seconds}s`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <span className="video-chapter-time">{chapter.time}</span>
+                      {chapter.title}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+              <a
+                className="video-chapters-link"
+                href={TUTORIAL_WATCH_URL}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Regarder sur YouTube <ArrowUpRight size={14} aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </section>
 

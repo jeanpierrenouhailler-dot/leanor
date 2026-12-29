@@ -1168,6 +1168,119 @@ summary:focus-visible {
   transform: translateY(0);
 }
 
+.video-section {
+  padding-bottom: 0;
+}
+
+.video-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(220px, 0.62fr);
+  align-items: start;
+  gap: 28px;
+}
+
+.video-frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--ink-deep);
+  box-shadow: 0 24px 60px -34px rgb(20 35 56 / 45%);
+}
+
+.video-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.video-chapters {
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.video-chapters-title {
+  margin: 0 0 12px;
+  color: var(--ink-deep);
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.video-chapters ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.video-chapters li + li {
+  border-top: 1px solid var(--line);
+}
+
+.video-chapters li a {
+  display: flex;
+  gap: 12px;
+  padding: 7px 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.video-chapters li a:hover,
+.video-chapters li a:focus-visible {
+  color: var(--blue);
+}
+
+.video-chapter-time {
+  flex: none;
+  min-width: 38px;
+  color: var(--muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+
+.video-chapters-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 14px;
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (max-width: 1050px) {
+  .video-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .video-chapters ol {
+    column-gap: 32px;
+    columns: 2;
+  }
+  .video-chapters li {
+    break-inside: avoid;
+  }
+  .video-chapters li + li {
+    border-top: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .video-chapters ol {
+    columns: 1;
+  }
+  .video-chapters li + li {
+    border-top: 1px solid var(--line);
+  }
+}
+
 @media (min-width: 1500px) {
   .hero {
     min-height: 735px;

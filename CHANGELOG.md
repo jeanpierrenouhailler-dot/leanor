@@ -20,7 +20,9 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/) ; les ver
 
 ## [Non publié]
 
-Aucun changement supplémentaire après la préparation de la version 0.3.1.
+### Ajouté
+
+- Vitrine LEANOR : section « Tutoriel vidéo » avec le tutoriel français intégré depuis YouTube (mode confidentialité renforcée, chargement différé) et ses chapitres cliquables ; entrée « Tutoriel » dans la navigation.
 
 ### Documentation
 
