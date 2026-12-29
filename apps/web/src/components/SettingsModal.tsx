@@ -4,6 +4,8 @@ import type { SupportedLocale, TranslationDictionary } from '@lvl/i18n';
 import type { LeanEnvironment, Project } from '@lvl/proof-model';
 import type { AiFreeModel, AiStatusResponse } from '../bridgeClient';
 import { Button, InfoTip, StatusLabel } from '@lvl/ui';
+import { APP_VERSION, type AppUpdateStatus } from '../useAppUpdates';
+import { RELEASE_PAGE_URL } from '../releasePage';
 
 export interface SettingsModalProps {
   open: boolean;
@@ -25,6 +27,11 @@ export interface SettingsModalProps {
   aiStatus: AiStatusResponse | null;
   onSaveAiConfig: (apiKey: string | null, model: string | null) => Promise<void>;
   t: TranslationDictionary;
+  appVersion?: string;
+  updateStatus?: AppUpdateStatus;
+  onCheckForUpdates?: () => void;
+  onOpenReleasePage?: () => void;
+  releasePageError?: boolean;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -47,11 +54,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   aiStatus,
   onSaveAiConfig,
   t,
+  appVersion = APP_VERSION,
+  updateStatus = { status: 'checking' },
+  onCheckForUpdates,
+  onOpenReleasePage,
+  releasePageError = false,
 }) => {
   const [screenTourResetDone, setScreenTourResetDone] = useState(false);
   const [aiKeyInput, setAiKeyInput] = useState('');
   const [aiModelInput, setAiModelInput] = useState('');
   const [aiSaving, setAiSaving] = useState(false);
+  const updatePackageVersion = (
+    updateStatus.status === 'available' ? updateStatus.version : appVersion
+  ).replace(/^v/, '');
   const [aiSavedTick, setAiSavedTick] = useState(false);
   const [aiSaveError, setAiSaveError] = useState(false);
 
@@ -151,6 +166,76 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </Button>
             </div>
           </div>
+
+          {onCheckForUpdates && onOpenReleasePage ? (
+            <section
+              className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800"
+              data-testid="application-updates"
+            >
+              <h3 className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                {t.settings.updateSectionTitle}
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {t.settings.updateVersionLabel}: <span className="font-mono">{appVersion}</span>
+              </p>
+              <p
+                className={`text-xs ${
+                  updateStatus.status === 'available'
+                    ? 'font-medium text-blue-700 dark:text-blue-300'
+                    : updateStatus.status === 'error'
+                      ? 'text-amber-700 dark:text-amber-300'
+                      : 'text-slate-600 dark:text-slate-400'
+                }`}
+                role={updateStatus.status === 'error' ? 'alert' : 'status'}
+                aria-live="polite"
+              >
+                {updateStatus.status === 'checking'
+                  ? t.settings.updateChecking
+                  : updateStatus.status === 'available'
+                    ? `${t.settings.updateAvailableLabel} ${updateStatus.version}`
+                    : updateStatus.status === 'up-to-date'
+                      ? t.settings.updateUpToDate
+                      : updateStatus.status === 'ahead'
+                        ? t.settings.updateAhead
+                        : t.settings.updateCheckFailed}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                {t.settings.updateDownloadHelp}
+              </p>
+              <code className="block break-all text-[11px] text-slate-700 dark:text-slate-200">
+                sha256sum -c Lean.Visual.Lab_{updatePackageVersion}_amd64.deb.sha256
+              </code>
+              <code className="block break-all text-[11px] text-slate-700 dark:text-slate-200">
+                sudo apt install ./Lean.Visual.Lab_{updatePackageVersion}_amd64.deb
+              </code>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={updateStatus.status === 'checking'}
+                  onClick={onCheckForUpdates}
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${updateStatus.status === 'checking' ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {updateStatus.status === 'checking'
+                      ? t.settings.updateCheckingButton
+                      : t.settings.updateCheckButton}
+                  </span>
+                </Button>
+                <Button variant="primary" size="sm" onClick={onOpenReleasePage}>
+                  {t.settings.updateDownloadButton}
+                </Button>
+              </div>
+              {releasePageError ? (
+                <p className="break-all text-[11px] text-red-700 dark:text-red-300" role="alert">
+                  {t.settings.updateOpenFailed} {RELEASE_PAGE_URL}
+                </p>
+              ) : null}
+            </section>
+          ) : null}
 
           <div className="space-y-2">
             <span className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">

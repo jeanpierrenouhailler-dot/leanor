@@ -31,6 +31,9 @@ import {
 } from './bridgeClient';
 import { extractAiProofContext } from './aiContext';
 import { SettingsModal } from './components/SettingsModal';
+import { AppUpdateBanner } from './components/AppUpdateBanner';
+import { useAppUpdates } from './useAppUpdates';
+import { openReleasePage } from './releasePage';
 import { GuidedWorkflow, type GuidedWorkflowContext } from './components/GuidedWorkflow';
 import { OnboardingTour } from './components/OnboardingTour';
 import {
@@ -313,6 +316,16 @@ export function App() {
     return new LeanBridgeClient(inTauri ? 'http://127.0.0.1:43120/api/bridge' : '/api/bridge');
   }, []);
   const t = useMemo(() => getDictionary(locale), [locale]);
+  const appUpdates = useAppUpdates();
+  const [releasePageError, setReleasePageError] = useState(false);
+  const handleOpenReleasePage = useCallback(async () => {
+    setReleasePageError(false);
+    try {
+      await openReleasePage();
+    } catch {
+      setReleasePageError(true);
+    }
+  }, []);
 
   const [bridgeAvailable, setBridgeAvailable] = useState(false);
   const [environment, setEnvironment] = useState<LeanEnvironment | null>(null);
@@ -2234,6 +2247,14 @@ export function App() {
         }
         t={t}
       />
+      {appUpdates.status.status === 'available' ? (
+        <AppUpdateBanner
+          version={appUpdates.status.version}
+          t={t}
+          onDownload={() => void handleOpenReleasePage()}
+          releasePageError={releasePageError}
+        />
+      ) : null}
 
       <WorkspaceToolbar
         connectionState={connectionState}
@@ -2534,6 +2555,11 @@ export function App() {
         aiStatus={aiStatus}
         onSaveAiConfig={handleSaveAiConfig}
         t={t}
+        appVersion={appUpdates.appVersion}
+        updateStatus={appUpdates.status}
+        onCheckForUpdates={() => void appUpdates.checkForUpdates()}
+        onOpenReleasePage={() => void handleOpenReleasePage()}
+        releasePageError={releasePageError}
       />
 
       <UnsavedChangesModal

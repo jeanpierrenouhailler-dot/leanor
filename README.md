@@ -1,6 +1,6 @@
 # 🧪 Lean Visual Lab
 
-![Version](https://img.shields.io/badge/version-0.3.0-blue)
+![Version](https://img.shields.io/badge/version-0.3.1-blue)
 ![Licence](https://img.shields.io/badge/licence-MIT-green)
 ![Lean 4](https://img.shields.io/badge/Lean-4-purple)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-orange)
@@ -12,12 +12,14 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 > [!IMPORTANT]
 > 🛡️ **Lean 4 est le seul juge.** L'application ne simule jamais une vérification formelle. Elle sépare toujours ce que Lean 4 a répondu, ce qui en est déduit, les exemples statiques et les propositions de l'IA.
 
+Le dépôt comprend aussi une vitrine indépendante pour **LEANOR** (interface actuelle : Lean Visual Lab). Son audit préalable, son identité graphique, sa structure et sa validation sont documentés dans [`reports/landing-page/`](reports/landing-page/). La vitrine ne remplace ni l'application web ni l'entrée utilisée par Tauri ; aucune URL de production ou démo hébergée n'est actuellement configurée.
+
 ---
 
 ## 📑 Sommaire
 
 - [📍 État du projet](#-état-du-projet)
-- [🆕 Nouveautés de la 0.3.0](#-nouveautés-de-la-030)
+- [🆕 Nouveautés de la 0.3.1](#-nouveautés-de-la-031)
 - [✨ Fonctionnalités](#-fonctionnalités)
   - [📊 Cockpit de preuve](#-cockpit-de-preuve)
   - [🎨 Interface](#-interface)
@@ -26,6 +28,7 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 - [⚙️ Installation et configuration](#️-installation-et-configuration)
 - [🤖 Assistant pédagogique IA](#-assistant-pédagogique-ia-openrouter-gratuit)
 - [🌐 Lancement Web](#-lancement-web)
+- [🪟 Landing page](#-landing-page)
 - [🖥️ Application de bureau](#️-application-de-bureau-debianubuntu)
 - [📐 Projet Lean de démonstration](#-projet-lean-de-démonstration)
 - [📚 Exemples Mathlib](#-exemples-mathlib)
@@ -53,8 +56,16 @@ Une application pour **explorer et comprendre** les preuves formelles écrites e
 | 📊 **Cockpit de preuve** — v0.3.0          | Vue graphique de synthèse dans l'Explorateur : verdict, pipeline, objectifs, tactiques, dépendances, chronologie gardée d'une session à l'autre, cockpit du projet entier, export JSON et Markdown                                                                                                   |  ✅  |
 | 🆕 **Aussi dans la 0.3.0**                 | Création de projet (avec ou sans Mathlib, ou en partageant celui de `mathlib-demo`), nouveau fichier, parcours guidé masqué par défaut, `Catalogue.lean`, menu **Guides**, aide contextuelle, recherche dans tout Mathlib, `#find`, index alphabétique, tutoriel **Fondamentaux**, finition visuelle |  ✅  |
 
-📦 Dernière version publiée : [v0.3.0](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.0) du 26 décembre 2026, paquet Debian/Ubuntu (amd64), sha256 `65dc2216…3e74`. Les nouveautés non publiées se construisent en paquet local (voir [Application de bureau](#️-application-de-bureau-debianubuntu)).
+📦 Dernière version publiée : [v0.3.1](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.1) (Debian amd64, SHA-256 `f8214f915b3004616b65ef637307bd4d296c736a347efe5ea05aef8a8d8e1b74`). Le paquet et son fichier de vérification sont joints à la release.
 🧭 La liste complète de ce qui a été fait et de ce qui reste à faire se trouve dans [`CONTEXT.md`](CONTEXT.md). L'historique des versions est dans [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+## 🆕 Nouveautés de la 0.3.1
+
+- **Mises à jour de l’application** : Lean Visual Lab vérifie au lancement la dernière release publiée. Si une version plus récente existe, un bandeau l’indique ; les paramètres permettent aussi de relancer la vérification.
+- **Téléchargement Debian/Ubuntu** : le bouton ouvre la page officielle des releases GitHub. Téléchargez le paquet `.deb` et son fichier `.sha256`, vérifiez-le avec `sha256sum -c`, puis installez-le avec `sudo apt install ./Lean.Visual.Lab_<version>_amd64.deb`.
+- **Vitrine LEANOR** : page de présentation responsive, construite séparément de l’application ; voir [`apps/landing/`](apps/landing/) et les documents de conception dans [`reports/landing-page/`](reports/landing-page/). Aucun hébergement de production n’est configuré.
 
 ---
 
@@ -321,21 +332,44 @@ npm run build:bridge   # bundle autonome du bridge : dist-bridge/lean-bridge.cjs
 
 ---
 
+## 🪟 Landing page
+
+La vitrine LEANOR est une app Vite/React séparée, construite à partir de captures réelles de Lean Visual Lab. Pour la lancer localement :
+
+```bash
+npm run landing:dev
+```
+
+Ouvrir <http://localhost:5174>. Le build autonome s'écrit dans `dist-landing/` et ne touche pas à `dist/`, utilisé par l'application et son emballage Tauri :
+
+```bash
+npm run landing:build
+npm run landing:preview  # aperçu local du build sur http://localhost:4174
+```
+
+La procédure de déploiement n'est pas configurée dans le dépôt ; publier `dist-landing/` nécessite un hébergement statique à choisir.
+
+---
+
 ## 🖥️ Application de bureau (Debian/Ubuntu)
 
 ### 📦 Installer le paquet
 
-Téléchargez `Lean.Visual.Lab_0.3.0_amd64.deb` depuis la [page de la version](https://github.com/jeanpierrenouhailler-dot/leanor/releases/tag/v0.3.0), puis :
+Téléchargez `Lean.Visual.Lab_0.3.1_amd64.deb` et son fichier `.sha256` depuis la [page de la dernière version publiée](https://github.com/jeanpierrenouhailler-dot/leanor/releases/latest), puis vérifiez et installez le paquet :
 
 ```bash
-sudo apt install ./Lean.Visual.Lab_0.3.0_amd64.deb
+sha256sum -c Lean.Visual.Lab_0.3.1_amd64.deb.sha256
+sudo apt install ./Lean.Visual.Lab_0.3.1_amd64.deb
 ```
 
 - ▶️ L'application se lance depuis le menu ou avec `lean-visual-lab-desktop`.
-- 🔄 Le paquet remplace une version 0.1.x ou 0.2.0. Si un paquet local `0.3.0+<commit>` est déjà installé, ajoutez `--reinstall` : sans lui, `apt` répond que la version la plus récente est déjà là et ne remplace rien.
-- 🔐 Vérifier le paquet téléchargé : `sha256sum Lean.Visual.Lab_0.3.0_amd64.deb` doit donner `65dc22164cf5bd48173350ba787bc148c6ece3211bf159252927ef9978d33e74`.
+- 🔄 Le bandeau annonce les nouvelles versions ; le bouton **Ouvrir les téléchargements** mène à la page officielle. Les paramètres proposent aussi une vérification manuelle et indiquent comment installer le `.deb`.
+- 📦 Pour remplacer une version locale ayant le même numéro, ajoutez `--reinstall` à la commande `apt`.
 - 🧩 Elle a besoin de **Node.js** pour son service et de **Lean 4** (elan) pour vérifier les preuves.
+- 🔐 Le dépôt étant privé, la vérification automatique des mises à jour nécessite **GitHub CLI** (`gh`) installé et connecté (`gh auth login`). Sans cela, la page des releases reste ouvrable manuellement.
 - 📁 Les projets Mathlib sont créés dans `~/.local/share/LeanVisualLab/workspace`.
+
+La release est créée manuellement avec GitHub CLI après le build local ; aucun runner GitHub Actions n'est nécessaire.
 
 ### 🏗️ Compiler l'application
 
