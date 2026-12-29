@@ -1,16 +1,27 @@
 {
-  "status": "export_interrupted",
+  "status": "mp4_generated",
   "video": {
-    "mp4_generated": false,
-    "export_progress_before_stop_percent": 0,
-    "previous_export_progress_percent": 70,
-    "stop_reason": "Nouvelle tentative arrêtée proprement après environ 8 minutes, alors que Video Studio affichait encore 0 %; aucun MP4 final créé.",
+    "mp4_generated": true,
+    "output": "video/output/tutoriel-fr.mp4",
+    "duration_seconds": 599.616,
     "target_duration_seconds": 600,
-    "composed_timeline_duration_seconds": 600.3,
-    "recorded_source_duration_seconds": 586.6,
-    "requested_resolution": "1920x1080",
-    "requested_fps": 30,
-    "final_codec_verified": false
+    "resolution": "1920x1080",
+    "fps": 30,
+    "video_codec": "h264",
+    "audio": "aac 48000 Hz stéréo",
+    "frames": 17988,
+    "size_bytes": 56885909,
+    "mean_volume_db": -20.4,
+    "max_volume_db": -2.9,
+    "final_codec_verified": true,
+    "checks": [
+      "Décodage complet par ffmpeg sans erreur.",
+      "Contrôle automatique de video-studio : aucun problème (durée attendue 599,6 s).",
+      "Images contrôlées à chaque chapitre : écran et texte cohérents avec la narration.",
+      "Silence le plus long : 10 s vers 02:12, pendant l’attente de la synchronisation avec Lean (sous-titre précédent encore visible)."
+    ],
+    "render_machine_note": "Rendu complet sur la machine de bureau : capture 10 min, export MP4 14 min.",
+    "previous_attempt": "Sur l’autre machine, export interrompu (70 % puis 0 %) ; capture et rendu entièrement refaits ici."
   },
   "scenario": {
     "id": "tutoriel-fr",
@@ -43,39 +54,72 @@
     }
   ],
   "chapters_from_composed_timeline": [
-    { "timestamp": "00:00", "title": "Introduction" },
-    { "timestamp": "00:17", "title": "Découvrir l’application" },
-    { "timestamp": "02:36", "title": "Vérifier une preuve avec Lean" },
-    { "timestamp": "03:13", "title": "Lire la preuve pas à pas" },
-    { "timestamp": "04:24", "title": "Explorer le parcours de validation" },
-    { "timestamp": "05:51", "title": "Interpréter les résultats" },
-    { "timestamp": "06:28", "title": "Continuer à apprendre" },
-    { "timestamp": "07:19", "title": "Ressources complémentaires" },
-    { "timestamp": "08:47", "title": "À retenir" },
-    { "timestamp": "09:41", "title": "Conclusion" }
+    {
+      "timestamp": "00:00",
+      "title": "Introduction"
+    },
+    {
+      "timestamp": "00:17",
+      "title": "Découvrir l’application"
+    },
+    {
+      "timestamp": "02:36",
+      "title": "Vérifier une preuve avec Lean"
+    },
+    {
+      "timestamp": "03:13",
+      "title": "Lire la preuve pas à pas"
+    },
+    {
+      "timestamp": "04:23",
+      "title": "Explorer le parcours de validation"
+    },
+    {
+      "timestamp": "05:50",
+      "title": "Interpréter les résultats"
+    },
+    {
+      "timestamp": "06:27",
+      "title": "Continuer à apprendre"
+    },
+    {
+      "timestamp": "07:18",
+      "title": "Ressources complémentaires"
+    },
+    {
+      "timestamp": "08:48",
+      "title": "À retenir"
+    },
+    {
+      "timestamp": "09:40",
+      "title": "Conclusion"
+    }
   ],
   "limitations": [
     "Aucune URL publique de démonstration ou de documentation n’a été fournie; le dépôt GitHub est privé et n’a pas de homepage publique configurée.",
     "L’analyse complémentaire des dépendances n’a pas été vérifiée et n’est pas présentée comme réussie."
   ],
   "saved_files": [
-    "video/video.config.ts",
-    "video/scenarios/tutoriel-fr.ts",
-    "video/tutoriel-fr.md",
-    "video/recordings/tutoriel-fr/screen.mp4",
-    "video/recordings/tutoriel-fr/capture.json",
     "video/build/tutoriel-fr/timeline.json",
+    "video/output/tutoriel-fr.chapters.txt",
+    "video/output/tutoriel-fr.mp4",
     "video/output/tutoriel-fr.srt",
     "video/output/tutoriel-fr.vtt",
-    "video/output/tutoriel-fr.chapters.txt",
-    "video/output/youtube-title.txt",
-    "video/output/youtube-tags.txt",
     "video/output/youtube-comment.txt",
-    "video/output/youtube-social-post.txt"
+    "video/output/youtube-description.txt",
+    "video/output/youtube-social-post.txt",
+    "video/output/youtube-tags.txt",
+    "video/output/youtube-title.txt",
+    "video/recordings/tutoriel-fr/capture.json",
+    "video/recordings/tutoriel-fr/screen.mp4",
+    "video/scenarios/tutoriel-fr.ts",
+    "video/tutoriel-fr.md",
+    "video/video.config.ts"
   ],
   "pending": [
-    "Relancer le rendu depuis la chronologie sauvegardée avec video-studio render --config video/video.config.ts --scenario tutoriel-fr.",
-    "Contrôler la durée, le codec et la lecture complète du MP4 final; inspecter les changements de chapitre et vérifier la synchronisation voix/sous-titres.",
-    "Créer ou actualiser youtube-description.txt après validation du MP4, en reprenant les chapitres mesurés."
-  ]
+    "Visionner la vidéo en entier avant publication.",
+    "Publier sur YouTube (action manuelle)."
+  ],
+  "generated_at": "2026-12-29T10:18:06.446Z",
+  "title": "Lean Visual Lab : vérifier et explorer une preuve Lean 4"
 }

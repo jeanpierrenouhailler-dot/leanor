@@ -2,9 +2,9 @@
 00:17 Découvrir l’application
 02:36 Vérifier une preuve avec Lean
 03:13 Lire la preuve pas à pas
-04:24 Explorer le parcours de validation
-05:51 Interpréter les résultats
-06:28 Continuer à apprendre
-07:19 Ressources complémentaires
-08:47 À retenir
-09:41 Conclusion
+04:23 Explorer le parcours de validation
+05:50 Interpréter les résultats
+06:27 Continuer à apprendre
+07:18 Ressources complémentaires
+08:48 À retenir
+09:40 Conclusion

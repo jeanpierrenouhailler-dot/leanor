@@ -1,713 +1,713 @@
 WEBVTT
 
 1
-00:00:00.700 --> 00:00:02.867 line:88%
+00:00:00.700 --> 00:00:02.809 line:88%
 Bienvenue dans Lean Visual Lab.
 
 2
-00:00:02.907 --> 00:00:07.692 line:88%
+00:00:02.849 --> 00:00:07.512 line:88%
 En dix minutes, vous allez partir d’une
 preuve réelle, la faire examiner par Lean
 
 3
-00:00:07.692 --> 00:00:12.476 line:88%
+00:00:07.512 --> 00:00:12.176 line:88%
 4, puis découvrir comment l’application
 rend visibles ses étapes, ses buts et ses
 
 4
-00:00:12.476 --> 00:00:13.201 line:88%
+00:00:12.176 --> 00:00:12.888 line:88%
 limites.
 
 5
-00:00:13.241 --> 00:00:17.221 line:88%
+00:00:12.928 --> 00:00:16.815 line:88%
 Le parcours utilise uniquement le
 projet de démonstration inclus.
 
 6
-00:00:18.500 --> 00:00:22.472 line:88%
+00:00:17.833 --> 00:00:21.775 line:88%
 Lean Visual Lab s’adresse aux personnes
 qui écrivent ou apprennent des preuves
 
 7
-00:00:22.472 --> 00:00:23.221 line:88%
+00:00:21.775 --> 00:00:22.520 line:88%
 formelles.
 
 8
-00:00:23.261 --> 00:00:27.957 line:88%
+00:00:22.560 --> 00:00:27.069 line:88%
 Son objectif est de rendre leur exécution
 plus lisible : le code reste au centre, et
 
 9
-00:00:27.957 --> 00:00:32.617 line:88%
+00:00:27.069 --> 00:00:31.556 line:88%
 les informations associées viennent du
 moteur Lean plutôt que d’une simulation.
 
 10
-00:00:35.167 --> 00:00:38.368 line:88%
+00:00:34.133 --> 00:00:37.368 line:88%
 L’application est organisée
 en espaces complémentaires.
 
 11
-00:00:38.408 --> 00:00:42.855 line:88%
+00:00:37.408 --> 00:00:41.912 line:88%
 L’accueil aide à démarrer; l’atelier
 réunit projet, éditeur et état de preuve;
 
 12
-00:00:42.855 --> 00:00:46.882 line:88%
+00:00:41.912 --> 00:00:45.990 line:88%
 l’Explorateur donne une vue plus
 large; les autres pages rassemblent
 
 13
-00:00:46.882 --> 00:00:50.608 line:88%
+00:00:45.990 --> 00:00:49.759 line:88%
 apprentissage, documentation,
 guides et ressources Mathlib.
 
 14
-00:00:53.400 --> 00:00:57.647 line:88%
+00:00:52.533 --> 00:00:56.910 line:88%
 Pour commencer sans toucher à un projet
 personnel, ouvrons l’exemple fourni avec
 
 15
-00:00:57.647 --> 00:00:58.586 line:88%
+00:00:56.910 --> 00:00:57.870 line:88%
 l’application.
 
 16
-00:00:58.626 --> 00:01:02.686 line:88%
+00:00:57.910 --> 00:01:01.888 line:88%
 Il contient plusieurs preuves Lean
 progressives, conservées dans le dépôt.
 
 17
-00:01:02.726 --> 00:01:06.808 line:88%
+00:01:01.928 --> 00:01:06.001 line:88%
 Elles permettent de parcourir
 l’interface avec des données fictives et
 
 18
-00:01:06.808 --> 00:01:08.008 line:88%
+00:01:06.001 --> 00:01:07.201 line:88%
 reproductibles.
 
 19
-00:01:11.000 --> 00:01:15.553 line:88%
+00:01:10.100 --> 00:01:14.555 line:88%
 À gauche, le panneau Projet et fichiers
 indique le projet actif et ses fichiers
 
 20
-00:01:15.553 --> 00:01:16.081 line:88%
+00:01:14.555 --> 00:01:15.077 line:88%
 Lean.
 
 21
-00:01:16.121 --> 00:01:21.049 line:88%
+00:01:15.117 --> 00:01:19.970 line:88%
 Le projet de démonstration est isolé et en
 lecture seule : cette visite ne modifie
 
 22
-00:01:21.049 --> 00:01:24.734 line:88%
+00:01:19.970 --> 00:01:23.602 line:88%
 aucun fichier de l’application
 ni aucun travail personnel.
 
 23
-00:01:27.667 --> 00:01:31.889 line:88%
+00:01:26.500 --> 00:01:30.641 line:88%
 La connexion démarre le véritable
 moteur Lean associé au projet.
 
 24
-00:01:31.929 --> 00:01:36.333 line:88%
+00:01:30.681 --> 00:01:35.107 line:88%
 L’application ne fabrique pas les verdicts
 : elle transmet le document au serveur
 
 25
-00:01:36.333 --> 00:01:40.682 line:88%
+00:01:35.107 --> 00:01:39.478 line:88%
 Lean, puis présente les diagnostics et
 états reçus pour cette version précise du
 
 26
-00:01:40.682 --> 00:01:41.882 line:88%
+00:01:39.478 --> 00:01:40.678 line:88%
 texte.
 
 27
-00:01:44.367 --> 00:01:46.975 line:88%
+00:01:43.167 --> 00:01:45.857 line:88%
 Choisissons le fichier
 d’exemples progressifs.
 
 28
-00:01:47.015 --> 00:01:51.389 line:88%
+00:01:45.897 --> 00:01:50.373 line:88%
 Il contient de l’arithmétique, une preuve
 par cas, des quantificateurs et une
 
 29
-00:01:51.389 --> 00:01:52.271 line:88%
+00:01:50.373 --> 00:01:51.269 line:88%
 récurrence.
 
 30
-00:01:52.311 --> 00:01:55.850 line:88%
+00:01:51.309 --> 00:01:54.869 line:88%
 Nous allons nous concentrer sur le
 théorème qui échange les deux côtés d’une
 
 31
-00:01:55.850 --> 00:01:57.050 line:88%
+00:01:54.869 --> 00:01:56.069 line:88%
 disjonction.
 
 32
-00:01:59.767 --> 00:02:03.049 line:88%
+00:01:58.767 --> 00:02:02.293 line:88%
 Synchroniser envoie le contenu
 actuellement ouvert à Lean.
 
 33
-00:02:03.089 --> 00:02:07.366 line:88%
+00:02:02.333 --> 00:02:06.568 line:88%
 La connexion seule ne suffit pas : cette
 étape établit quelle version du fichier le
 
 34
-00:02:07.366 --> 00:02:09.134 line:88%
+00:02:06.568 --> 00:02:08.320 line:88%
 moteur est en train d’analyser.
 
 35
-00:02:09.174 --> 00:02:12.922 line:88%
+00:02:08.360 --> 00:02:12.317 line:88%
 Les résultats restent ainsi
 rattachés au code réellement affiché.
 
 36
-00:02:22.467 --> 00:02:26.450 line:88%
+00:02:21.867 --> 00:02:25.942 line:88%
 Quand Lean a terminé, le plan du document
 permet de choisir une déclaration sans
 
 37
-00:02:26.450 --> 00:02:28.233 line:88%
+00:02:25.942 --> 00:02:27.761 line:88%
 parcourir le fichier à la main.
 
 38
-00:02:28.273 --> 00:02:32.524 line:88%
+00:02:27.801 --> 00:02:32.125 line:88%
 Le code de démonstration contient des
 noms explicites, afin que l’exemple reste
 
 39
-00:02:32.524 --> 00:02:34.622 line:88%
+00:02:32.125 --> 00:02:34.254 line:88%
 facile à retrouver et à discuter.
 
 40
-00:02:37.767 --> 00:02:40.271 line:88%
+00:02:37.333 --> 00:02:39.849 line:88%
 Sélectionnons « or_comm_and_demo ».
 
 41
-00:02:40.311 --> 00:02:45.913 line:88%
+00:02:39.889 --> 00:02:45.491 line:88%
 Son objectif est de transformer une preuve
 de P ou Q, accompagnée de R, en une preuve
 
 42
-00:02:45.913 --> 00:02:49.154 line:88%
+00:02:45.491 --> 00:02:48.732 line:88%
 de deux possibilités :
 Q et R, ou bien P et R.
 
 43
-00:02:49.194 --> 00:02:52.884 line:88%
+00:02:48.772 --> 00:02:52.381 line:88%
 C’est une petite démonstration,
 mais elle crée de vraies branches.
 
 44
-00:02:55.667 --> 00:02:59.854 line:88%
+00:02:55.200 --> 00:02:59.329 line:88%
 Le résultat de vérification est
 présenté séparément du texte.
 
 45
-00:02:59.894 --> 00:03:04.193 line:88%
+00:02:59.369 --> 00:03:03.769 line:88%
 Ici, l’application affiche ce que Lean a
 effectivement rapporté pour la déclaration
 
 46
-00:03:04.193 --> 00:03:05.115 line:88%
+00:03:03.769 --> 00:03:04.706 line:88%
 sélectionnée.
 
 47
-00:03:05.155 --> 00:03:09.246 line:88%
+00:03:04.746 --> 00:03:08.830 line:88%
 Si le document change, le statut devient
 périmé au lieu de laisser croire que
 
 48
-00:03:09.246 --> 00:03:11.724 line:88%
+00:03:08.830 --> 00:03:11.304 line:88%
 l’ancienne réponse valide le nouveau code.
 
 49
-00:03:14.900 --> 00:03:17.346 line:88%
+00:03:14.400 --> 00:03:16.881 line:88%
 Passons à la visualisation interactive.
 
 50
-00:03:17.386 --> 00:03:21.816 line:88%
+00:03:16.921 --> 00:03:21.462 line:88%
 La chronologie suit l’ordre des tactiques
 dans le fichier et montre les buts avant
 
 51
-00:03:21.816 --> 00:03:23.245 line:88%
+00:03:21.462 --> 00:03:22.920 line:88%
 et après chaque étape.
 
 52
-00:03:23.285 --> 00:03:27.615 line:88%
+00:03:22.960 --> 00:03:27.290 line:88%
 Elle n’invente pas de durée par tactique :
 Lean ne fournit pas cette mesure dans les
 
 53
-00:03:27.615 --> 00:03:29.100 line:88%
+00:03:27.290 --> 00:03:28.775 line:88%
 réponses utilisées ici.
 
 54
-00:03:31.667 --> 00:03:36.377 line:88%
+00:03:31.300 --> 00:03:35.998 line:88%
 Dans une preuve par tactiques, le but est
 la proposition qui reste à démontrer.
 
 55
-00:03:36.417 --> 00:03:39.467 line:88%
+00:03:36.038 --> 00:03:39.099 line:88%
 Les hypothèses disponibles
 sont affichées à côté.
 
 56
-00:03:39.507 --> 00:03:43.514 line:88%
+00:03:39.139 --> 00:03:43.104 line:88%
 Une tactique peut fermer un but, le
 remplacer par d’autres, ou échouer; le
 
 57
-00:03:43.514 --> 00:03:47.539 line:88%
+00:03:43.104 --> 00:03:47.090 line:88%
 détail suit les informations que
 le serveur a rendues observables.
 
 58
-00:03:50.600 --> 00:03:54.238 line:88%
+00:03:50.067 --> 00:03:53.972 line:88%
 La vue en arbre rend visibles les
 embranchements plutôt que de les réduire à
 
 59
-00:03:54.238 --> 00:03:54.950 line:88%
+00:03:53.972 --> 00:03:54.719 line:88%
 une liste.
 
 60
-00:03:54.990 --> 00:04:00.155 line:88%
+00:03:54.759 --> 00:03:59.935 line:88%
 Dans cet exemple, l’analyse par cas sépare
 les situations où P est vraie et où Q est
 
 61
-00:04:00.155 --> 00:04:00.768 line:88%
+00:03:59.935 --> 00:04:00.549 line:88%
 vraie.
 
 62
-00:04:00.808 --> 00:04:04.173 line:88%
+00:04:00.589 --> 00:04:03.931 line:88%
 Chaque branche correspond à
 un sous-but suivi par Lean.
 
 63
-00:04:06.733 --> 00:04:10.651 line:88%
+00:04:06.500 --> 00:04:10.467 line:88%
 Cette représentation est utile quand une
 preuve se divise avec « cases » ou «
 
 64
-00:04:10.651 --> 00:04:11.594 line:88%
+00:04:10.467 --> 00:04:11.419 line:88%
 constructor ».
 
 65
-00:04:11.634 --> 00:04:16.261 line:88%
+00:04:11.459 --> 00:04:15.911 line:88%
 On peut relier une branche à l’étape qui
 l’a créée, puis comprendre ce qu’il reste
 
 66
-00:04:16.261 --> 00:04:17.087 line:88%
+00:04:15.911 --> 00:04:16.715 line:88%
 à prouver.
 
 67
-00:04:17.127 --> 00:04:21.150 line:88%
+00:04:16.755 --> 00:04:20.726 line:88%
 Une origine que Lean ne permet pas
 d’identifier est signalée comme non
 
 68
-00:04:21.150 --> 00:04:22.350 line:88%
+00:04:20.726 --> 00:04:21.926 line:88%
 observée.
 
 69
-00:04:25.033 --> 00:04:28.001 line:88%
+00:04:24.500 --> 00:04:27.619 line:88%
 L’Explorateur élargit
 maintenant la perspective.
 
 70
-00:04:28.041 --> 00:04:32.307 line:88%
+00:04:27.659 --> 00:04:31.890 line:88%
 Il peut passer du projet à un fichier,
 puis à une déclaration, tout en gardant
 
 71
-00:04:32.307 --> 00:04:33.877 line:88%
+00:04:31.890 --> 00:04:33.449 line:88%
 les détails disponibles.
 
 72
-00:04:33.917 --> 00:04:37.978 line:88%
+00:04:33.489 --> 00:04:37.502 line:88%
 Les cartes sont alimentées par les
 réponses du projet et de Lean, pas par un
 
 73
-00:04:37.978 --> 00:04:39.186 line:88%
+00:04:37.502 --> 00:04:38.702 line:88%
 dessin décoratif.
 
 74
-00:04:42.000 --> 00:04:46.002 line:88%
+00:04:41.500 --> 00:04:45.455 line:88%
 Le cockpit rassemble les informations
 principales dans une vue synthétique.
 
 75
-00:04:46.042 --> 00:04:50.217 line:88%
+00:04:45.495 --> 00:04:49.644 line:88%
 Il met côte à côte verdict, étapes de
 validation, évolution des objectifs,
 
 76
-00:04:50.217 --> 00:04:54.740 line:88%
+00:04:49.644 --> 00:04:54.138 line:88%
 tactiques, dépendances et événements
 observés, afin de répondre rapidement à la
 
 77
-00:04:54.740 --> 00:04:57.360 line:88%
+00:04:54.138 --> 00:04:56.743 line:88%
 question : que sait-on de cette preuve ?
 
 78
-00:05:00.167 --> 00:05:04.031 line:88%
+00:04:59.533 --> 00:05:03.447 line:88%
 La couleur n’est jamais la seule
 indication : chaque état possède un
 
 79
-00:05:04.031 --> 00:05:05.748 line:88%
+00:05:03.447 --> 00:05:05.183 line:88%
 libellé et une provenance.
 
 80
-00:05:05.788 --> 00:05:09.801 line:88%
+00:05:05.223 --> 00:05:09.155 line:88%
 Un élément absent ou non calculé
 n’est pas remplacé par un zéro.
 
 81
-00:05:09.841 --> 00:05:13.950 line:88%
+00:05:09.195 --> 00:05:13.324 line:88%
 « Non analysé » signifie qu’il manque une
 étape, pas que Lean a confirmé l’absence
 
 82
-00:05:13.950 --> 00:05:15.150 line:88%
+00:05:13.324 --> 00:05:14.524 line:88%
 de problème.
 
 83
-00:05:17.400 --> 00:05:21.558 line:88%
+00:05:16.800 --> 00:05:20.944 line:88%
 La chronologie du cockpit distingue les
 événements vus en direct par l’application
 
 84
-00:05:21.558 --> 00:05:24.536 line:88%
+00:05:20.944 --> 00:05:23.913 line:88%
 de ceux reconstruits depuis
 la réponse finale de Lean.
 
 85
-00:05:24.576 --> 00:05:29.005 line:88%
+00:05:23.953 --> 00:05:28.391 line:88%
 Les horodatages ne sont donc pas présentés
 comme une mesure interne du noyau quand
 
 86
-00:05:29.005 --> 00:05:30.693 line:88%
+00:05:28.391 --> 00:05:30.081 line:88%
 Lean ne les a pas fournis.
 
 87
-00:05:33.500 --> 00:05:37.641 line:88%
+00:05:32.867 --> 00:05:36.927 line:88%
 Une analyse complémentaire des
 dépendances peut être demandée ici.
 
 88
-00:05:37.681 --> 00:05:41.311 line:88%
+00:05:36.967 --> 00:05:40.551 line:88%
 Elle relance Lean pour examiner
 les constantes et les axiomes.
 
 89
-00:05:41.351 --> 00:05:45.204 line:88%
+00:05:40.591 --> 00:05:44.310 line:88%
 Pendant la préparation de cette
 démonstration, la tentative locale n’a pas
 
 90
-00:05:45.204 --> 00:05:49.673 line:88%
+00:05:44.310 --> 00:05:48.635 line:88%
 rendu de résultat exploitable; nous ne
 présenterons donc pas une carte inventée.
 
 91
-00:05:52.800 --> 00:05:56.734 line:88%
+00:05:51.867 --> 00:05:55.801 line:88%
 La carte est distincte de la liste des
 imports et reste explicitement non
 
 92
-00:05:56.734 --> 00:05:58.462 line:88%
+00:05:55.801 --> 00:05:57.529 line:88%
 calculée dans cette session.
 
 93
-00:05:58.502 --> 00:06:02.864 line:88%
+00:05:57.569 --> 00:06:01.943 line:88%
 Son état vide ne signifie pas que la
 preuve n’a aucune dépendance : il signifie
 
 94
-00:06:02.864 --> 00:06:06.697 line:88%
+00:06:01.943 --> 00:06:05.787 line:88%
 simplement que Lean n’a pas fourni
 ici la réponse complémentaire.
 
 95
-00:06:09.233 --> 00:06:13.738 line:88%
+00:06:08.333 --> 00:06:12.899 line:88%
 Le cockpit est pratique pour repérer les
 points à approfondir, puis revenir à la
 
 96
-00:06:13.738 --> 00:06:15.499 line:88%
+00:06:12.899 --> 00:06:14.680 line:88%
 carte détaillée ou au code.
 
 97
-00:06:15.539 --> 00:06:17.555 line:88%
+00:06:14.720 --> 00:06:16.783 line:88%
 Il ne prouve rien par lui-même.
 
 98
-00:06:17.595 --> 00:06:21.367 line:88%
+00:06:16.823 --> 00:06:20.612 line:88%
 Les états verts sont réservés aux
 confirmations prévues par le modèle, et
 
 99
-00:06:21.367 --> 00:06:25.801 line:88%
+00:06:20.612 --> 00:06:25.064 line:88%
 l’application préfère signaler une limite
 plutôt que conclure au-delà des données.
 
 100
-00:06:29.100 --> 00:06:33.323 line:88%
+00:06:28.267 --> 00:06:32.509 line:88%
 Pour apprendre les bases du langage, la
 page Fondamentaux propose un parcours
 
 101
-00:06:33.323 --> 00:06:34.495 line:88%
+00:06:32.509 --> 00:06:33.685 line:88%
 écrit progressif.
 
 102
-00:06:34.535 --> 00:06:38.489 line:88%
+00:06:33.725 --> 00:06:37.696 line:88%
 Elle contient des exemples résolus, des
 exercices et des explications d’erreurs
 
 103
-00:06:38.489 --> 00:06:42.140 line:88%
+00:06:37.696 --> 00:06:41.361 line:88%
 fréquentes, avec des états de preuve
 enregistrés à partir de Lean plutôt
 
 104
-00:06:42.140 --> 00:06:43.403 line:88%
+00:06:41.361 --> 00:06:42.628 line:88%
 qu’écrits à la main.
 
 105
-00:06:47.300 --> 00:06:51.756 line:88%
+00:06:46.333 --> 00:06:50.840 line:88%
 Le mode pas à pas dévoile le but au fil
 d’une preuve et aide à relier chaque ligne
 
 106
-00:06:51.756 --> 00:06:52.648 line:88%
+00:06:50.840 --> 00:06:51.739 line:88%
 à son effet.
 
 107
-00:06:52.688 --> 00:06:56.879 line:88%
+00:06:51.779 --> 00:06:55.957 line:88%
 Les exemples sont un support pédagogique
 distinct d’un fichier utilisateur; ils ne
 
 108
-00:06:56.879 --> 00:07:00.697 line:88%
+00:06:55.957 --> 00:06:59.765 line:88%
 changent pas le verdict de la
 déclaration que nous venons d’examiner.
 
 109
-00:07:03.233 --> 00:07:06.923 line:88%
+00:07:02.333 --> 00:07:06.108 line:88%
 La visite guidée et les aides
 contextuelles peuvent également orienter
 
 110
-00:07:06.923 --> 00:07:09.034 line:88%
+00:07:06.108 --> 00:07:08.262 line:88%
 un premier parcours dans l’interface.
 
 111
-00:07:09.074 --> 00:07:13.302 line:88%
+00:07:08.302 --> 00:07:12.619 line:88%
 Elles mettent en évidence des contrôles
 existants et expliquent leur rôle; elles
 
 112
-00:07:13.302 --> 00:07:17.037 line:88%
+00:07:12.619 --> 00:07:16.427 line:88%
 ne remplacent ni la connexion à
 Lean, ni la lecture des résultats.
 
 113
-00:07:20.900 --> 00:07:25.179 line:88%
+00:07:20.167 --> 00:07:24.638 line:88%
 La Bibliothèque donne accès au catalogue
 Mathlib, à la recherche et à l’index
 
 114
-00:07:25.179 --> 00:07:28.628 line:88%
+00:07:24.638 --> 00:07:28.232 line:88%
 alphabétique lorsque le projet
 local Mathlib est préparé.
 
 115
-00:07:28.668 --> 00:07:32.706 line:88%
+00:07:28.272 --> 00:07:32.318 line:88%
 Cette ressource est facultative et
 volumineuse; elle n’est pas nécessaire
 
 116
-00:07:32.706 --> 00:07:35.249 line:88%
+00:07:32.318 --> 00:07:34.865 line:88%
 pour vérifier les exemples Lean de base.
 
 117
-00:07:38.067 --> 00:07:42.777 line:88%
+00:07:37.667 --> 00:07:42.330 line:88%
 L’état de la Bibliothèque précise si
 Mathlib est prête ou doit être préparée.
 
 118
-00:07:42.817 --> 00:07:47.550 line:88%
+00:07:42.370 --> 00:07:47.277 line:88%
 La préparation se fait sur l’ordinateur
 et peut demander plusieurs gigaoctets.
 
 119
-00:07:47.590 --> 00:07:52.176 line:88%
+00:07:47.317 --> 00:07:52.012 line:88%
 Pour cette raison, notre démonstration
 reste sur le projet léger déjà inclus et
 
 120
-00:07:52.176 --> 00:07:53.753 line:88%
+00:07:52.012 --> 00:07:53.619 line:88%
 n’installe pas Mathlib.
 
 121
-00:07:56.533 --> 00:08:00.999 line:88%
+00:07:56.400 --> 00:08:00.854 line:88%
 Le menu Guides rassemble des explications
 documentaires pour les cas plus complexes.
 
 122
-00:08:01.039 --> 00:08:05.305 line:88%
+00:08:00.894 --> 00:08:05.225 line:88%
 Il aide à préparer une analyse et à
 comprendre les informations que Lean peut
 
 123
-00:08:05.305 --> 00:08:09.652 line:88%
+00:08:05.225 --> 00:08:09.634 line:88%
 fournir, tout en rappelant les limites
 que l’interface doit rendre visibles.
 
 124
-00:08:12.800 --> 00:08:17.384 line:88%
+00:08:12.733 --> 00:08:17.367 line:88%
 Ces guides ne lancent pas de compilation
 à votre place et ne téléchargent pas de
 
 125
-00:08:17.384 --> 00:08:18.473 line:88%
+00:08:17.367 --> 00:08:18.465 line:88%
 projet externe.
 
 126
-00:08:18.513 --> 00:08:21.574 line:88%
+00:08:18.505 --> 00:08:21.520 line:88%
 Ils donnent des repères et
 des commandes à examiner.
 
 127
-00:08:21.614 --> 00:08:26.308 line:88%
+00:08:21.560 --> 00:08:26.271 line:88%
 La distinction entre documentation,
 analyse réellement exécutée et résultat
 
 128
-00:08:26.308 --> 00:08:28.172 line:88%
+00:08:26.271 --> 00:08:28.141 line:88%
 vérifié reste importante.
 
 129
-00:08:31.300 --> 00:08:35.675 line:88%
+00:08:31.233 --> 00:08:35.689 line:88%
 Les paramètres proposent notamment le
 français ou l’anglais, les thèmes clair ou
 
 130
-00:08:35.675 --> 00:08:37.798 line:88%
+00:08:35.689 --> 00:08:37.847 line:88%
 sombre et les aides de découverte.
 
 131
-00:08:37.838 --> 00:08:42.094 line:88%
+00:08:37.887 --> 00:08:42.189 line:88%
 L’assistant pédagogique est une option
 séparée : il s’appuie sur un service
 
 132
-00:08:42.094 --> 00:08:45.615 line:88%
+00:08:42.189 --> 00:08:45.745 line:88%
 externe et reste désactivé
 tant qu’il n’est pas configuré.
 
 133
-00:08:49.000 --> 00:08:52.734 line:88%
+00:08:49.033 --> 00:08:52.912 line:88%
 Une explication de l’assistant est
 explicitement marquée comme proposition
 
 134
-00:08:52.734 --> 00:08:54.337 line:88%
+00:08:52.912 --> 00:08:54.567 line:88%
 d’intelligence artificielle.
 
 135
-00:08:54.377 --> 00:08:57.705 line:88%
+00:08:54.607 --> 00:08:57.831 line:88%
 Elle ne modifie ni la
 preuve, ni le statut Lean.
 
 136
-00:08:57.745 --> 00:09:01.614 line:88%
+00:08:57.871 --> 00:09:01.759 line:88%
 Nous ne renseignons aucune clé et
 n’appelons aucun service pendant cette
 
 137
-00:09:01.614 --> 00:09:02.814 line:88%
+00:09:01.759 --> 00:09:02.959 line:88%
 démonstration.
 
 138
-00:09:06.000 --> 00:09:10.037 line:88%
+00:09:06.100 --> 00:09:10.106 line:88%
 Avant de conclure, retenons le principe
 central : l’application aide à naviguer
 
 139
-00:09:10.037 --> 00:09:13.763 line:88%
+00:09:10.106 --> 00:09:13.804 line:88%
 dans les preuves et à comprendre les
 réponses du moteur, tandis que Lean
 
 140
-00:09:13.763 --> 00:09:15.400 line:88%
+00:09:13.804 --> 00:09:15.431 line:88%
 demeure l’autorité formelle.
 
 141
-00:09:15.440 --> 00:09:20.510 line:88%
+00:09:15.471 --> 00:09:20.236 line:88%
 Les éléments non observables ou non
 analysés doivent rester identifiés comme
 
 142
-00:09:20.510 --> 00:09:21.710 line:88%
+00:09:20.236 --> 00:09:21.436 line:88%
 tels.
 
 143
-00:09:23.933 --> 00:09:28.011 line:88%
+00:09:23.633 --> 00:09:27.606 line:88%
 Vous pouvez maintenant reprendre le projet
 de démonstration, ouvrir vos propres
 
 144
-00:09:28.011 --> 00:09:32.140 line:88%
+00:09:27.606 --> 00:09:31.629 line:88%
 fichiers après approbation explicite, ou
 poursuivre avec les Fondamentaux et les
 
 145
-00:09:32.140 --> 00:09:32.741 line:88%
+00:09:31.629 --> 00:09:32.221 line:88%
 Guides.
 
 146
-00:09:32.781 --> 00:09:36.762 line:88%
+00:09:32.261 --> 00:09:36.114 line:88%
 Lean Visual Lab apporte des vues
 complémentaires, sans remplacer votre
 
 147
-00:09:36.762 --> 00:09:38.143 line:88%
+00:09:36.114 --> 00:09:37.460 line:88%
 environnement Lean.
 
 148
-00:09:42.067 --> 00:09:46.085 line:88%
+00:09:41.400 --> 00:09:45.462 line:88%
 Vous avez suivi une preuve depuis le
 fichier jusqu’aux informations que Lean
 
 149
-00:09:46.085 --> 00:09:48.704 line:88%
+00:09:45.462 --> 00:09:48.107 line:88%
 retourne, puis exploré
 ses vues de validation.
 
 150
-00:09:48.744 --> 00:09:53.185 line:88%
+00:09:48.147 --> 00:09:52.520 line:88%
 Lean Visual Lab aide à comprendre et à
 inspecter; il ne remplace pas Lean et ne
 
 151
-00:09:53.185 --> 00:09:57.192 line:88%
+00:09:52.520 --> 00:09:56.468 line:88%
 transforme pas une suggestion
 d’intelligence artificielle en preuve.
 
 152
-00:09:57.232 --> 00:09:59.424 line:88%
+00:09:56.508 --> 00:09:58.712 line:88%
 Merci pour votre découverte.
