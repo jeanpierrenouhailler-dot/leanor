@@ -649,6 +649,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                     key={item}
                     type="button"
                     aria-pressed={isOn}
+                    data-tour={item === 'cockpit' ? 'video-cockpit-view' : undefined}
                     title={
                       item === 'cockpit' ? t.cockpit.views.cockpitHint : t.cockpit.views.mapsHint
                     }

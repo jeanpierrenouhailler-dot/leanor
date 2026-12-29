@@ -1,0 +1,5 @@
+Mots-clés et expressions
+Lean Visual Lab, Lean 4, tutoriel Lean 4, apprendre Lean, preuve formelle, assistant de preuve, démonstration mathématique, programmation fonctionnelle, preuves interactives, tactiques Lean, buts Lean, Lean theorem prover, logiciel libre, Mathlib, initiation aux preuves formelles
+
+Hashtags
+#Lean4 #LeanVisualLab #PreuveFormelle #Mathématiques

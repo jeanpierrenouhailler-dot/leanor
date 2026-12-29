@@ -58,7 +58,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 
         <div className="flex flex-wrap items-center gap-3 pt-2" data-tour="open-demo">
           <span className="inline-flex items-center gap-1.5">
-            <Button variant="primary" onClick={onOpenDemoAndWorkbench}>
+            <Button variant="primary" onClick={onOpenDemoAndWorkbench} data-tour="video-open-demo">
               <span>{t.actions.openDemoProject}</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Button>

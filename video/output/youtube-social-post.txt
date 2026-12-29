@@ -1,0 +1,1 @@
+Vous découvrez Lean 4 et les preuves formelles ? Ce tutoriel français vous guide dans Lean Visual Lab, du projet de démonstration à la lecture des buts, des tactiques et des états de validation. La démonstration utilise un exemple local inclus dans le dépôt, sans données personnelles ni service cloud.

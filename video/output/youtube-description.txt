@@ -1,0 +1,28 @@
+Vous découvrez Lean 4 et les preuves formelles ? Ce tutoriel en français vous fait parcourir Lean Visual Lab, du projet de démonstration à la lecture des buts, des tactiques et des états de validation. Toutes les vérifications montrées sont faites par le vrai moteur Lean 4 ; l’application les rend lisibles sans inventer de verdict.
+
+La démonstration utilise uniquement le projet d’exemple inclus (phase0-demo), sans données personnelles, sans clé d’API et sans service cloud.
+
+Chapitres
+00:00 Introduction
+00:17 Découvrir l’application
+02:36 Vérifier une preuve avec Lean
+03:13 Lire la preuve pas à pas
+04:23 Explorer le parcours de validation
+05:50 Interpréter les résultats
+06:27 Continuer à apprendre
+07:18 Ressources complémentaires
+08:48 À retenir
+09:40 Conclusion
+
+Ce que vous verrez
+• Ouvrir le projet de démonstration et connecter Lean 4
+• Synchroniser un fichier et choisir une déclaration
+• Suivre la chronologie des tactiques et l’arbre des buts sur une preuve par cas
+• Lire le cockpit de validation : verdict, étapes, tactiques, événements
+• Les pages Fondamentaux, Bibliothèque Mathlib, Guides et Paramètres
+
+À noter : l’analyse complémentaire des dépendances n’a pas rendu de résultat pendant l’enregistrement ; la carte reste explicitement « non calculée » dans la vidéo, sans résultat inventé.
+
+Sous-titres français disponibles.
+
+#Lean4 #LeanVisualLab #PreuveFormelle #Mathématiques

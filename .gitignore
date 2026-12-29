@@ -12,3 +12,21 @@ coverage/
 # Tauri desktop build artifacts
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
+
+# video-studio — fichiers générés
+video/audio/
+video/cache/
+video/recordings/
+video/build/
+video/output/
+!video/output/
+video/output/*
+!video/output/tutoriel-fr.srt
+!video/output/tutoriel-fr.vtt
+!video/output/tutoriel-fr.chapters.txt
+!video/output/tutoriel-fr.report.json
+!video/output/youtube-title.txt
+!video/output/youtube-description.txt
+!video/output/youtube-tags.txt
+!video/output/youtube-comment.txt
+!video/output/youtube-social-post.txt
